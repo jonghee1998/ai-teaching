@@ -3,10 +3,9 @@
 _마지막 갱신: 2026-12-04 (1단계 설정 대부분 완료, Claude 토큰 대기)_
 
 ## 현재 상태
-- 새 프로젝트 절차(허브 `docs/NEW_PROJECT.md`) 1단계 진행 중. 엔진 2.9.0·CI(test·pii·screens)·문서 묶음·로드맵·아키텍처를 첫 커밋으로 넣었다.
-- 앱은 임시 첫 화면(`app/page.tsx`)만 있다.
-- 1단계 사람 몫 완료(2026-12-04 새벽): `BOT_PAT`(ai-teaching 전용 새 토큰)·`CODEX_AUTH_KEY`·codex-login, 외부 PR 승인, main 보호 규칙(test·pii), 상황판 `ORCH_REPOS` 등록·Orch-dashboard 토큰 권한, Codex 코드리뷰. `orch:*` 라벨은 PM이 만듦. 허브 등록부 PR #405 반영.
-- **남은 것: `CLAUDE_CODE_OAUTH_TOKEN`(사용자가 아침에 PC에서 등록)**. 그 뒤 연결 판정(작은 테스트 계획 완주 + 스위치 제어).
+- 1단계 완료(2026-12-04): 연결 테스트 #15 → PR #17 자동 반영. 구조 탭 사용자 확인 완료. 스위치 제어 확인은 건너뜀(사용자 결정).
+- 2단계 진행 중: 계획 Issue #19(레슨·용어 형식, 1~3모듈 초안) — 자동 모드로 감사 후 시작.
+- 다음 초안: `docs/plans/03-design.md`(A5 시안·아이콘 도식으로 화면). 4단계 계획은 아직 없음(메모는 docs/plans/README.md).
 
 ## 결정한 것
 - 2026-12-04: 공개 저장소. 나중에 일반 공개할 수 있게 설계.
@@ -23,10 +22,12 @@ _마지막 갱신: 2026-12-04 (1단계 설정 대부분 완료, Claude 토큰 �
 - 레슨은 파일. 유료 AI API 없음, 채점은 복붙 프롬프트.
 
 ## 장애·원인
+- 2026-12-04: plan-revise가 Issue 수정 403 → 원인: BOT_PAT에 Issues 쓰기 권한 없음. 조치: 사용자가 토큰 권한 수정.
+- 2026-12-04: plan-next 자동 계획이 JSON 파싱 실패로 게시 안 됨(사람 할 일 #18만 생성) → PM이 docs/plans 초안을 직접 게시.
 - 2026-12-04: main 첫 push의 ci(test·pii) 실패 → 원인: 루트 커밋이라 비교 기준(HEAD~1·before)이 없음. 조치 없음(이후 PR부터 정상).
 
 ## 다음 할 일
-1. 사용자가 `CLAUDE_CODE_OAUTH_TOKEN` 등록(2026-12-04 아침 예정) → `docs/plans/01-connection-test.md`를 계획 Issue로 게시해 연결 판정 2번(실행) → 스위치 제어(3번) 확인 → 허브 `docs/projects.json` `connection` 기록.
-2. 2단계: 상황판 프로젝트 카드에 인프라·진행 단계가 보이는지 사용자 확인.
-3. 3단계: 구조 탭에서 사용자 "확인" 받기(확인 전 작업 계획 게시 금지).
-4. 4단계: `docs/plans/02-lesson-format.md` → `03-design.md` 순서로 게시. 초안 목록은 `docs/plans/README.md`.
+1. #19 진행 지켜보기 → 반영되면 roadmap 2 done, `docs/plans/03-design.md` 게시.
+2. 3단계 끝나면 사용자 화면 검사(데스크톱·모바일 스크린샷).
+3. 4단계 계획 작성(계정·DB·설문·관리자·피드백, docs/plans/README.md 메모 기준).
+4. 5단계: 사용자 Vercel Import + Neon 연결, ADMIN_LOGIN_IDS.
