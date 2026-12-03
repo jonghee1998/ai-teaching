@@ -4,7 +4,7 @@ Impeccable 형식으로 `PRODUCT.md`·`DESIGN.md`를 쓰고, 정적 시안 화�
 
 ```json
 {
-  "goal": "디자인 기준 문서를 쓰고 홈·AI 선택·레슨 화면의 데스크톱·모바일 시안을 만든다",
+  "goal": "디자인 기준 문서를 쓰고 홈·첫 설문·설정·레슨 화면의 데스크톱·모바일 시안을 만든다",
   "phase": "3",
   "model": "opus",
   "context": "Next.js 15 + TypeScript, DB 없음. 화면 스텝은 .claude/skills/impeccable을 따르되 실행 파일은 돌리지 않는다(Launcher unavailable 절차). Learn(읽기·학습) 화면: 읽기 쉬움·차분한 톤 우선, 게임 테마 금지, AI 티 나는 장식(보라 그라데이션·이모지 남발·유리 효과) 금지. 데스크톱(1280×800)과 모바일(390×844)을 둘 다 제대로 설계한다(docs/PROJECT_PLAN.md '화면' 절: 데스크톱은 목차·본문·용어/실습 패널, 모바일은 한 열·하단 탭·목차 시트). 폰트는 Pretendard(자체 호스팅 또는 next/font, 외부 CDN 의존 없이 빌드 가능해야 함 — 어려우면 시스템 폰트로 두고 SUMMARY에 적음). 레슨 데이터는 content/ 아래 2단계 파일을 읽는다. 화면 테스트: scripts/screens/run.mjs가 있으면 CI screens 잡이 npm run build 후 npm run screens를 돌리고 .screens/를 아티팩트로 올린다(@playwright/test devDependency 추가 허용). .github/·scripts/orch/는 수정하지 않는다.",
@@ -22,8 +22,8 @@ Impeccable 형식으로 `PRODUCT.md`·`DESIGN.md`를 쓰고, 정적 시안 화�
     {
       "id": 2,
       "title": "홈·AI 선택·모듈 목록 시안",
-      "task": "app/page.tsx를 홈으로: 한 줄 소개, 'AI를 고르세요'(ChatGPT·Claude·Gemini·안 써봄 네 버튼, 선택은 지금은 URL 쿼리 ?ai=… 로만 유지 — 저장은 4단계), 10개 모듈 목록(content/curriculum.json). app/globals.css에 DESIGN.md 토큰. 데스크톱·모바일 둘 다 DESIGN.md 레이아웃대로.",
-      "done_when": ["npm run build 통과, 홈에 모듈 10개와 AI 버튼 4개가 렌더(빌드 산출 HTML 또는 테스트로 확인)", "npm test·npm run typecheck 통과", ".orch/SUMMARY.md 기록"],
+      "task": "app/page.tsx를 홈으로: 한 줄 소개, 10개 모듈 목록(content/curriculum.json). app/start/page.tsx 첫 설문 시안: ① 쓰는 AI 여러 개 선택(ChatGPT·Claude·Gemini·안 써봄, 안 써봄은 단독) ② 고른 AI마다 요금제 선택(content/providers.json). 결과는 지금은 URL 쿼리(?ai=chatgpt:free,claude:pro 형식)로만 넘김 — 브라우저 저장·설정 화면 수정은 4단계. 레슨 실습 영역은 이 구성에 맞춰 '내 요금제로 가능/유료 필요 + 무료 대안' 표시. app/globals.css에 DESIGN.md 토큰. 데스크톱·모바일 둘 다 DESIGN.md 레이아웃대로.",
+      "done_when": ["npm run build 통과, 홈에 모듈 10개, 설문에 AI 선택 4개가 렌더(빌드 산출 HTML 또는 테스트로 확인)", "npm test·npm run typecheck 통과", ".orch/SUMMARY.md 기록"],
       "stop_if": ["고치려면 .github/ 또는 scripts/orch/ 수정이 필요함"]
     },
     {

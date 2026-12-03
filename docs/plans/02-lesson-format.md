@@ -15,7 +15,7 @@
     {
       "id": 1,
       "title": "커리큘럼·레슨 형식(타입+검사기)과 문서",
-      "task": "(1) lib/curriculum.ts: 타입 AiId = 'chatgpt'|'claude'|'gemini'|'none', 상수 AI_IDS(이 순서), 타입 Module{ id:number(1~10), title, summary }, Lesson{ id(예 '1-1'), module, title, summary:string[](정확히 3줄), analogy:string, diagram?:string(다이어그램 키, 지금은 이름만), practice:{ common:string, byAi: Record<AiId,{steps:string[], prompt?:string}> }(네 AI 모두 필수), quiz:{q,choices:string[](3~4개),answer:number,why}[](정확히 3개), terms:string[](용어사전 id) }. (2) 검사 함수 validateLesson(x, glossaryIds:Set<string>): string[] (오류 문장 목록, 빈 배열이면 통과) — 필수 필드, summary 3줄, quiz 3개·answer 범위, byAi 네 키, terms가 용어사전에 있는지, 레슨 id가 '모듈-번호' 형식이고 module과 맞는지 확인. (3) content/curriculum.json: docs/PROJECT_PLAN.md 커리큘럼 표와 같은 10개 모듈(id·title·summary). validateCurriculum도 만든다(1~10 연속, 중복 없음). (4) docs/LESSON_FORMAT.md: 필드 설명과 짧은 가짜 예시, AI별 블록·TODO(확인 필요) 규칙. (5) tests/curriculum.test.mjs: curriculum.json이 검사를 통과하고 PROJECT_PLAN.md 표의 10개 모듈 제목과 같은지, 잘못된 레슨 예시(빠진 AI 키, quiz 2개, 없는 용어)를 검사기가 각각 잡는지 단언. 테스트를 먼저 쓴다.",
+      "task": "(1) lib/curriculum.ts: 타입 AiId = 'chatgpt'|'claude'|'gemini'|'none', 상수 AI_IDS(이 순서), 타입 Module{ id:number(1~10), title, summary }, Lesson{ id(예 '1-1'), module, title, summary:string[](정확히 3줄), analogy:string, diagram?:string(다이어그램 키, 지금은 이름만), practice:{ common:string, minPlan:'free'|'paid', load:'light'|'medium'|'heavy', byAi: Record<AiId,{steps:string[], prompt?:string, paidOnly?:boolean}>(네 AI 모두 필수), freeAlt?:string(minPlan이 paid거나 byAi 중 paidOnly가 있으면 필수: 무료로 하는 대안) }, quiz:{q,choices:string[](3~4개),answer:number,why}[](정확히 3개), terms:string[](용어사전 id) }. (2) 검사 함수 validateLesson(x, glossaryIds:Set<string>): string[] (오류 문장 목록, 빈 배열이면 통과) — 필수 필드, summary 3줄, quiz 3개·answer 범위, byAi 네 키, paid 실습의 freeAlt, terms가 용어사전에 있는지, 레슨 id가 '모듈-번호' 형식이고 module과 맞는지 확인. (2-1) content/providers.json + lib/providers.ts: AI별 요금제 목록 { ai:AiId, plans:{ id, label, paid:boolean }[] } — chatgpt·claude·gemini는 '무료'(paid:false)와 유료 단계들, 모든 AI에 '잘 모르겠음'(id 'unknown', paid:false로 취급), none은 plans 빈 배열. 요금제 이름은 확실하지 않으면 label에 'TODO(확인 필요)'를 붙인다. 사용자 구성 타입 Profile{ ais: {ai:AiId, plan:string}[] }과 validateProfile(none은 단독만, ai 중복 없음, plan이 providers에 있음), canDo(profile, practice, ai): boolean(무료 요금제면 minPlan 'paid'·paidOnly 실습은 false). tests/providers.test.mjs로 검사. (3) content/curriculum.json: docs/PROJECT_PLAN.md 커리큘럼 표와 같은 10개 모듈(id·title·summary). validateCurriculum도 만든다(1~10 연속, 중복 없음). (4) docs/LESSON_FORMAT.md: 필드 설명과 짧은 가짜 예시, AI별 블록·TODO(확인 필요) 규칙. (5) tests/curriculum.test.mjs: curriculum.json이 검사를 통과하고 PROJECT_PLAN.md 표의 10개 모듈 제목과 같은지, 잘못된 레슨 예시(빠진 AI 키, quiz 2개, 없는 용어, freeAlt 없는 paid 실습)를 검사기가 각각 잡는지 단언. 테스트를 먼저 쓴다.",
       "done_when": [
         "npm test 통과, tests/curriculum.test.mjs 실행·통과(정상 1건 + 잘못된 예시 3건 이상 단언)",
         "npm run typecheck 통과",
@@ -63,9 +63,9 @@
     {
       "id": 5,
       "title": "3모듈(대화 잘하기) 레슨 초안",
-      "task": "content/lessons/3/ 아래 레슨 4개: 3-1 좋은 질문의 4요소(역할·맥락·예시·형식), 3-2 고쳐 묻기(한 번에 끝내려 하지 않기), 3-3 긴 자료 맡기기(파일 첨부·붙여넣기), 3-4 기억시키기(메모리·프로젝트 기능 — AI별 이름이 다르므로 byAi에만 쓰고 확실하지 않으면 TODO(확인 필요)). 각 레슨 practice.byAi.*.prompt에 복붙용 프롬프트를 넣는다(나쁜 예/좋은 예 비교 포함). 필요한 용어는 용어사전에 추가.",
+      "task": "content/lessons/3/ 아래 레슨 5개: 3-1 좋은 질문의 4요소(역할·맥락·예시·형식), 3-2 고쳐 묻기(한 번에 끝내려 하지 않기), 3-3 긴 자료 맡기기(파일 첨부·붙여넣기), 3-5 사용량 아끼기(무료 요금제 한도, 질문 한 번에 정리, 긴 대화는 새 대화로), 3-4 기억시키기(메모리·프로젝트 기능 — AI별 이름이 다르므로 byAi에만 쓰고 확실하지 않으면 TODO(확인 필요)). 각 레슨 practice.byAi.*.prompt에 복붙용 프롬프트를 넣는다(나쁜 예/좋은 예 비교 포함). 필요한 용어는 용어사전에 추가.",
       "done_when": [
-        "npm test 통과, tests/lessons.test.mjs가 3모듈 레슨 4개 포함해 오류 0건",
+        "npm test 통과, tests/lessons.test.mjs가 3모듈 레슨 5개 포함해 오류 0건",
         "3모듈 레슨마다 네 AI 모두 prompt가 비어 있지 않음(테스트로 확인)",
         "npm run typecheck·npm run build 통과",
         ".orch/SUMMARY.md에 레슨 목록과 TODO(확인 필요) 개수 기록"
