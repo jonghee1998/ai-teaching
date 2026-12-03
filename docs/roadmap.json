@@ -41,8 +41,8 @@
     {
       "id": "0.7",
       "title": "Claude 구독 토큰",
-      "status": "todo",
-      "note": "CLAUDE_CODE_OAUTH_TOKEN — 사용자가 PC에서 등록 예정(2026-12-04 아침)"
+      "status": "done",
+      "note": "CLAUDE_CODE_OAUTH_TOKEN 등록"
     },
     {
       "id": "0.8",
@@ -113,13 +113,13 @@
     {
       "id": "0.19",
       "title": "연결 판정",
-      "status": "todo",
-      "note": "작은 테스트 계획 완주 + 스위치 제어 확인"
+      "status": "done",
+      "note": "실행 #15 → PR #17 반영. 스위치 제어 확인은 건너뜀(사용자 결정, 다른 프로젝트와 같음)"
     },
     {
       "id": "0.20",
       "title": "개발 가능 상태",
-      "status": "todo",
+      "status": "done",
       "note": "연결 판정 통과 후"
     }
   ],
@@ -127,13 +127,13 @@
     {
       "id": "1",
       "title": "기본 환경",
-      "status": "doing",
+      "status": "done",
       "note": "AI: 엔진·CI·문서 설치, 연결 판정 · 나: 저장소·비밀값·스위치·상황판 등록"
     },
     {
       "id": "2",
       "title": "레슨 양식·1~3모듈",
-      "status": "todo",
+      "status": "doing",
       "note": "AI: 레슨 파일 형식, AI별 블록, 1~3모듈 초안 · 나: 내용 검토"
     },
     {
