@@ -103,6 +103,19 @@ type Profile = { ais: ProfileEntry[] };
 2. 그중 `canDo(profile, practice, ai, providers)`가 `false`인 AI에는 안내 블록과 함께 **`freeAlt`(무료 대안)**를 보여 준다.
 3. `none`도 같다: 안내 블록은 항상 보이고, via AI 무료로 안 되는 실습이면 안내 블록 + `freeAlt`.
 
+## 용어사전 `content/glossary.json`
+용어(`Term`) 배열. 타입·검사기는 `lib/glossary.ts`.
+
+| 필드 | 타입 | 규칙 |
+|---|---|---|
+| `id` | 문자열 | 소문자 영문·숫자와 하이픈(예 `context-window`), 중복 금지. 레슨 `terms`가 가리킴 |
+| `word` | 문자열 | 화면에 보이는 용어 |
+| `short` | 문자열 | 한 줄 쉬운 설명(초보 눈높이) |
+| `analogy` | 문자열 | 일상 비유 한 줄 |
+| `module` | 정수 1~10 | 처음 나오는 모듈 |
+
+`validateGlossary(x)`는 예외 없이 오류 문장 배열을 돌려준다(빈 배열 = 통과). `glossaryIds(g)`는 `validateLesson`에 넘길 id 집합을 만든다. AI마다 다른 기능 이름·설정 위치는 용어 설명에 쓰지 않고 레슨의 AI별 블록에 쓴다.
+
 ## 짧은 예시 (가짜 내용, 일부 생략)
 ```json
 {
