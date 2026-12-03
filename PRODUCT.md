@@ -26,11 +26,12 @@ The learner practises in their own AI service (ChatGPT, Claude or Gemini) in ano
 
 ## Capabilities and Constraints
 
-- Next.js 15 + TypeScript, deployed on Vercel (free plan, non-commercial for now). No database at launch: lessons are files in the repository, progress and the learner's AI setup are stored in the browser. Login may be added before a public launch.
+- Next.js 15 + TypeScript, deployed on Vercel (free plan, non-commercial for now). Lessons are files in the repository. Accounts (name, ID, password; no email; a one-time recovery code) keep progress and the learner's AI setup in Neon Postgres so several people can use the site and continue on any device. Before signing in, progress is kept in the browser and moved to the account on sign-in.
+- Account screens: sign up, sign in, sign out, and a 내 정보 (settings) page to edit the AI setup, name and password and to reset progress. The AI setup is also editable from the '내 AI' control in the top bar.
 - No paid AI API calls from the site.
 - Desktop web and mobile are both first-class: desktop shows contents, lesson and a glossary/practice panel side by side; mobile is a single column with bottom tabs.
 - Supported AIs: ChatGPT, Claude, Gemini, and "not used yet". Uncertain, fast-changing UI facts are marked TODO(확인 필요) instead of being invented.
-- Open decision: the site name. "AI 처음부터" is a placeholder; first candidates were rejected.
+- Site name (working title): AI 전문가 교육자료.
 - Illustrations: no paid image generation; free sources only. Source still open.
 
 ## Brand Commitments

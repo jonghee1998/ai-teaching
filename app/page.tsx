@@ -1,5 +1,5 @@
 // 임시 첫 화면 — 진행 단계 3(화면 시안 확정) 전까지의 자리표시.
-const SITE_NAME = 'AI 처음부터';
+const SITE_NAME = 'AI 전문가 교육자료';
 
 export default function Home() {
   return (
