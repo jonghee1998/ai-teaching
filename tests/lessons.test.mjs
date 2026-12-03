@@ -1,0 +1,115 @@
+// 실제 레슨 파일(content/lessons/**/*.json) 전부를 검사한다. 이후 모듈 레슨에도 그대로 쓰인다.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative, basename, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { AI_IDS, LEVELS, validateLesson } from '../lib/curriculum.ts';
+import { glossaryIds } from '../lib/glossary.ts';
+import { loadIconNames } from './helpers/icons.mjs';
+
+/** 이번까지 꼭 있어야 하는 레슨 id */
+const REQUIRED_LESSON_IDS = ['1-1', '1-2', '1-3'];
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const LESSON_DIR = join(ROOT, 'content', 'lessons');
+const GLOSSARY = glossaryIds(JSON.parse(readFileSync(join(ROOT, 'content', 'glossary.json'), 'utf8')));
+const ICONS = loadIconNames();
+
+function listJson(dir) {
+  const out = [];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) out.push(...listJson(p));
+    else if (e.isFile() && e.name.endsWith('.json')) out.push(p);
+  }
+  return out.sort();
+}
+
+const LESSONS = listJson(LESSON_DIR).map((path) => ({
+  path,
+  rel: relative(ROOT, path),
+  folder: basename(dirname(path)),
+  data: JSON.parse(readFileSync(path, 'utf8')),
+}));
+
+const isFilled = (x) => typeof x === 'string' && x.trim().length > 0;
+
+test('레슨 파일이 하나 이상 있다', () => {
+  assert.ok(LESSONS.length > 0, 'content/lessons 아래에 레슨 JSON이 없습니다');
+});
+
+test('모든 레슨이 validateLesson(용어사전·아이콘 포함)을 오류 0건으로 통과한다', () => {
+  const errs = LESSONS.flatMap((l) => validateLesson(l.data, GLOSSARY, ICONS).map((e) => `${l.rel}: ${e}`));
+  assert.deepEqual(errs, []);
+});
+
+test('레슨 id는 전체에서 유일하다', () => {
+  const seen = new Map();
+  for (const l of LESSONS) {
+    const prev = seen.get(l.data.id);
+    assert.ok(!prev, `id '${l.data.id}' 중복: ${prev} / ${l.rel}`);
+    seen.set(l.data.id, l.rel);
+  }
+});
+
+test('폴더 번호 = module, 파일명 = <id>.json', () => {
+  for (const l of LESSONS) {
+    assert.equal(l.folder, String(l.data.module), `${l.rel}: 폴더 '${l.folder}' ≠ module ${l.data.module}`);
+    assert.equal(basename(l.path), `${l.data.id}.json`, `${l.rel}: 파일명이 '${l.data.id}.json'이 아닙니다`);
+  }
+});
+
+test('필수 레슨이 모두 있다', () => {
+  const ids = new Set(LESSONS.map((l) => l.data.id));
+  for (const id of REQUIRED_LESSON_IDS) assert.ok(ids.has(id), `필수 레슨 '${id}'가 없습니다`);
+});
+
+test('모든 레슨에 도식(diagram)이 있고 노드가 2개 이상이다', () => {
+  for (const l of LESSONS) {
+    const d = l.data.diagram;
+    assert.ok(d && typeof d === 'object', `${l.rel}: diagram이 없습니다`);
+    assert.ok(Array.isArray(d.nodes) && d.nodes.length >= 2, `${l.rel}: diagram.nodes가 2개 미만입니다`);
+  }
+});
+
+/** 네 수준 × 네 AI의 steps·prompt 빈 값 목록(어느 레슨·수준·AI인지 적음) */
+function practiceProblems(data, label) {
+  const problems = [];
+  for (const lv of LEVELS) {
+    const byAi = data.byLevel?.[lv]?.practice?.byAi;
+    for (const ai of AI_IDS) {
+      const where = `${data.id ?? label} · ${lv} · ${ai}`;
+      const b = byAi?.[ai];
+      if (!b) {
+        problems.push(`${where}: AI 블록 없음`);
+        continue;
+      }
+      if (!Array.isArray(b.steps) || b.steps.length === 0) problems.push(`${where}: steps가 비어 있음`);
+      else
+        b.steps.forEach((s, i) => {
+          if (!isFilled(s)) problems.push(`${where}: steps[${i}]가 비어 있음`);
+        });
+      if (!isFilled(b.prompt)) problems.push(`${where}: prompt가 비어 있음`);
+    }
+  }
+  return problems;
+}
+
+test('모든 레슨의 네 수준 × 네 AI에 steps(1개 이상, 공백 아님)와 prompt(공백 아님)가 있다', () => {
+  assert.deepEqual(LESSONS.flatMap((l) => practiceProblems(l.data, l.rel)), []);
+});
+
+test('빈 steps·prompt가 있으면 어느 레슨·수준·AI인지 알려 준다(가짜 변형)', () => {
+  const l = structuredClone(LESSONS[0].data);
+  l.byLevel.beginner.practice.byAi.gemini.steps = ['  '];
+  l.byLevel.intermediate.practice.byAi.claude.steps = [];
+  l.byLevel.advanced.practice.byAi.none.prompt = '';
+  delete l.byLevel.beginner0.practice.byAi.chatgpt.prompt;
+  assert.deepEqual(practiceProblems(l, 'x'), [
+    `${l.id} · beginner0 · chatgpt: prompt가 비어 있음`,
+    `${l.id} · beginner · gemini: steps[0]가 비어 있음`,
+    `${l.id} · intermediate · claude: steps가 비어 있음`,
+    `${l.id} · advanced · none: prompt가 비어 있음`,
+  ]);
+});

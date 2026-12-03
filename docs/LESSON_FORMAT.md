@@ -46,7 +46,7 @@
   - `via`는 `none` 블록에서만 쓴다. 다른 블록에 있으면 오류.
 
 ## 실제 레슨의 필수 요소
-실제 레슨 초안(`content/lessons/**`)은 형식상 선택인 것도 갖춰야 한다: **`diagram`**, 그리고 수준마다 네 AI 블록 모두의 **`steps`(비어 있지 않음)·`prompt`**. 이 규칙은 `validateLesson`이 아니라 `tests/lessons.test.mjs`(레슨 파일 테스트, 이후 스텝에서 추가)가 검사한다.
+실제 레슨 초안(`content/lessons/**`)은 형식상 선택인 것도 갖춰야 한다: **`diagram`**, 그리고 수준마다 네 AI 블록 모두의 **`steps`(비어 있지 않음)·`prompt`**. 이 규칙은 `validateLesson`이 아니라 `tests/lessons.test.mjs`(레슨 파일 테스트)가 검사한다. 이 테스트는 `content/lessons/**/*.json` 전부에 대해 `validateLesson` 오류 0건(용어사전·Phosphor 아이콘 포함), id 전체 유일, 폴더 번호 = `module`, 파일명 = `<id>.json`, 필수 레슨(`REQUIRED_LESSON_IDS`) 존재, 도식 노드 2개 이상, 네 수준 × 네 AI의 `steps`·`prompt` 공백 아님을 확인한다.
 
 ## 검사가 보장하는 것
 `validateLesson(x, glossaryIds, iconNames?)`는 어떤 입력에도 예외 없이 오류 문장 배열을 돌려준다(빈 배열 = 통과).
