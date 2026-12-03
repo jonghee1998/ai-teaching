@@ -9,7 +9,7 @@ import { glossaryIds } from '../lib/glossary.ts';
 import { loadIconNames } from './helpers/icons.mjs';
 
 /** 이번까지 꼭 있어야 하는 레슨 id */
-const REQUIRED_LESSON_IDS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3'];
+const REQUIRED_LESSON_IDS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2'];
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const LESSON_DIR = join(ROOT, 'content', 'lessons');
@@ -123,7 +123,34 @@ test('2-3(환각) 레슨은 네 수준 모두 지어낸 기준 자료(practice.m
   }
 });
 
-test('2모듈 레슨의 학습자용 문장은 해요체다(합니다·습니다·입니다 어미 없음)', () => {
+test('3-1·3-2 레슨은 네 수준 × 네 AI의 prompt에 나쁜 예와 좋은 예가 함께 있다', () => {
+  const missing = [];
+  for (const id of ['3-1', '3-2']) {
+    const l = LESSONS.find((x) => x.data.id === id);
+    assert.ok(l, `레슨 '${id}'가 없습니다`);
+    for (const lv of LEVELS)
+      for (const ai of AI_IDS) {
+        const p = l.data.byLevel?.[lv]?.practice?.byAi?.[ai]?.prompt ?? '';
+        if (!p.includes('나쁜') || !p.includes('좋은')) missing.push(`${id} · ${lv} · ${ai}`);
+      }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('3-1·3-2 레슨은 일반 대화만 쓰므로 무료로 된다(minPlan free, paidOnly 없음, none.via 있음)', () => {
+  for (const id of ['3-1', '3-2']) {
+    const l = LESSONS.find((x) => x.data.id === id);
+    assert.ok(l, `레슨 '${id}'가 없습니다`);
+    for (const lv of LEVELS) {
+      const p = l.data.byLevel[lv].practice;
+      assert.equal(p.minPlan, 'free', `${id} · ${lv}: minPlan이 free가 아닙니다`);
+      for (const ai of AI_IDS) assert.notEqual(p.byAi[ai].paidOnly, true, `${id} · ${lv} · ${ai}: paidOnly`);
+      assert.ok(['chatgpt', 'claude', 'gemini'].includes(p.byAi.none.via), `${id} · ${lv}: none.via 없음`);
+    }
+  }
+});
+
+test('2·3모듈 레슨의 학습자용 문장은 해요체다(합니다·습니다·입니다 어미 없음)', () => {
   const BAD = /(합니다|습니다|입니다|됩니다)[.?!\s]*$/;
   const found = [];
   const walk = (x, path) => {
@@ -132,6 +159,6 @@ test('2모듈 레슨의 학습자용 문장은 해요체다(합니다·습니다
     } else if (Array.isArray(x)) x.forEach((v, i) => walk(v, `${path}[${i}]`));
     else if (x && typeof x === 'object') for (const [k, v] of Object.entries(x)) walk(v, `${path}.${k}`);
   };
-  for (const l of LESSONS.filter((x) => x.data.module === 2)) walk(l.data, l.data.id);
+  for (const l of LESSONS.filter((x) => x.data.module === 2 || x.data.module === 3)) walk(l.data, l.data.id);
   assert.deepEqual(found, []);
 });
