@@ -32,7 +32,7 @@ The learner practises in their own AI service (ChatGPT, Claude or Gemini) in ano
 - Desktop web and mobile are both first-class: desktop shows contents, lesson and a glossary/practice panel side by side; mobile is a single column with bottom tabs.
 - Supported AIs: ChatGPT, Claude, Gemini, and "not used yet". Uncertain, fast-changing UI facts are marked TODO(확인 필요) instead of being invented.
 - Site name (working title): AI 전문가 교육자료.
-- Illustrations: no paid image generation; free sources only. Source still open.
+- Visuals: icon-based explanatory diagrams (Phosphor duotone icons), not photos, generated images or hand-drawn illustration.
 
 ## Brand Commitments
 

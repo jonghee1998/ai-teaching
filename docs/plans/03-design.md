@@ -7,7 +7,7 @@
   "goal": "디자인 기준 문서를 쓰고 홈·첫 설문·설정·레슨 화면의 데스크톱·모바일 시안을 만든다",
   "phase": "3",
   "model": "opus",
-  "context": "Next.js 15 + TypeScript, DB 없음. 화면 스텝은 .claude/skills/impeccable을 따르되 실행 파일은 돌리지 않는다(Launcher unavailable 절차). Learn(읽기·학습) 화면: 읽기 쉬움·차분한 톤 우선, 게임 테마 금지, AI 티 나는 장식(보라 그라데이션·이모지 남발·유리 효과) 금지. 데스크톱(1280×800)과 모바일(390×844)을 둘 다 제대로 설계한다(docs/PROJECT_PLAN.md '화면' 절: 데스크톱은 목차·본문·용어/실습 패널, 모바일은 한 열·하단 탭·목차 시트). 글꼴: 제목 Wanted Sans(npm `wanted-sans`), 본문 Pretendard(npm `pretendard`)를 next/font/local로 자체 호스팅(외부 CDN 금지). 레이아웃·색·간격 수치는 docs/design/comp-lesson.html을 그대로 따른다. 그림은 그림 자리(.img)만 두고 직접 SVG 그림을 그리지 않는다. 레슨 데이터는 content/ 아래 2단계 파일을 읽는다. 화면 테스트: scripts/screens/run.mjs가 있으면 CI screens 잡이 npm run build 후 npm run screens를 돌리고 .screens/를 아티팩트로 올린다(@playwright/test devDependency 추가 허용). .github/·scripts/orch/는 수정하지 않는다.",
+  "context": "Next.js 15 + TypeScript, DB 없음. 화면 스텝은 .claude/skills/impeccable을 따르되 실행 파일은 돌리지 않는다(Launcher unavailable 절차). Learn(읽기·학습) 화면: 읽기 쉬움·차분한 톤 우선, 게임 테마 금지, AI 티 나는 장식(보라 그라데이션·이모지 남발·유리 효과) 금지. 데스크톱(1280×800)과 모바일(390×844)을 둘 다 제대로 설계한다(docs/PROJECT_PLAN.md '화면' 절: 데스크톱은 목차·본문·용어/실습 패널, 모바일은 한 열·하단 탭·목차 시트). 글꼴: 제목 Wanted Sans(npm `wanted-sans`), 본문 Pretendard(npm `pretendard`)를 next/font/local로 자체 호스팅(외부 CDN 금지). 레이아웃·색·간격 수치는 docs/design/comp-lesson.html을 그대로 따른다. 그림은 레슨 diagram 데이터를 아이콘 도식 컴포넌트(Phosphor duotone, docs/design/comp-lesson-diagram.html)로 그린다. 손으로 그린 SVG 일러스트·이미지 생성 금지. 레슨 데이터는 content/ 아래 2단계 파일을 읽는다. 화면 테스트: scripts/screens/run.mjs가 있으면 CI screens 잡이 npm run build 후 npm run screens를 돌리고 .screens/를 아티팩트로 올린다(@playwright/test devDependency 추가 허용). .github/·scripts/orch/는 수정하지 않는다.",
   "max_retries": 3,
   "auto_merge": true,
   "try": "Actions ci 실행의 screens 아티팩트에서 desktop-*.png, mobile-*.png 확인",
@@ -29,7 +29,7 @@
     {
       "id": 3,
       "title": "레슨 화면 시안",
-      "task": "app/learn/[lesson]/page.tsx(정적 생성): 3줄 요약 → 비유 → 내 AI에서 해보기(?ai 값에 맞는 byAi 블록, 없으면 none) → 퀴즈 3문제(정답 보기만, 채점·저장은 4단계) → 용어 칩(누르면 짧은 설명 표시). 데스크톱은 왼쪽 목차·오른쪽 용어/실습 패널, 모바일은 한 열과 하단 탭. 복붙 프롬프트 블록에 복사 버튼(navigator.clipboard, 실패 시 텍스트 선택 안내).",
+      "task": "app/learn/[lesson]/page.tsx(정적 생성): 도식(diagram, 데스크톱 가로·모바일 세로) → 3줄 요약 → 설명 → 내 AI에서 해보기(?ai 값에 맞는 byAi 블록, 없으면 none) → 퀴즈 3문제(정답 보기만, 채점·저장은 4단계) → 용어 칩(누르면 짧은 설명 표시). 데스크톱은 왼쪽 목차·오른쪽 용어/실습 패널, 모바일은 한 열과 하단 탭. 복붙 프롬프트 블록에 복사 버튼(navigator.clipboard, 실패 시 텍스트 선택 안내).",
       "done_when": ["npm run build 통과, 2단계 레슨 전부가 정적 페이지로 생성됨", "npm test·npm run typecheck 통과", ".orch/SUMMARY.md 기록"],
       "stop_if": ["고치려면 .github/ 또는 scripts/orch/ 수정이 필요함"]
     },
