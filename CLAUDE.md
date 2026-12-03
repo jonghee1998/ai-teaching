@@ -30,5 +30,5 @@
 
 1. 화면(UI) 스텝은 `.claude/skills/impeccable` 스킬을 따릅니다. 이 사이트는 **Learn(읽기·학습) 화면**입니다: 읽기 쉬움·차분한 톤이 장식보다 먼저입니다. **데스크톱 웹과 모바일을 둘 다 설계**합니다(`docs/PROJECT_PLAN.md` '화면' 절). 화면 스텝은 두 크기(1280×800, 390×844) 모두에서 확인합니다.
 2. 기존 화면을 고치는 스텝은 refinement입니다. 스텝에 '새 디자인'이 없으면 기존 색·컴포넌트·문구를 유지합니다.
-3. `PRODUCT.md`·`DESIGN.md`가 아직 없습니다. 첫 화면 계획(진행 단계 3)의 첫 스텝에서 Impeccable 형식으로 씁니다.
+3. `PRODUCT.md`가 있고, 디자인 방향은 `docs/design/README.md`(확정 시안 `docs/design/comp-lesson.html`)입니다. `DESIGN.md`는 Impeccable 규칙대로 첫 화면을 만든 뒤 그 결과에서 씁니다. 그림은 직접 그린 SVG·유료 이미지 생성을 쓰지 않고 그림 자리만 둡니다.
 4. 엔진 실행 환경에서는 스킬의 실행 파일(`scripts/impeccable`)을 돌리지 않고 "Launcher unavailable" 절차를 따릅니다. 문서와 코드가 다르면 코드가 기준이고 SUMMARY에 적습니다.

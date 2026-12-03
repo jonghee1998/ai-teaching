@@ -1,22 +1,22 @@
 # [plan] 진행 단계 3: 디자인 기준 문서와 데스크톱·모바일 시안
 
-Impeccable 형식으로 `PRODUCT.md`·`DESIGN.md`를 쓰고, 정적 시안 화면(데이터는 2단계 레슨 파일)을 만들어 두 크기 스크린샷으로 사용자 검사를 받습니다. 기능(진도 저장·진단·퀴즈 채점)은 4단계입니다.
+사용자가 확정한 시안 `docs/design/comp-lesson.html`(방향 계약 `docs/design/README.md`)을 Next.js 화면으로 옮기고, 그 결과로 `DESIGN.md`를 씁니다. 두 크기 스크린샷으로 사용자 검사를 받습니다. 기능(진도 저장·진단·퀴즈 채점)은 4단계입니다.
 
 ```json
 {
   "goal": "디자인 기준 문서를 쓰고 홈·첫 설문·설정·레슨 화면의 데스크톱·모바일 시안을 만든다",
   "phase": "3",
   "model": "opus",
-  "context": "Next.js 15 + TypeScript, DB 없음. 화면 스텝은 .claude/skills/impeccable을 따르되 실행 파일은 돌리지 않는다(Launcher unavailable 절차). Learn(읽기·학습) 화면: 읽기 쉬움·차분한 톤 우선, 게임 테마 금지, AI 티 나는 장식(보라 그라데이션·이모지 남발·유리 효과) 금지. 데스크톱(1280×800)과 모바일(390×844)을 둘 다 제대로 설계한다(docs/PROJECT_PLAN.md '화면' 절: 데스크톱은 목차·본문·용어/실습 패널, 모바일은 한 열·하단 탭·목차 시트). 폰트는 Pretendard(자체 호스팅 또는 next/font, 외부 CDN 의존 없이 빌드 가능해야 함 — 어려우면 시스템 폰트로 두고 SUMMARY에 적음). 레슨 데이터는 content/ 아래 2단계 파일을 읽는다. 화면 테스트: scripts/screens/run.mjs가 있으면 CI screens 잡이 npm run build 후 npm run screens를 돌리고 .screens/를 아티팩트로 올린다(@playwright/test devDependency 추가 허용). .github/·scripts/orch/는 수정하지 않는다.",
+  "context": "Next.js 15 + TypeScript, DB 없음. 화면 스텝은 .claude/skills/impeccable을 따르되 실행 파일은 돌리지 않는다(Launcher unavailable 절차). Learn(읽기·학습) 화면: 읽기 쉬움·차분한 톤 우선, 게임 테마 금지, AI 티 나는 장식(보라 그라데이션·이모지 남발·유리 효과) 금지. 데스크톱(1280×800)과 모바일(390×844)을 둘 다 제대로 설계한다(docs/PROJECT_PLAN.md '화면' 절: 데스크톱은 목차·본문·용어/실습 패널, 모바일은 한 열·하단 탭·목차 시트). 글꼴: 제목 Wanted Sans(npm `wanted-sans`), 본문 Pretendard(npm `pretendard`)를 next/font/local로 자체 호스팅(외부 CDN 금지). 레이아웃·색·간격 수치는 docs/design/comp-lesson.html을 그대로 따른다. 그림은 그림 자리(.img)만 두고 직접 SVG 그림을 그리지 않는다. 레슨 데이터는 content/ 아래 2단계 파일을 읽는다. 화면 테스트: scripts/screens/run.mjs가 있으면 CI screens 잡이 npm run build 후 npm run screens를 돌리고 .screens/를 아티팩트로 올린다(@playwright/test devDependency 추가 허용). .github/·scripts/orch/는 수정하지 않는다.",
   "max_retries": 3,
   "auto_merge": true,
   "try": "Actions ci 실행의 screens 아티팩트에서 desktop-*.png, mobile-*.png 확인",
   "steps": [
     {
       "id": 1,
-      "title": "PRODUCT.md·DESIGN.md 작성",
-      "task": "Impeccable 형식으로 저장소 루트에 PRODUCT.md(대상 독자·목적·톤·하지 말 것)와 DESIGN.md(색·글꼴·간격·반응형 기준점·컴포넌트: 레슨 카드, 복붙 프롬프트 블록, 용어 칩, AI 선택 버튼, 퀴즈)를 쓴다. 기준점은 데스크톱 1024px 이상 3단, 그 아래 한 열. CLAUDE.md 디자인 절 3번('아직 없습니다')을 '있습니다, 기준 문서'로 고친다. 앱 코드는 바꾸지 않는다.",
-      "done_when": ["PRODUCT.md·DESIGN.md 존재, DESIGN.md에 '1280'·'390' 두 기준 크기가 있음(node -e로 확인)", "npm test·npm run typecheck·npm run build 통과", ".orch/SUMMARY.md 기록"],
+      "title": "디자인 토큰·글꼴·공통 틀(머리·3단·하단 탭)",
+      "task": "docs/design/comp-lesson.html의 색·글꼴·간격을 app/globals.css 토큰으로 옮기고, wanted-sans·pretendard를 devDependency가 아닌 dependency로 추가해 next/font/local로 연결한다. app/layout.tsx에 공통 머리(사이트 이름·장 이름·내 AI 알약)와 모바일 하단 탭, 3단 그리드 틀을 만든다. 마지막에 이 결과를 근거로 DESIGN.md를 Impeccable 형식으로 쓴다(1280·390 기준 크기 포함).",
+      "done_when": ["DESIGN.md 존재, '1280'·'390'·'Wanted Sans'·'Pretendard'가 있음(node -e로 확인)", "외부 글꼴 CDN 주소(fonts.googleapis 등) 없음(node -e로 확인)", "npm test·npm run typecheck·npm run build 통과", ".orch/SUMMARY.md 기록"],
       "stop_if": ["고치려면 .github/ 또는 scripts/orch/ 수정이 필요함"]
     },
     {
