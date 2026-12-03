@@ -13,6 +13,7 @@
 
 - 스택: Next.js 15 + TypeScript, Vercel 배포, DB는 Neon Postgres(`DATABASE_URL`, 서버 코드에서만). 레슨 내용은 저장소 파일. 계정은 아이디·비밀번호 직접 인증(`crypto.scrypt` 해시, DB 세션 + httpOnly 쿠키) — 인증·세션·DB 스키마 코드는 지시에 명시된 경우에만 바꾸고, 비밀번호·복구 코드는 해시만 저장하며 로그·응답·SUMMARY에 평문으로 남기지 않습니다. DB 테스트는 CI의 PostgreSQL(가짜 데이터)로만 하고 운영 DB에 접근하지 않습니다.
 - 목적·커리큘럼·원칙은 [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)를 따릅니다.
+- **레슨·퀴즈는 [docs/CONTENT_GUIDE.md](docs/CONTENT_GUIDE.md)를 반드시 따릅니다** — 구체적 장면으로 시작, 흔한 오해 하나, 정의 암기 퀴즈 금지(상황 판단·오해 잡기·적용), 그럴듯한 오답, 해설에 오답 이유까지.
 - **독자는 완전 초보**입니다. 레슨 문장은 짧게, 전문용어는 처음 나올 때 일상 비유로 풀고 용어사전에 넣습니다. 게임 테마는 쓰지 않습니다.
 - 지원 AI는 ChatGPT·Claude·Gemini·안 써봄 네 가지입니다. 사용자는 여러 AI와 AI별 요금제를 고르고 설정에서 바꿀 수 있습니다. AI·요금제별로 다른 내용(버튼 위치·기능 이름·요금제에 포함되는지)은 AI별 블록과 요금제 표시(`content/providers.json`)로 나누고, 내 요금제로 안 되는 실습에는 무료 대안을 둡니다.  확실하지 않은 최신 UI 정보는 지어내지 말고 `TODO(확인 필요)`로 남깁니다.
 - 유료 AI API를 호출하는 코드를 넣지 않습니다.
