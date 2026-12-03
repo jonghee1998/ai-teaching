@@ -9,7 +9,7 @@ import { glossaryIds } from '../lib/glossary.ts';
 import { loadIconNames } from './helpers/icons.mjs';
 
 /** 이번까지 꼭 있어야 하는 레슨 id */
-const REQUIRED_LESSON_IDS = ['1-1', '1-2', '1-3'];
+const REQUIRED_LESSON_IDS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3'];
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const LESSON_DIR = join(ROOT, 'content', 'lessons');
@@ -112,4 +112,26 @@ test('빈 steps·prompt가 있으면 어느 레슨·수준·AI인지 알려 준�
     `${l.id} · intermediate · claude: steps가 비어 있음`,
     `${l.id} · advanced · none: prompt가 비어 있음`,
   ]);
+});
+
+test('2-3(환각) 레슨은 네 수준 모두 지어낸 기준 자료(practice.material)가 비어 있지 않다', () => {
+  const l = LESSONS.find((x) => x.data.id === '2-3');
+  assert.ok(l, "레슨 '2-3'이 없습니다");
+  for (const lv of LEVELS) {
+    const m = l.data.byLevel?.[lv]?.practice?.material;
+    assert.ok(isFilled(m), `2-3 · ${lv}: practice.material이 비어 있습니다`);
+  }
+});
+
+test('2모듈 레슨의 학습자용 문장은 해요체다(합니다·습니다·입니다 어미 없음)', () => {
+  const BAD = /(합니다|습니다|입니다|됩니다)[.?!\s]*$/;
+  const found = [];
+  const walk = (x, path) => {
+    if (typeof x === 'string') {
+      for (const sentence of x.split(/(?<=[.?!])\s+|\n/)) if (BAD.test(sentence.trim())) found.push(`${path}: ${sentence.trim()}`);
+    } else if (Array.isArray(x)) x.forEach((v, i) => walk(v, `${path}[${i}]`));
+    else if (x && typeof x === 'object') for (const [k, v] of Object.entries(x)) walk(v, `${path}.${k}`);
+  };
+  for (const l of LESSONS.filter((x) => x.data.module === 2)) walk(l.data, l.data.id);
+  assert.deepEqual(found, []);
 });
