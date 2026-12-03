@@ -1,0 +1,36 @@
+[
+  {
+    "ai": "chatgpt",
+    "plans": [
+      { "id": "free", "label": "무료", "paid": false },
+      { "id": "go", "label": "Go TODO(확인 필요)", "paid": true },
+      { "id": "plus", "label": "Plus", "paid": true },
+      { "id": "pro", "label": "Pro", "paid": true },
+      { "id": "work", "label": "회사·학교 요금제(Team·Enterprise 등) TODO(확인 필요)", "paid": true },
+      { "id": "unknown", "label": "잘 모르겠음", "paid": false }
+    ]
+  },
+  {
+    "ai": "claude",
+    "plans": [
+      { "id": "free", "label": "무료", "paid": false },
+      { "id": "pro", "label": "Pro", "paid": true },
+      { "id": "max", "label": "Max", "paid": true },
+      { "id": "work", "label": "회사·학교 요금제(Team·Enterprise 등) TODO(확인 필요)", "paid": true },
+      { "id": "unknown", "label": "잘 모르겠음", "paid": false }
+    ]
+  },
+  {
+    "ai": "gemini",
+    "plans": [
+      { "id": "free", "label": "무료", "paid": false },
+      { "id": "ai-pro", "label": "Google AI Pro TODO(확인 필요)", "paid": true },
+      { "id": "ai-ultra", "label": "Google AI Ultra TODO(확인 필요)", "paid": true },
+      { "id": "unknown", "label": "잘 모르겠음", "paid": false }
+    ]
+  },
+  {
+    "ai": "none",
+    "plans": []
+  }
+]

@@ -54,6 +54,55 @@
 - **아이콘 존재 검사는 `iconNames`를 넘겼을 때만** 한다. `lib/`는 `node_modules`를 읽지 않으므로, `npm test`(CI)에서 `tests/helpers/icons.mjs`가 설치된 `@phosphor-icons/core`로 이름 집합을 만들어 넘긴다.
 - 보장하지 않음: 내용의 정확성·퀴즈 품질(정의 암기 금지, 그럴듯한 오답) — 사람 검토와 CONTENT_GUIDE로 본다.
 
+## 요금제 목록 `content/providers.json`
+AI별 요금제 목록. 타입·검사기는 `lib/providers.ts`(파일을 직접 읽지 않고 목록을 인자로 받는다).
+
+```json
+[
+  { "ai": "chatgpt", "plans": [
+    { "id": "free", "label": "무료", "paid": false },
+    { "id": "plus", "label": "Plus", "paid": true },
+    { "id": "unknown", "label": "잘 모르겠음", "paid": false }
+  ] },
+  { "ai": "none", "plans": [] }
+]
+```
+- 항목 `{ ai, plans: { id, label, paid }[] }`. `chatgpt`·`claude`·`gemini`·`none` **각각 정확히 한 번**.
+- 실제 AI(chatgpt·claude·gemini)는 `free`(무료)·유료 단계들(`paid:true`)·`unknown`(잘 모르겠음)을 가진다. **`free`·`unknown`은 반드시 `paid:false`** — '잘 모르겠음'은 무료로 취급한다.
+- `none`(안 써봄)은 요금제를 묻지 않으므로 `plans: []`.
+- plan 항목은 `id`(공백 아닌 문자열, AI 안에서 중복 금지)·`label`(공백 아닌 문자열)·`paid`(진짜 `true`/`false` — 문자열 `'false'`·숫자·누락은 오류) 필수.
+- 요금제 이름이 확실하지 않으면 `label`에 `TODO(확인 필요)`를 붙인다. 이름·포함 기능이 자주 바뀌므로 월 1회 점검.
+- 검사: `validateProviders(x)` — 예외 없이 오류 문장 배열(빈 배열 = 통과). `tests/providers.test.mjs`가 실제 파일을 검사한다.
+
+## Profile (내 AI 구성)
+```ts
+type ProfileEntry = { ai: 'chatgpt' | 'claude' | 'gemini'; plan: string } | { ai: 'none' };
+type Profile = { ais: ProfileEntry[] };
+```
+- `validateProfile(x, providers)` — 예외 없음. 오류: `ais`가 비었음, 모르는 ai, 같은 ai 중복, `none`이 다른 AI와 함께 있음(**`none`은 단독만**), `none`에 `plan`이 있음, 실제 AI에 `plan`이 없거나 providers의 그 AI 목록에 없음, providers 자체가 잘못됨.
+- **요금제 판정은 무료/유료 두 단계뿐**이다. 유료 단계끼리(예 Plus와 Pro)는 구분하지 않는다. 그래서 유료 실습 본문에는 모든 유료 단계에서 되는 기능만 쓴다(위 'AI별 블록 규칙').
+
+### `practiceAis(profile, providers)` — 안내 블록을 보여 줄 AI
+- profile에 **적힌 순서 그대로**(정렬하지 않음) AI 목록을 돌려준다. 실습의 요금제와는 상관없다.
+- `none` 단독이면 항상 `['none']` — 가입·첫 대화 안내 블록은 늘 보여 준다.
+- profile이 `validateProfile`을 통과하지 못하면(목록에 없는 plan 포함) 또는 providers가 잘못되면 **빈 배열**.
+
+### `canDo(profile, practice, ai, providers)` — 이 실습 본문을 내 구성으로 그대로 할 수 있나
+- providers나 profile이 검사를 통과하지 못하면 `false`. `ai`가 profile에 없으면 `false`.
+- **실제 AI**: 그 AI의 plan이 `paid:true`면 `true`. `paid:false`(free·unknown)면 `practice.minPlan==='paid'`이거나 `practice.byAi[ai].paidOnly===true`일 때 `false`, 아니면 `true`. 다른 AI 블록의 `paidOnly`는 상관없다.
+- **`none`(안 써봄)**: '가입 안내가 가리키는 AI(`byAi.none.via`)의 **무료 요금제**로 그대로 할 수 있나'로 판정한다. 다음을 **모두** 만족할 때만 `true`:
+  1. `practice.minPlan === 'free'`
+  2. `byAi.none.paidOnly`가 `true`가 아님
+  3. `byAi.none.via`가 `'chatgpt'`·`'claude'`·`'gemini'` 중 하나
+  4. `byAi[via].paidOnly`가 `true`가 아님
+
+  그 밖(minPlan `'paid'`, `none.paidOnly`, via 없음·잘못됨, via 블록 `paidOnly`)은 `false`.
+
+### 화면 판정 규칙
+1. 실습 영역에는 `practiceAis(profile, providers)`에 든 AI마다 (그 순서대로) `byAi.<AI>` 안내 블록을 보여 준다.
+2. 그중 `canDo(profile, practice, ai, providers)`가 `false`인 AI에는 안내 블록과 함께 **`freeAlt`(무료 대안)**를 보여 준다.
+3. `none`도 같다: 안내 블록은 항상 보이고, via AI 무료로 안 되는 실습이면 안내 블록 + `freeAlt`.
+
 ## 짧은 예시 (가짜 내용, 일부 생략)
 ```json
 {
