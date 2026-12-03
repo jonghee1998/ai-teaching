@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { SITE_NAME } from '../lib/site';
 
 export const metadata: Metadata = {
-  title: 'AI 전문가 교육자료',
+  title: SITE_NAME,
   description: '코딩을 몰라도 AI를 자유자재로 쓰는 법을 배우는 곳',
 };
 
