@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CopyBlock } from '../../../components/CopyBlock';
 import type { Lesson, Level, Practice } from '../../../lib/curriculum';
-import { aiName, aiWithPlan, choiceLetter, practiceTags } from '../../../lib/lesson-page';
+import { aiName, aiPlanUnverified, aiWithPlan, choiceLetter, practiceTags } from '../../../lib/lesson-page';
 import { levelView, practiceView, type PracticeItem } from '../../../lib/lesson-view';
 import type { Profile, Providers } from '../../../lib/providers';
 import { practiceNoteReasons } from '../../../lib/practice-note';
@@ -29,8 +29,7 @@ const u = (s: string) => displayUnverified(s).text;
 function AiPractice({ item, profile, providers }: { item: PracticeItem; profile: Profile; providers: Providers }) {
   const { ai, block } = item;
   const title = u(aiWithPlan(profile, providers, ai));
-  // 스텝 3에서 제목 요금제 확인 여부를 연결해요. 지금은 항상 false.
-  const reasons = practiceNoteReasons(item, false);
+  const reasons = practiceNoteReasons(item, aiPlanUnverified(profile, providers, ai));
   const freeAlt = !item.canDo && item.freeAlt ? u(item.freeAlt) : '';
   const steps = block.steps.map(u).filter((x) => x !== '');
   const prompt = block.prompt ? u(block.prompt) : '';

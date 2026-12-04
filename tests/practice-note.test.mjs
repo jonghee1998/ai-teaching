@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { practiceNeedsNote, practiceNoteReasons } from '../lib/practice-note.ts';
+import { aiPlanUnverified } from '../lib/lesson-page.ts';
+import { parseAiQuery } from '../lib/lesson-view.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
 import { expectedPracticeBlocks } from '../scripts/screens/checks.mjs';
 
@@ -22,6 +24,25 @@ test('단계·프롬프트·무료 대안의 TODO는 content, 제목 요금제�
   assert.deepEqual(practiceNoteReasons({ block: { steps: ['열어요.'] } }, true), ['plan']);
   assert.deepEqual(practiceNoteReasons({ block: { steps: [T] } }, true), ['content', 'plan']);
   assert.equal(practiceNeedsNote({ block: { steps: ['열어요.'] } }, true), true);
+});
+
+test('본문에 TODO 없이 제목 요금제만 확인 안 됨 → plan 한 번, 확인된 요금제면 없음', () => {
+  const block = { block: { steps: ['열어요.'], prompt: '안녕' }, freeAlt: '대신 해요.' };
+  const go = parseAiQuery('chatgpt:go', providers);
+  assert.deepEqual(practiceNoteReasons(block, aiPlanUnverified(go, providers, 'chatgpt')), ['plan']);
+  assert.equal(practiceNeedsNote(block, aiPlanUnverified(go, providers, 'chatgpt')), true);
+  const free = parseAiQuery('chatgpt:free', providers);
+  assert.deepEqual(practiceNoteReasons(block, aiPlanUnverified(free, providers, 'chatgpt')), []);
+  assert.equal(practiceNeedsNote(block, aiPlanUnverified(free, providers, 'chatgpt')), false);
+});
+
+test('expectedPracticeBlocks: 확인 안 된 요금제 제목은 plan 이유를 더한다', () => {
+  const lesson = read('lessons/1/1-1.json');
+  const blocks = expectedPracticeBlocks(lesson, 'beginner', 'chatgpt:go', providers);
+  assert.equal(blocks[0].title, 'ChatGPT Go');
+  assert.ok(blocks[0].reasons.split(' ').includes('plan'));
+  const free = expectedPracticeBlocks(lesson, 'beginner', 'chatgpt:free', providers);
+  assert.ok(!(free[0].reasons ?? '').includes('plan'));
 });
 
 test('3-5 chatgpt 블록: 기능·한도 TODO만 있는 단계도 content', () => {
