@@ -120,3 +120,18 @@ export function accountLinkView(data: unknown, here?: string): AccountLinkView {
   const href = next === '/' || onAccountPage ? '/login' : `/login?next=${encodeURIComponent(next)}`;
   return { href, label: '로그인', loggedIn: false };
 }
+
+/** 상단 바 '관리' 링크 글자와 주소. */
+export const ADMIN_LINK = Object.freeze({ href: '/admin', label: '관리' });
+
+/**
+ * GET /api/auth/me 응답으로 상단 바 '관리' 링크를 보일지 정해요.
+ * 로그인한 사용자(user가 객체)이고 서버가 admin: true라고 했을 때만 링크, 그 밖(user: null·admin 없음·false·이상한 값)은 null.
+ * 권한 판정은 서버(/admin 페이지·관리자 API의 가드)가 매 요청 다시 해요 — 이 링크는 보여 주기만 해요.
+ */
+export function adminLinkView(data: unknown): { href: string; label: string } | null {
+  if (!data || typeof data !== 'object') return null;
+  const { user, admin } = data as { user?: unknown; admin?: unknown };
+  if (!user || typeof user !== 'object') return null;
+  return admin === true ? { href: ADMIN_LINK.href, label: ADMIN_LINK.label } : null;
+}

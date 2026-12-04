@@ -126,7 +126,7 @@ test('가입→로그인→me→이름 변경→비밀번호 변경→로그아�
 
   const me = await c.me(cookie);
   assert.equal(me.status, 200);
-  assert.deepEqual(me.data, { user: { loginId, displayName: '처음 이름' } });
+  assert.deepEqual(me.data, { user: { loginId, displayName: '처음 이름' }, admin: false });
   assertNoSecrets(me, tokenOf(cookie));
 
   const rename = await c.patch(cookie, { displayName: '새 이름' });
