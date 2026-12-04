@@ -261,3 +261,57 @@ export function homeMatches(got, expect) {
   if (expect.action === 'continue') return got.module1 === expect.module1;
   return got.module1 === null;
 }
+
+/**
+ * '의견 보내기' 진입점 검사(캡처 없음 — PAGES 장수와 따로). 화면 틀별 대표 경로에서
+ * 보이는 진입점(레슨 '이해 안 돼요' 버튼은 빼고)이 정확히 하나이고 그 종류가 기대와 같은지, 눌러서 시트가 열리는지 봐요.
+ * mobile: 하단 탭이 있는 PageFrame은 'tabs'(하단 탭 옆 메뉴), 나머지는 'header-mobile'(상단 바 아이콘 버튼).
+ * /me는 로그인이 필요해 CI에서 못 열어요 — tests/feedback-sheet.test.mjs 렌더 테스트와 PM_HANDOFF 눈 확인으로 대신해요.
+ */
+export const FEEDBACK_ENTRY_PAGES = [
+  { path: '/', frame: 'PageFrame', mobile: 'tabs' },
+  { path: '/learn/1-3', frame: 'PageFrame', mobile: 'tabs' },
+  { path: '/login', frame: 'AccountShell', mobile: 'header-mobile' },
+  { path: '/privacy', frame: 'LegalDocView', mobile: 'header-mobile' },
+  { path: '/start', frame: 'start', mobile: 'header-mobile' },
+];
+
+/** 크기별로 보여야 할 진입점 종류(data-feedback-entry 값) */
+export function expectedFeedbackEntry(sizeName, page) {
+  return sizeName === 'desktop' ? 'header' : page.mobile;
+}
+
+/** 화면에서 읽은 보이는 진입점 목록이 기대(정확히 하나)와 같은지 */
+export function feedbackEntryOk(visible, want) {
+  return Array.isArray(visible) && visible.length === 1 && visible[0] === want;
+}
+
+/**
+ * 의견 시트 캡처(PAGES 장수와 따로, 크기별 목록). path에서 entry 버튼으로 열고 한 장씩 찍어요.
+ * - 데스크톱: 상단 바 버튼으로 연 시트, 레슨 '이해 안 돼요'로 연 시트
+ * - 모바일: 하단 탭 옆 메뉴로 연 시트(홈), 상단 바 모바일 버튼으로 연 시트(하단 탭 없는 /login), 레슨 버튼으로 연 시트
+ */
+export function feedbackShots(sizeName) {
+  if (sizeName === 'desktop') {
+    return [
+      { slug: 'feedback-header', path: '/learn/1-3', entry: 'header' },
+      { slug: 'feedback-lesson', path: '/learn/1-3', entry: 'lesson' },
+    ];
+  }
+  return [
+    { slug: 'feedback-tabs', path: '/', entry: 'tabs' },
+    { slug: 'feedback-header', path: '/login', entry: 'header-mobile' },
+    { slug: 'feedback-lesson', path: '/learn/1-3', entry: 'lesson' },
+  ];
+}
+
+/**
+ * 의견 보내기 흐름(레슨 버튼): 저장값(브라우저 ait:profile)과 다른 공유 쿼리로 레슨을 열고 '이해 안 돼요'로 열어요.
+ * 첫 전송은 가짜 429 → 오류 문구·입력 유지, 다시 보내면 가짜 201 → '고마워요'. 보낸 본문의 level·ai는 쿼리 값이어야 해요.
+ */
+export const FEEDBACK_FLOW = {
+  path: '/learn/1-3?level=advanced&ai=claude:pro',
+  saved: { level: 'beginner', ais: [{ ai: 'chatgpt', plan: 'free' }], updatedAt: '2026-01-01T00:00:00.000Z' },
+  body: '예시 문장이 잘 이해되지 않아요.',
+  expect: { kind: 'confused', page: '/learn/1-3', lessonId: '1-3', level: 'advanced', ai: 'claude', levelLabel: '숙련자', aiLabel: 'Claude' },
+};

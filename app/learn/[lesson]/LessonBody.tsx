@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CopyBlock } from '../../../components/CopyBlock';
+import { FeedbackButton } from '../../../components/FeedbackButton';
 import type { Lesson, Level, Practice } from '../../../lib/curriculum';
 import { aiName, aiPlanUnverified, aiWithPlan, practiceTags } from '../../../lib/lesson-page';
 import { levelView, practiceView, type PracticeItem } from '../../../lib/lesson-view';
@@ -13,6 +14,7 @@ import { QuizSection } from './QuizSection';
 // 레슨 본문 중 수준·내 AI에 따라 바뀌는 부분(훅 없음).
 // LessonFromQuery(클라이언트, ?level·?ai)와 page의 Suspense fallback(beginner0·AI 미선택)이 같이 써요.
 // 수준과 무관한 도식·3줄 요약은 서버에서 그려 slot으로 받아요(시안 순서: lede → 도식 → 요약 → 설명).
+// '이해 안 돼요'는 의견 보내기 시트를 종류 '이해 안 돼요'로 미리 고른 채 열어요 — 첨부 수준·AI는 이 본문이 적용한 level·profile이에요.
 // 확인 문제는 QuizSection(클라이언트, 고르면 바로 채점)이 그리고, 레슨·수준이 바뀌면 key로 처음부터 다시 그려요.
 
 export type LessonBodyProps = {
@@ -138,10 +140,15 @@ export function LessonBody({ lesson, level, profile, providers, diagram, summary
           {u(v.misconception)}
         </div>
         <div className="stuck">
-          <button type="button" className="ghost" aria-disabled="true" aria-describedby="stuck-soon">
+          <FeedbackButton
+            className="ghost"
+            entry="lesson"
+            kind="confused"
+            context={{ lessonId: lesson.id, level, profile }}
+          >
             {t.stuck}
-          </button>
-          <span id="stuck-soon">{t.stuckSoon}</span>
+          </FeedbackButton>
+          <span id="stuck-hint">{t.stuckHint}</span>
         </div>
       </section>
 

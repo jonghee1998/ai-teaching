@@ -249,8 +249,8 @@ components:
 - 한 열. 목차·패널은 숨기고 바탕은 흰색. 레슨 목차는 본문 맨 위 접는 목록(목차 시트, `<details>`)으로, 용어 패널은 본문 끝 '이 레슨의 용어' 절로 옮겨요.
 - 머리 56px, 흰 반투명 + 아래 얇은 선, 좌우 18px. 사이트 이름과 '내 AI' 알약, 코발트 '바꾸기'(13px, 메뉴 안에 숨기지 않음), '로그인'(또는 'OO 님') 링크가 보여요. 묶음 간격은 8px.
 - 종이 여백 26 / 20px, 아래는 하단 탭 높이 + 38px.
-- 하단 탭 62px 고정(배우기·용어·내 진도, 3등분), 아이폰 홈 막대 영역(safe-area)만큼 더 늘어나요.
-- '의견 보내기'는 본문 맨 끝 얇은 선 아래 링크로 옮겨요.
+- 하단 탭 62px 고정(배우기·용어·내 진도 3등분 + 오른쪽 끝 '의견 보내기' 메뉴 — 왼쪽 rule 선, 코발트 chat-circle-text duotone 아이콘 20px 위·sub 12px 글자 아래), 아이폰 홈 막대 영역(safe-area)만큼 더 늘어나요.
+- '의견 보내기' 모바일 진입점은 한 화면에 하나: 하단 탭이 있는 화면(PageFrame: 홈·레슨)은 하단 탭 옆 메뉴, 하단 탭이 없는 화면(계정·내 정보·약관·시작)은 상단 바 32px 아이콘 버튼(rule 테두리, 코발트 chat-circle-text duotone 18px, 접근 이름 '의견 보내기'). 이때 상단 바 오른쪽 묶음은 간격 6px로 좁히고 칸 폭에 맞춰, 모자라면 '내 AI' 알약 글자를 말줄임해요('로그인'은 줄이지 않음).
 
 **간격 리듬**: 무리 안은 좁게, 덩어리 사이는 넓게. 요약 아래 44px, 절 사이 46px, 절 제목 아래 14px.
 
@@ -266,8 +266,10 @@ components:
 
 ## Components
 
-- **SiteHeader** (`components/SiteHeader.tsx`): 사이트 이름(`lib/site.ts` SITE_NAME, 처음 화면 링크), `chapter` 속성으로 받는 장 이름(없으면 비움), '내 AI' 알약(점 + AI 이름 + caret-down 아이콘, 미선택이면 회색 점과 '아직 안 골랐어요'), '바꾸기' 글자 버튼, '의견 보내기' 링크(의견은 아직 자리만). 알약과 '바꾸기'는 `components/MyAiControl.tsx`(클라이언트, Suspense — fallback은 미선택 알약과 '바꾸기')가 그리고, 둘 다 같은 '내 AI' 시트를 열어요. 알약 hover는 테두리가 코발트로. 알약 모양은 `components/AiPill.tsx` 하나예요.
+- **SiteHeader** (`components/SiteHeader.tsx`): 사이트 이름(`lib/site.ts` SITE_NAME, 처음 화면 링크), `chapter` 속성으로 받는 장 이름(없으면 비움), '내 AI' 알약(점 + AI 이름 + caret-down 아이콘, 미선택이면 회색 점과 '아직 안 골랐어요'), '바꾸기' 글자 버튼, '의견 보내기' 글자 버튼(1024px 이상에서만 보임, 누르면 의견 보내기 시트). 알약과 '바꾸기'는 `components/MyAiControl.tsx`(클라이언트, Suspense — fallback은 미선택 알약과 '바꾸기')가 그리고, 둘 다 같은 '내 AI' 시트를 열어요. 알약 hover는 테두리가 코발트로. 알약 모양은 `components/AiPill.tsx` 하나예요.
 - **'내 AI' 시트** (`components/AiSheet.tsx`, 시안 comp-account-sheet-d.png `.scrim`·`.side`): 먹색 28% 막(누르면 닫힘) 위 흰 패널. 데스크톱은 오른쪽 440px 세로 패널(28/30px, 왼쪽 그림자), 390은 아래에서 올라오는 패널(폭 전체, 최대 86vh, 위 모서리 16px). 여는 움직임은 0.2초 미끄러짐(움직임 줄이기 설정이면 없음). 제목 Wanted Sans 750 22px + sub 안내, 오른쪽 위 36px 닫기(x 아이콘, rule 테두리). 공유 링크 쿼리로 보고 있으면 spot-soft 안내 한 줄. AI마다 줄(이름 Wanted Sans 700 16px · 오른쪽 sub '빼기' · 아래 요금제 알약 .seg, 줄 사이 rule 선), 코발트 점선 '+ AI 추가하기'(누르면 더할 AI 알약 목록). 그 아래 rule 선 뒤 '내 수준' 알약 4개와 고른 수준 설명(sub). 맨 아래 '저장'(먹색)·'취소'(흰 테두리) 반반. 오류 문구는 #a3332b. 열면 제목으로 포커스, Tab은 시트 안에서만 돌고 Esc로 닫히며 닫으면 연 버튼으로 포커스가 돌아가요. 패널은 body에 그려요(.mast의 backdrop-filter 안에 두면 fixed 기준이 바뀌어서).
+- **의견 보내기 시트** (`components/FeedbackSheet.tsx`·`FeedbackSheetView.ts`, 진입점 `components/FeedbackButton.ts`, 시트는 상단 바의 `FeedbackHost`가 하나만 그림): '내 AI' 시트와 같은 틀(막·자리·닫기·움직임·포커스 규칙). 제목 '의견 보내기' + sub 안내, '어떤 의견인가요?' 종류 알약 5개(.seg, 고르면 먹색), '내용' 글 칸(rule보다 진한 #d5dae2 테두리, 8px 모서리, 포커스는 코발트 2px 윤곽), 아래 sub 13px 안내와 오른쪽 '남은 글자 n/1000'. 그 아래 ground 바탕 상자 '함께 보내는 정보'(화면·레슨·수준·내 AI 줄, 이름 sub 60px 칸). 맨 아래 '보내기'(먹색, 보내는 중 비활성·실패 뒤 '다시 보내기')·'취소'(흰 테두리). 오류 문구는 #a3332b, 보낸 뒤에는 제목 '고마워요!'와 안내, '닫기' 하나.
+- 레슨 '이해 안 돼요'(.ghost): 흰 바탕·rule 테두리 버튼, hover는 코발트 테두리. 누르면 의견 시트를 종류 '이해 안 돼요'로 미리 고른 채 열어요.
 - **PageFrame** (`components/PageFrame.tsx`): 머리 + 3단 틀 + 하단 탭을 묶어요. `toc`·`rail` 칸이 비어도 열 폭을 지켜 종이 위치가 흔들리지 않아요. '본문으로 바로 가요' 건너뛰기 링크를 맨 앞에 둬요.
 - **BottomTabs** (`components/BottomTabs.tsx`): 모바일 전용. 현재 탭은 `aria-current`로 먹색, 나머지는 faint. 아직 없는 화면은 링크가 아닌 표시만.
 - **3줄 요약(.sum)**: spot-soft 면, 코발트 제목 14px, 번호 표시도 코발트.
