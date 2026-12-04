@@ -1405,6 +1405,16 @@ button.feedback {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* 본문 글자 버튼(의견 시트를 여는 '의견 보내기' — 빈·오류·저장 준비 중·소개). 버튼 초기화와 코발트 글자만,
+   글꼴은 주변(.textlink·.card .alt)을 따라요. 키보드 포커스는 전역 :focus-visible 링. */
+.linkbtn {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  color: var(--spot);
+}
 .pr-check ul {
   margin: 0;
   padding-left: 22px;
@@ -2099,6 +2109,14 @@ button.feedback {
   font-weight: 650;
 }
 .card .alt a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.card .alt .linkbtn {
+  font: inherit;
+  font-weight: 650;
+}
+.card .alt .linkbtn:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
