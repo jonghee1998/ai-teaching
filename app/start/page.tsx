@@ -4,7 +4,6 @@ import type { Metadata } from 'next';
 import { SiteHeader } from '../../components/SiteHeader';
 import { validateDiagnosis, type Diagnosis } from '../../lib/diagnosis';
 import type { Providers } from '../../lib/providers';
-import { SITE_NAME } from '../../lib/site';
 import { UI_TEXT } from '../../lib/ui-text';
 import { StartSurvey } from './StartSurvey';
 
@@ -12,7 +11,7 @@ import { StartSurvey } from './StartSurvey';
 // 이 페이지는 쿼리를 읽지 않아요. 설문 저장은 클라이언트(StartSurvey)가 /api/me/profile 응답으로 로그인 여부를 알아서 해요.
 
 export const metadata: Metadata = {
-  title: `${UI_TEXT.home.start} · ${SITE_NAME}`,
+  title: UI_TEXT.home.start,
 };
 
 function loadProviders(): Providers {

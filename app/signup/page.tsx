@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { AccountShell } from '../../components/AccountShell';
 import { currentUser } from '../../lib/server-session';
 import { safeNextParam } from '../../lib/safe-next';
-import { SITE_NAME } from '../../lib/site';
 import { UI_TEXT } from '../../lib/ui-text';
 import { SignupForm } from './SignupForm';
 
@@ -11,7 +10,7 @@ import { SignupForm } from './SignupForm';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: `${UI_TEXT.account.signupTitle} · ${SITE_NAME}`,
+  title: UI_TEXT.account.signupTitle,
   robots: { index: false },
 };
 

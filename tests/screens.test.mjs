@@ -100,7 +100,9 @@ test('layoutDirection: 가로·세로·판정 불가', () => {
 
 test('package.json에 screens 스크립트와 @playwright/test devDependency가 있다', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.scripts.screens, 'node scripts/screens/run.mjs');
+  // 화면 확인 전에 빌드 산출물 메타·sitemap·robots 확인(tests/build-meta.test.mjs)을 먼저 돌려요.
+  assert.equal(pkg.scripts.screens, 'npm run test:build && node scripts/screens/run.mjs');
+  assert.match(pkg.scripts['test:build'], /tests\/build-meta\.test\.mjs/);
   assert.ok(pkg.devDependencies['@playwright/test']);
 });
 

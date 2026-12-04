@@ -7,7 +7,6 @@ import { SiteHeader } from '../../components/SiteHeader';
 import { loadLessons, loadModules, loadProviders } from '../../lib/lesson-files';
 import { ME_LOGIN_REDIRECT, ME_TEXT } from '../../lib/me-account';
 import { currentUser } from '../../lib/server-session';
-import { SITE_NAME } from '../../lib/site';
 import { UI_TEXT } from '../../lib/ui-text';
 import { MeActions } from './MeActions';
 
@@ -19,7 +18,7 @@ import { MeActions } from './MeActions';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: `${ME_TEXT.title} · ${SITE_NAME}`,
+  title: ME_TEXT.title,
   robots: { index: false },
 };
 

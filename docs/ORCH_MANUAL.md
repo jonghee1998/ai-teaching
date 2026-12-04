@@ -24,6 +24,7 @@
 
 | `DATABASE_URL` | Vercel(Neon Marketplace 연결 시 자동) · 서버 비밀 — 미확인(진행 단계 5에서 연결) | 계정·세션·진도 저장 | 로그인·진도 저장 실패 |
 | `ADMIN_LOGIN_IDS` | Vercel · 서버(쉼표로 구분한 관리자 아이디) — 미확인 | `/admin` 접근 판정 | 관리자 화면 막힘 |
+| `VERCEL_PROJECT_PRODUCTION_URL` | Vercel 시스템 변수(자동, 직접 설정 안 함) · 빌드 | `lib/seo.ts siteOrigin` — 메타 정보 기준 주소(`metadataBase`)·canonical·sitemap·robots의 절대 주소 | 배포별 주소(`VERCEL_URL`) → `http://localhost:3000` 순서로 대신 씀(공유 미리보기·사이트맵 주소가 운영 도메인이 아니게 됨) |
 
 배포는 Vercel 프로젝트 `ai-teaching`의 Git 연결(미확인 — 진행 단계 5에서 연결).
 
