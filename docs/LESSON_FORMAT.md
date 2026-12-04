@@ -1,0 +1,160 @@
+# 레슨 파일 형식
+
+레슨 내용 기준(장면으로 시작, 흔한 오해, 뻔한 퀴즈 금지)은 [CONTENT_GUIDE.md](CONTENT_GUIDE.md)를 따른다. 이 문서는 **파일 모양**과 **검사 규칙**만 다룬다. 타입과 검사기는 `lib/curriculum.ts`.
+
+## 파일 위치
+- 모듈 목록: `content/curriculum.json` — `{ id, title, summary }` 10개(id 1~10 연속). `docs/PROJECT_PLAN.md` 커리큘럼 표와 같아야 한다(`validateCurriculum` + `tests/curriculum.test.mjs`).
+- 레슨: `content/lessons/<모듈>/<id>.json` — 예 `content/lessons/1/1-1.json`. 파일 하나에 레슨 하나.
+
+## 필드
+| 필드 | 형식 | 설명 |
+| --- | --- | --- |
+| `id` | `'모듈-번호'` | 예 `'1-1'`. 앞 숫자는 `module`과 같아야 함 |
+| `module` | 1~10 | 모듈 번호 |
+| `title` | 문자열 | 공통 제목 |
+| `summary` | 문자열 정확히 3줄 | 공통 3줄 요약 |
+| `diagram` | 객체(선택) | 공통 아이콘 도식. 아래 '도식' |
+| `byLevel` | 네 수준 모두 | `beginner0`(왕초보)·`beginner`(초보)·`intermediate`(보통)·`advanced`(숙련자) |
+| `terms` | 문자열 배열 | 용어사전 id. 용어사전에 있어야 함 |
+| `updates` | 배열(선택) | `{ date:'YYYY-MM-DD', level:'minor'\|'added'\|'major', note }` — 사소·추가·중요 |
+
+### 수준별 내용 `byLevel.<수준>`
+- `explain`: 문단 배열. 수준 차이는 말투가 아니라 내용 깊이로.
+- `misconception`: 흔한 오해 하나(공백만이면 안 됨).
+- `practice`:
+  - `common`: 모든 AI에 공통인 실습 설명.
+  - `check`: 학습자가 결과에서 **확인·비교할 것**(필수, 공백 금지). 복붙하고 끝나는 실습 금지.
+  - `selfCheck`: 잘했는지 스스로 판단하는 기준. **숙련자(`advanced`)는 2개 이상 필수**.
+  - `material`: 붙여넣기·첨부용 예시 자료. **지어낸 가짜 자료만**. 학습자에게 개인 문서·업무 자료를 올리라고 하지 않는다.
+  - `minPlan`: `'free'` | `'paid'`. `load`: `'light'` | `'medium'` | `'heavy'`.
+  - `byAi`: `chatgpt`·`claude`·`gemini`·`none` **네 키 모두 필수**. 각 블록 `{ steps: string[], prompt?, paidOnly?, via? }`.
+  - `freeAlt`: 무료 대안. `minPlan:'paid'`이거나 어느 블록이든 `paidOnly:true`면 **공백이 아닌 문자열 필수**(`minPlan:'free'`에 `paidOnly`만 있어도 필요).
+- `quiz`: **정확히 3개**, `kind`가 `situation`(상황 판단)·`misconception`(오해 잡기)·`apply`(적용) 각 1개.
+  - `choices`: 3~4개, 중복 금지, '모두 정답'·'정답 없음' 금지.
+  - `answer`: **0부터 시작하는** `choices` 인덱스(첫 보기 = 0). 0 이상 `choices.length` 미만 정수.
+  - `why`: 40자 이상. 정답 이유 + 가장 매력적인 오답이 틀린 이유.
+
+### 도식 `diagram`
+`{ kind:'compare'|'flow'|'layers'|'cycle', caption, rows?, nodes }`. `rows`는 compare의 행 이름(예 `['비유','실제']`). `nodes`는 하나 이상 `{ icon, label, note?, row?, col, emphasis? }` — `icon`은 Phosphor 아이콘 이름(예 `'chef-hat'`, duotone으로 그림), `row`·`col`은 0부터. 그림은 [design/README.md](design/README.md) IMAGES 절.
+
+## AI별 블록 규칙
+- 개념 설명은 공통. **AI마다 다른 것(버튼 위치·메뉴·기능 이름·요금제)은 `byAi.<AI>` 블록에만** 쓴다.
+- 확실하지 않은 최신 UI 정보는 지어내지 말고 문자열 `TODO(확인 필요)`를 넣는다.
+- **요금제는 '무료/유료' 두 단계만 판정한다.** 그래서 `minPlan:'paid'`나 `paidOnly:true` 실습에는 그 AI의 **모든 유료 단계(가장 낮은 유료 단계 포함)에서 되는 기능만** 쓴다. 특정 상위 유료 단계에만 있는 기능은 실습 본문에 쓰지 않는다(필요하면 `TODO(확인 필요)`와 `freeAlt`).
+- **`none`(안 써봄) 블록**: 실제 AI가 없으므로 `via`(`'chatgpt'`|`'claude'`|`'gemini'`, **필수**)로 '가입해서 무료 요금제로 쓸 AI'를 정하고, 그 AI의 무료 경로로 가입·첫 대화부터 안내한다.
+  - `via` AI 블록이 `paidOnly`이거나, 그 기능이 via AI 무료 요금제에 있는지 확실하지 않으면 `none.paidOnly: true`로 두고 `freeAlt`를 보여 준다(무료 가능 여부를 지어내지 않음).
+  - `via`는 `none` 블록에서만 쓴다. 다른 블록에 있으면 오류.
+
+## 실제 레슨의 필수 요소
+실제 레슨 초안(`content/lessons/**`)은 형식상 선택인 것도 갖춰야 한다: **`diagram`**, 그리고 수준마다 네 AI 블록 모두의 **`steps`(비어 있지 않음)·`prompt`**. 이 규칙은 `validateLesson`이 아니라 `tests/lessons.test.mjs`(레슨 파일 테스트)가 검사한다. 이 테스트는 `content/lessons/**/*.json` 전부에 대해 `validateLesson` 오류 0건(용어사전·Phosphor 아이콘 포함), id 전체 유일, 폴더 번호 = `module`, 파일명 = `<id>.json`, 필수 레슨(`REQUIRED_LESSON_IDS`) 존재, 도식 노드 2개 이상, 네 수준 × 네 AI의 `steps`·`prompt` 공백 아님을 확인한다. 또 2-3(환각) 레슨은 네 수준 모두 `practice.material`(지어낸 기준 자료)이 비어 있지 않아야 하고, 3모듈 레슨(3-1~3-5)은 네 수준 × 네 AI의 `prompt`에 나쁜 예와 좋은 예가 함께 있어야 한다. 3-1·3-2·3-5는 일반 대화만 쓰므로 `minPlan:'free'`·`paidOnly` 없음이어야 한다(3-1·3-2는 `none.via`도 확인). 3-3(긴 자료)은 네 수준 모두 '지어낸' 표시가 있는 `practice.material`과, `common`에 '예시 자료'를 쓰라는 안내가 있어야 한다. 3-3~3-5에서 `paidOnly` 블록(파일 첨부·메모리·프로젝트처럼 무료 제공이 확실하지 않은 기능)은 `steps`에 `TODO(확인 필요)`가 있어야 하고, 그 수준에는 `freeAlt`와 `none.via`가 있어야 한다. 2·3모듈 레슨의 문장은 해요체여야 한다('합니다·습니다·입니다·됩니다'로 끝나는 문장 금지).
+
+## 검사가 보장하는 것
+`validateLesson(x, glossaryIds, iconNames?)`는 어떤 입력에도 예외 없이 오류 문장 배열을 돌려준다(빈 배열 = 통과).
+- 보장: 위 필드의 존재·타입, summary 3줄, 네 수준, byAi 네 키, quiz 3개·kind 하나씩·answer 범위·보기 수·중복·금지 보기·why 길이, `misconception`·`practice.check` 공백 금지, 숙련자 `selfCheck` 2개 이상, 유료 실습의 `freeAlt`, `none.via` 값과 via AI가 `paidOnly`일 때 `none.paidOnly`, `terms`가 용어사전에 있음, id와 module 일치, diagram 형식.
+- **아이콘 존재 검사는 `iconNames`를 넘겼을 때만** 한다. `lib/`는 `node_modules`를 읽지 않으므로, `npm test`(CI)에서 `tests/helpers/icons.mjs`가 설치된 `@phosphor-icons/core`로 이름 집합을 만들어 넘긴다.
+- 보장하지 않음: 내용의 정확성·퀴즈 품질(정의 암기 금지, 그럴듯한 오답) — 사람 검토와 CONTENT_GUIDE로 본다.
+
+## 요금제 목록 `content/providers.json`
+AI별 요금제 목록. 타입·검사기는 `lib/providers.ts`(파일을 직접 읽지 않고 목록을 인자로 받는다).
+
+```json
+[
+  { "ai": "chatgpt", "plans": [
+    { "id": "free", "label": "무료", "paid": false },
+    { "id": "plus", "label": "Plus", "paid": true },
+    { "id": "unknown", "label": "잘 모르겠음", "paid": false }
+  ] },
+  { "ai": "none", "plans": [] }
+]
+```
+- 항목 `{ ai, plans: { id, label, paid }[] }`. `chatgpt`·`claude`·`gemini`·`none` **각각 정확히 한 번**.
+- 실제 AI(chatgpt·claude·gemini)는 `free`(무료)·유료 단계들(`paid:true`)·`unknown`(잘 모르겠음)을 가진다. **`free`·`unknown`은 반드시 `paid:false`** — '잘 모르겠음'은 무료로 취급한다.
+- `none`(안 써봄)은 요금제를 묻지 않으므로 `plans: []`.
+- plan 항목은 `id`(공백 아닌 문자열, AI 안에서 중복 금지)·`label`(공백 아닌 문자열)·`paid`(진짜 `true`/`false` — 문자열 `'false'`·숫자·누락은 오류) 필수.
+- 요금제 이름이 확실하지 않으면 `label`에 `TODO(확인 필요)`를 붙인다. 이름·포함 기능이 자주 바뀌므로 월 1회 점검.
+- 검사: `validateProviders(x)` — 예외 없이 오류 문장 배열(빈 배열 = 통과). `tests/providers.test.mjs`가 실제 파일을 검사한다.
+
+## Profile (내 AI 구성)
+```ts
+type ProfileEntry = { ai: 'chatgpt' | 'claude' | 'gemini'; plan: string } | { ai: 'none' };
+type Profile = { ais: ProfileEntry[] };
+```
+- `validateProfile(x, providers)` — 예외 없음. 오류: `ais`가 비었음, 모르는 ai, 같은 ai 중복, `none`이 다른 AI와 함께 있음(**`none`은 단독만**), `none`에 `plan`이 있음, 실제 AI에 `plan`이 없거나 providers의 그 AI 목록에 없음, providers 자체가 잘못됨.
+- **요금제 판정은 무료/유료 두 단계뿐**이다. 유료 단계끼리(예 Plus와 Pro)는 구분하지 않는다. 그래서 유료 실습 본문에는 모든 유료 단계에서 되는 기능만 쓴다(위 'AI별 블록 규칙').
+
+### `practiceAis(profile, providers)` — 안내 블록을 보여 줄 AI
+- profile에 **적힌 순서 그대로**(정렬하지 않음) AI 목록을 돌려준다. 실습의 요금제와는 상관없다.
+- `none` 단독이면 항상 `['none']` — 가입·첫 대화 안내 블록은 늘 보여 준다.
+- profile이 `validateProfile`을 통과하지 못하면(목록에 없는 plan 포함) 또는 providers가 잘못되면 **빈 배열**.
+
+### `canDo(profile, practice, ai, providers)` — 이 실습 본문을 내 구성으로 그대로 할 수 있나
+- providers나 profile이 검사를 통과하지 못하면 `false`. `ai`가 profile에 없으면 `false`.
+- **실제 AI**: 그 AI의 plan이 `paid:true`면 `true`. `paid:false`(free·unknown)면 `practice.minPlan==='paid'`이거나 `practice.byAi[ai].paidOnly===true`일 때 `false`, 아니면 `true`. 다른 AI 블록의 `paidOnly`는 상관없다.
+- **`none`(안 써봄)**: '가입 안내가 가리키는 AI(`byAi.none.via`)의 **무료 요금제**로 그대로 할 수 있나'로 판정한다. 다음을 **모두** 만족할 때만 `true`:
+  1. `practice.minPlan === 'free'`
+  2. `byAi.none.paidOnly`가 `true`가 아님
+  3. `byAi.none.via`가 `'chatgpt'`·`'claude'`·`'gemini'` 중 하나
+  4. `byAi[via].paidOnly`가 `true`가 아님
+
+  그 밖(minPlan `'paid'`, `none.paidOnly`, via 없음·잘못됨, via 블록 `paidOnly`)은 `false`.
+
+### 화면 판정 규칙
+1. 실습 영역에는 `practiceAis(profile, providers)`에 든 AI마다 (그 순서대로) `byAi.<AI>` 안내 블록을 보여 준다.
+2. 그중 `canDo(profile, practice, ai, providers)`가 `false`인 AI에는 안내 블록과 함께 **`freeAlt`(무료 대안)**를 보여 준다.
+3. `none`도 같다: 안내 블록은 항상 보이고, via AI 무료로 안 되는 실습이면 안내 블록 + `freeAlt`.
+
+## 용어사전 `content/glossary.json`
+용어(`Term`) 배열. 타입·검사기는 `lib/glossary.ts`.
+
+| 필드 | 타입 | 규칙 |
+|---|---|---|
+| `id` | 문자열 | 소문자 영문·숫자와 하이픈(예 `context-window`), 중복 금지. 레슨 `terms`가 가리킴 |
+| `word` | 문자열 | 화면에 보이는 용어 |
+| `short` | 문자열 | 한 줄 쉬운 설명(초보 눈높이) |
+| `analogy` | 문자열 | 일상 비유 한 줄 |
+| `module` | 정수 1~10 | 처음 나오는 모듈 |
+
+`validateGlossary(x)`는 예외 없이 오류 문장 배열을 돌려준다(빈 배열 = 통과). `glossaryIds(g)`는 `validateLesson`에 넘길 id 집합을 만든다. AI마다 다른 기능 이름·설정 위치는 용어 설명에 쓰지 않고 레슨의 AI별 블록에 쓴다.
+
+## 짧은 예시 (가짜 내용, 일부 생략)
+```json
+{
+  "id": "1-1",
+  "module": 1,
+  "title": "예시 레슨",
+  "summary": ["첫 줄", "둘째 줄", "셋째 줄"],
+  "diagram": {
+    "kind": "compare",
+    "caption": "식당 주방과 서버",
+    "rows": ["비유", "실제"],
+    "nodes": [
+      { "icon": "chef-hat", "label": "주방", "row": 0, "col": 0 },
+      { "icon": "hard-drives", "label": "서버", "note": "멀리 있는 컴퓨터", "row": 1, "col": 0, "emphasis": true }
+    ]
+  },
+  "byLevel": {
+    "beginner": {
+      "explain": ["가짜 설명 문단"],
+      "misconception": "내 폰이 다 처리한다고 생각하지만 실제로는 아니다",
+      "practice": {
+        "common": "가짜 메모를 붙여 넣고 요약을 받아 본다",
+        "check": "요약에 할 일 세 개가 모두 있는지 비교한다",
+        "material": "가짜 메모: 우유 사기, 화분 물 주기, 택배 받기",
+        "minPlan": "free",
+        "load": "light",
+        "byAi": {
+          "chatgpt": { "steps": ["TODO(확인 필요)"], "prompt": "이 메모를 세 줄로 정리해 줘" },
+          "claude": { "steps": ["TODO(확인 필요)"], "prompt": "이 메모를 세 줄로 정리해 줘" },
+          "gemini": { "steps": ["TODO(확인 필요)"], "prompt": "이 메모를 세 줄로 정리해 줘" },
+          "none": { "via": "gemini", "steps": ["TODO(확인 필요)"], "prompt": "이 메모를 세 줄로 정리해 줘" }
+        }
+      },
+      "quiz": [
+        { "kind": "situation", "q": "…", "choices": ["가", "나", "다"], "answer": 0, "why": "정답 이유와 가장 매력적인 오답이 틀린 이유를 40자 이상으로 적는다." }
+      ]
+    }
+  },
+  "terms": ["server"]
+}
+```
+(실제 파일은 네 수준 모두와 quiz 3개가 필요하다.)

@@ -166,7 +166,7 @@
             ],
             [
               "레슨·퀴즈·용어",
-              "저장소 파일"
+              "저장소 파일 · content/curriculum.json(모듈 목록) · content/lessons/<모듈>/<id>.json(레슨, 검사 lib/curriculum.ts)"
             ],
             [
               "계정·진도",
