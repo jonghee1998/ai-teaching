@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pickFocusReturn, returnFocus, isSkipLink } from '../lib/focus-return.ts';
+import { createAiSheetStore } from '../lib/ai-sheet.ts';
 import { createFeedbackSheetStore } from '../lib/feedback-sheet.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
 
@@ -111,10 +112,20 @@ test('의견 시트: 닫으면 연 버튼으로, 연 것이 .skip이면 그쪽�
   assert.equal(skip.focused, 0, '.skip으로는 돌아가지 않아요');
 });
 
-test('내 AI 시트: 닫으면 연 버튼(→ 알약 → 바꾸기) 순서로 돌려주고 .skip을 쓰지 않아요', () => {
-  const src = read('components/MyAiControl.tsx');
-  assert.match(src, /returnFocus\(\[openerRef\.current, pillRef\.current, changeRef\.current\]\)/);
-  for (const f of ['components/MyAiControl.tsx', 'components/AiSheet.tsx', 'components/FeedbackSheet.tsx', 'components/FeedbackHost.tsx', 'lib/feedback-sheet.ts']) {
+test('내 AI 시트: 닫으면 연 버튼으로(사라졌으면 남은 진입점으로) 돌려주고 .skip을 쓰지 않아요', () => {
+  const store = createAiSheetStore();
+  const btn = fakeEl(['textbtn']);
+  store.open(btn);
+  store.close();
+  assert.equal(btn.focused, 1, '연 버튼으로 돌아가요');
+  const skip = fakeEl(['skip']);
+  store.open(skip);
+  store.close();
+  assert.equal(skip.focused, 0, '.skip으로는 돌아가지 않아요');
+  const src = read('components/AiSheetHost.tsx');
+  assert.match(src, /returnFocus\(\[\.\.\.document\.querySelectorAll<HTMLElement>\(ENTRY\)\]\)/);
+  assert.match(src, /const ENTRY = '\[data-ai-sheet-entry\]'/);
+  for (const f of ['components/AiSheetHost.tsx', 'components/AiSheetButton.ts', 'lib/ai-sheet.ts', 'components/AiSheet.tsx', 'components/FeedbackSheet.tsx', 'components/FeedbackHost.tsx', 'lib/feedback-sheet.ts']) {
     const code = read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     assert.doesNotMatch(code, /['"`.]skip\b|#main/, `${f}는 건너뛰기 링크로 포커스를 보내지 않아요`);
   }

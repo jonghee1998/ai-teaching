@@ -1,5 +1,6 @@
 // 내 정보(/me) '내 AI 구성' 칸의 그림(훅·fetch 없음). JSX 없이 createElement로 써서 npm test(node)가 바로 렌더해 확인해요.
-// 데이터 읽기는 MeAiConfig.tsx(클라이언트)가 GET /api/me/profile로 해요. 바꾸기는 상단 '내 AI' 시트가 맡아요.
+// 데이터 읽기는 MeAiConfig.tsx(클라이언트)가 GET /api/me/profile로 해요.
+// 칸 아래 '바꾸기'(다 읽었는데 고른 AI가 없으면 '고르기') 버튼이 '내 AI' 시트를 열어요(AiSheetButton, entry 'me').
 
 import { createElement as h, type ReactElement } from 'react';
 import { ME_TEXT } from '../lib/me-account.ts';
@@ -8,6 +9,7 @@ import { AI_OPTIONS, LEVEL_OPTIONS } from '../lib/lesson-view.ts';
 import type { Providers } from '../lib/providers.ts';
 import { planDisplayLabel, plansFor } from '../lib/survey.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
+import { AiSheetButton } from './AiSheetButton.ts';
 
 export type MeAiState =
   | { status: 'loading' }
@@ -16,7 +18,7 @@ export type MeAiState =
   | { status: 'logged-out' };
 
 /**
- * 상단 '내 AI' 시트(공유 설정 저장소)가 바뀐 뒤 이 칸을 다시 읽을지. 저장값(saved)이 다른 값으로 바뀌었고
+ * '내 AI' 시트(공유 설정 저장소)가 바뀐 뒤 이 칸을 다시 읽을지. 저장값(saved)이 다른 값으로 바뀌었고
  * 저장소가 다 읽은(ready) 상태면 true — 시트에서 저장하면 이 칸도 계정 profile을 새로 읽어요.
  */
 export function shouldRefreshAi(
@@ -98,6 +100,21 @@ function body({ state, providers, onRetry }: MeAiConfigViewProps): ReactElement 
   );
 }
 
+/**
+ * '내 AI' 시트를 여는 버튼. 다 읽었는데 고른 AI가 없으면 '고르기', 그 밖에는 '바꾸기'.
+ * 시트에서 저장하면 이 칸을 다시 읽어요(loading) — 그동안에도 버튼을 그대로 둬야 포커스가 사라지지 않아요.
+ * 로그인이 풀렸으면(logged-out) 그리지 않아요.
+ */
+function changeButton({ state, providers }: MeAiConfigViewProps): ReactElement | null {
+  if (state.status === 'logged-out') return null;
+  const empty = state.status === 'ready' && meAiRows(state.profile, providers).length === 0;
+  return h(
+    'p',
+    { className: 'acct-ai-change' },
+    h(AiSheetButton, { entry: 'me', className: 'btn outline', describedBy: 'acct-ai-title' }, empty ? ME_TEXT.aiPick : ME_TEXT.aiChange),
+  );
+}
+
 export function MeAiConfigView(props: MeAiConfigViewProps): ReactElement {
   return h(
     'section',
@@ -105,5 +122,6 @@ export function MeAiConfigView(props: MeAiConfigViewProps): ReactElement {
     h('h2', { id: 'acct-ai-title' }, ME_TEXT.aiTitle),
     h('p', null, ME_TEXT.aiLede),
     body(props),
+    changeButton(props),
   );
 }

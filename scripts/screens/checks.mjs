@@ -164,9 +164,9 @@ export const HEADER_STATES = [
  */
 export const HEADER_PATHS = ['/learn/1-3', '/privacy'];
 
-/** 넘침 검사에 쓰는 위쪽 바 항목 선택자(보이는 것만 재요) */
+/** 넘침 검사에 쓰는 위쪽 바 항목 선택자(보이는 것만 재요). '내 AI' 알약·'바꾸기'는 위쪽 바에 없어요. */
 export const HEADER_ITEMS =
-  'header.mast .brand, header.mast .me .pill, header.mast .me .change, header.mast [data-feedback-entry], header.mast a.who, header.mast a.who-icon, header.mast a.admin-link';
+  'header.mast .brand, header.mast [data-feedback-entry], header.mast a.who, header.mast a.who-icon, header.mast a.admin-link';
 
 /** 넘침 검사에 쓰는 위쪽 바 묶음 선택자(scrollWidth ≤ clientWidth) */
 export const HEADER_BOXES = ['header.mast', 'header.mast .mast-in', 'header.mast .me'];
