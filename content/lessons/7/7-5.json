@@ -490,6 +490,7 @@
     "test",
     "diff",
     "commit",
-    "rollback"
+    "rollback",
+    "git"
   ]
 }

@@ -491,6 +491,8 @@
     "version",
     "independent-review",
     "human-check",
-    "sycophancy"
+    "sycophancy",
+    "git",
+    "branch"
   ]
 }

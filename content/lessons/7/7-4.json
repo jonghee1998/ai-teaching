@@ -480,6 +480,7 @@
     "done-criteria",
     "rules-file",
     "context-window",
-    "test"
+    "test",
+    "session"
   ]
 }

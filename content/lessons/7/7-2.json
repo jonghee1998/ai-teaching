@@ -489,6 +489,7 @@
     "coding-agent",
     "test",
     "diff",
-    "pull-request"
+    "pull-request",
+    "git"
   ]
 }
