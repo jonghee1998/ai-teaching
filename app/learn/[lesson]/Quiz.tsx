@@ -40,6 +40,14 @@ export function Quiz({ lessonId, level, quiz, save }: { lessonId: string; level:
 
   const [state, setState] = useState<QuizPicks | null>(null);
   const [saved, setSaved] = useState<{ clientId: string; status: SaveState } | null>(null);
+  // 열쇠(레슨·수준)가 바뀔 때마다 답·저장 상태를 실제로 비워요(LessonBody의 key 새 마운트와 별개로, 이 컴포넌트만 봐도 초기화돼요).
+  // 예전 시도의 답을 가려 두기만 하지 않고 버리므로, A→B→A로 돌아와도 예전 답이 새 시도로 저장되지 않아요.
+  const [shownKey, setShownKey] = useState(key);
+  if (shownKey !== key) {
+    setShownKey(key);
+    setState(null);
+    setSaved(null);
+  }
   // 답 상태는 시도(clientId)에 묶어요: 열쇠가 바뀔 때마다 새 시도라 A→B→A로 돌아와도 예전 답이 남지 않아요.
   const picksKey = attempt.clientId;
   const picks = picksFor(state, picksKey, quiz.length);

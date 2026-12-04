@@ -387,6 +387,94 @@ test('진도 저장소: 409 epoch 불일치·account_mismatch·401이면 쓰기�
   }
 });
 
+// 인증 확인(/api/auth/me)이 처음에 한 번 실패했다가 회복되는 경우
+function flakyAuthRoute(state) {
+  const inner = loggedInRoute(state);
+  return (method, url, body) => {
+    if (url === '/api/auth/me' && state.authDown) return [503, { error: '잠시 뒤에 다시 해 주세요.' }];
+    return inner(method, url, body);
+  };
+}
+
+async function expectServerWrites(f, store, storage, state, before) {
+  const visitId = seqId();
+  assert.equal(await store.markSeen('1-2', visitId), 'server');
+  assert.equal(await store.markDone('1-2'), 'server');
+  assert.equal(await store.addQuiz({ clientId: seqId(), lessonId: '1-2', level: 'beginner', correct: 1, total: 3, at: T(3) }), 'server');
+  const posts = f.calls.slice(before).filter((c) => c.method === 'POST');
+  assert.deepEqual(posts.map((p) => p.url), ['/api/me/progress', '/api/me/progress', '/api/me/quiz']);
+  for (const p of posts) {
+    assert.equal(p.body.ticket, state.ticket);
+    assert.equal(p.body.epoch, state.epoch);
+  }
+  assert.equal(posts[0].body.visitId, visitId);
+  assert.equal(storage.getItem(STORAGE_KEYS.progress), null, '브라우저 진도에 안 씀');
+  assert.equal(storage.getItem(STORAGE_KEYS.visits), null, '브라우저 방문 기록에 안 씀');
+  assert.equal(storage.getItem(STORAGE_KEYS.quiz), null, '브라우저 퀴즈에 안 씀');
+  assert.equal(store.getSnapshot().loggedIn, true);
+  assert.equal(store.getSnapshot().progress['1-2'].doneAt, T(8));
+}
+
+test('진도 저장소: 인증 확인 1회 실패 → 설정 저장소가 다시 읽어 로그인 확인 → 같은 진도 저장소의 쓰기는 계정으로(티켓·epoch)', async () => {
+  const state = { ticket: TICKET, epoch: 4, progress: { '1-1': { seenAt: T(1), doneAt: T(1, 1) } }, authDown: true };
+  const { f, settings, store, storage } = makeStores(flakyAuthRoute(state));
+  const first = await store.load();
+  assert.equal(first.status, 'ready');
+  assert.equal(first.loggedIn, null, '처음에는 미확인');
+  // 다음 화면에서 설정 저장소(헤더·시트)가 세션을 다시 읽어요
+  state.authDown = false;
+  const s = await settings.load();
+  assert.equal(s.loggedIn, true);
+  // 설정만 먼저 회복돼도 홈·목차가 보는 진도 스냅숏이 같은 계정 진도로 맞춰져요
+  await new Promise((r) => setTimeout(r, 0));
+  const snap = await store.load();
+  assert.equal(snap.loggedIn, true);
+  assert.equal(snap.progress['1-1'].doneAt, T(1, 1), '계정 진도');
+  await expectServerWrites(f, store, storage, state, 0);
+});
+
+test('진도 저장소: 인증이 미확인인 채로 쓰면 인증부터 다시 확인하고, 계속 미확인이면 어디에도 쓰지 않음', async () => {
+  const state = { ticket: TICKET, epoch: 2, progress: {}, authDown: true };
+  const { f, store, storage } = makeStores(flakyAuthRoute(state));
+  assert.equal((await store.load()).loggedIn, null);
+  // 아직 확인 안 됨: 브라우저에도 서버에도 쓰지 않아요('다 봤어요'·퀴즈 다시 기록하기로 다시 보낼 수 있게 failed)
+  assert.equal(await store.markSeen('1-1', seqId()), 'failed');
+  assert.equal(await store.markDone('1-1'), 'failed');
+  assert.equal(await store.addQuiz({ clientId: seqId(), lessonId: '1-1', level: 'beginner', correct: 1, total: 3, at: T(3) }), 'failed');
+  assert.equal(f.calls.filter((c) => c.method === 'POST').length, 0);
+  assert.equal(storage.getItem(STORAGE_KEYS.progress), null);
+  assert.equal(storage.getItem(STORAGE_KEYS.quiz), null);
+  assert.ok(f.calls.filter((c) => c.url === '/api/auth/me').length >= 4, '쓰기마다 인증을 다시 확인');
+  // 인증이 회복되면 설정 저장소를 따로 부르지 않아도 다음 쓰기가 계정으로 가요
+  state.authDown = false;
+  await expectServerWrites(f, store, storage, state, f.calls.length);
+});
+
+test('진도 저장소: 인증 회복 뒤 401·409면 그 쓰기와 대기 쓰기는 버리고(새 티켓으로 재전송 안 함) 다시 읽음', async () => {
+  for (const change of ['epoch', 'account', 'unauth']) {
+    const state = { ticket: TICKET, epoch: 0, progress: {}, authDown: true };
+    const { f, settings, store, storage } = makeStores(flakyAuthRoute(state));
+    await store.load();
+    state.authDown = false;
+    await settings.load();
+    await new Promise((r) => setTimeout(r, 0));
+    await store.load();
+    if (change === 'epoch') state.epoch = 1;
+    if (change === 'account') state.ticket = 'b'.repeat(64);
+    if (change === 'unauth') state.unauth = true;
+    const before = f.calls.length;
+    assert.equal(await store.markSeen('1-1', seqId()), 'dropped', change);
+    await store.load();
+    await new Promise((r) => setTimeout(r, 0));
+    const after = f.calls.slice(before);
+    assert.ok(after.some((c) => c.url === '/api/me/progress' && c.method === 'GET'), `${change}: 다시 읽음`);
+    const posts = after.filter((c) => c.method === 'POST');
+    assert.equal(posts.length, 1, `${change}: 다시 보내지 않음`);
+    assert.equal(posts[0].body.ticket, TICKET, `${change}: 처음 티켓으로 한 번만`);
+    assert.equal(storage.getItem(STORAGE_KEYS.progress), null, `${change}: 브라우저에 안 씀`);
+  }
+});
+
 // ---------- 내 정보 진도 칸 ----------
 test('내 정보 진도 칸: 가짜 /api/me/progress(1-1·1-2 seen, 1-1 done)로 1모듈 진도를 보여 줌', async () => {
   const f = fakeFetch(() => [
@@ -437,6 +525,8 @@ test('퀴즈 화면: clientId는 ref에 고정, 세 문제를 다 답했을 때(
   assert.match(quiz, /const picksKey = attempt\.clientId/);
   assert.match(quiz, /picksFor\(state, picksKey, quiz\.length\)/);
   assert.match(quiz, /pickAnswer\(s, picksKey,/);
+  // 열쇠가 바뀌면 답·저장 상태를 실제로 비워요(가려 두기만 하지 않아요)
+  assert.match(quiz, /if \(shownKey !== key\) \{\s*setShownKey\(key\);\s*setState\(null\);\s*setSaved\(null\);/);
   // 레슨·수준이 바뀌면 퀴즈를 새로 마운트해요(답·결과·저장 상태가 함께 비워져요). 실제 화면 전환은 npm run screens '퀴즈 초기화'.
   const body = src('app/learn/[lesson]/LessonBody.tsx');
   assert.match(body, /<Quiz\s+key=\{quizKey\(lesson\.id, level\)\}/);

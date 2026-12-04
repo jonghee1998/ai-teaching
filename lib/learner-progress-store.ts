@@ -20,7 +20,7 @@ import { sharedSettingsStore, type SettingsStore } from './learner-settings-stor
 
 export type ProgressSnapshot = {
   status: 'idle' | 'loading' | 'ready';
-  /** null: 아직 모름(또는 확인 실패 — 이때는 브라우저 저장을 써요) */
+  /** null: 아직 모름(또는 확인 실패 — 화면에는 브라우저 기록을 보여 주지만, 쓰기 전에는 인증을 다시 확인해요) */
   loggedIn: boolean | null;
   progress: Progress;
 };
@@ -80,11 +80,30 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
   let snap: ProgressSnapshot = { ...INITIAL_PROGRESS, progress: browser().readProgress() };
   let inflight: Promise<ProgressSnapshot> | null = null;
   let generation = 0;
+  // 지금 진도를 읽을 때 기준이 된 설정 저장소의 인증 판정(로그인 여부·계정 세션 객체).
+  // 설정 저장소가 나중에 세션을 다시 읽어 이 값과 달라지면(예: 첫 인증 확인 실패 → 다음 화면에서 로그인 확인) 진도를 다시 맞춰요.
+  let basis: { loggedIn: boolean | null; account: string | null } | null = null;
+  const accountOf = () => {
+    const s = settings.server.session;
+    return s ? `${s.loginId}\n${s.sessionTicket}` : null;
+  };
 
   function set(next: ProgressSnapshot) {
     snap = next;
     for (const l of [...listeners]) l();
   }
+
+  /** 설정 저장소의 인증 판정이 진도를 읽을 때와 달라졌는지 */
+  function stale(): boolean {
+    const s = settings.getSnapshot();
+    if (s.status !== 'ready' || !basis) return false;
+    return s.loggedIn !== basis.loggedIn || accountOf() !== basis.account;
+  }
+
+  // 설정이 바뀌면(헤더·시트가 세션을 다시 읽음) 홈·목차의 진도도 같은 계정 기준으로 맞춰요.
+  settings.subscribe(() => {
+    if (snap.status === 'ready' && !inflight && stale()) void load({ restart: true });
+  });
 
   async function doLoad(gen: number, fresh: boolean): Promise<ProgressSnapshot> {
     const apply = (next: ProgressSnapshot) => {
@@ -95,6 +114,7 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     const s0 = settings.getSnapshot();
     const s = !fresh && s0.status === 'ready' ? s0 : await settings.load();
     const session = settings.server.session;
+    if (gen === generation) basis = { loggedIn: s.loggedIn, account: accountOf() };
     if (s.loggedIn !== true || !session) {
       return apply({ status: 'ready', loggedIn: s.loggedIn === true ? null : s.loggedIn, progress: browser().readProgress() });
     }
@@ -106,9 +126,14 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     return apply({ status: 'ready', loggedIn: true, progress: r.progress });
   }
 
-  function load(opts: { fresh?: boolean } = {}): Promise<ProgressSnapshot> {
-    if (!inflight || opts.fresh) {
-      if (opts.fresh) generation++;
+  /**
+   * fresh: 인증부터 다시 확인해요(설정 저장소 load). restart: 지금 설정 저장소의 판정으로 다시 읽어요.
+   * 둘 다 그전에 시작한 읽기 결과는 버려요.
+   */
+  function load(opts: { fresh?: boolean; restart?: boolean } = {}): Promise<ProgressSnapshot> {
+    const restart = !!(opts.fresh || opts.restart);
+    if (!inflight || restart) {
+      if (restart) generation++;
       const gen = generation;
       const p: Promise<ProgressSnapshot> = doLoad(gen, !!opts.fresh)
         .catch(() => {
@@ -123,8 +148,19 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     return inflight;
   }
 
+  /**
+   * 쓰기 전에 진도 기준을 설정 저장소의 최신 인증 판정과 맞춰요.
+   * - 읽는 중이거나 아직 안 읽었으면 그 결과를 기다려요.
+   * - 설정이 그사이 세션을 다시 읽어 판정이 달라졌으면 그 판정으로 다시 읽어요(계정이면 계정 진도).
+   * - 인증이 미확인(null)이면 인증 확인부터 한 번 더 해요.
+   * 돌려준 loggedIn이 true면 계정, false면 브라우저, null이면(여전히 미확인) 어디에도 쓰지 않아요.
+   */
   async function ready(): Promise<ProgressSnapshot> {
-    return snap.status === 'ready' && !inflight ? snap : load();
+    if (inflight) await inflight;
+    if (snap.status !== 'ready') await load();
+    if (stale()) await load({ restart: true });
+    if (snap.loggedIn === null) await load({ fresh: true });
+    return snap;
   }
 
   /** 서버 쓰기 결과를 정리해요. 계정·epoch가 바뀌었으면(401·409) 진도를 새로 읽어요. */
@@ -174,6 +210,8 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
         if (e) patch(lessonId, e);
         return settle(out);
       }
+      // 로그인 여부를 끝내 확인하지 못했으면 어디에도 쓰지 않아요(계정 기록이 브라우저로 새지 않게).
+      if (s.loggedIn !== false) return 'failed';
       browser().markSeen(lessonId, visitId);
       set({ ...snap, progress: browser().readProgress() });
       return 'browser';
@@ -187,6 +225,7 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
         if (e) patch(lessonId, e);
         return settle(out);
       }
+      if (s.loggedIn !== false) return 'failed';
       browser().markDone(lessonId);
       const progress = browser().readProgress();
       set({ ...snap, progress });
@@ -197,6 +236,7 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     async addQuiz(result: QuizResult): Promise<WriteResult> {
       const s = await ready();
       if (s.loggedIn === true) return settle(await settings.server.addQuiz(result));
+      if (s.loggedIn !== false) return 'failed';
       return browser().addQuiz(result) ? 'browser' : 'failed';
     },
   };
