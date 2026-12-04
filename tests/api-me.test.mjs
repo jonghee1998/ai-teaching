@@ -21,12 +21,13 @@ const routes = async () => ({
   progress: await import('../app/api/me/progress/route.ts'),
   quiz: await import('../app/api/me/quiz/route.ts'),
   importR: await import('../app/api/me/import/route.ts'),
+  reset: await import('../app/api/me/progress/reset/route.ts'),
 });
 const req = (p, method, headers = {}, body = '{}') =>
   new Request(`${BASE}/api/me/${p}`, { method, headers, body: method === 'GET' ? undefined : body });
 
 test('app/api/me/**는 next/*·@/ 별칭을 쓰지 않고 상대 import는 .ts', () => {
-  const files = ['profile', 'progress', 'quiz', 'import'].map((r) => `app/api/me/${r}/route.ts`);
+  const files = ['profile', 'progress', 'quiz', 'import', 'progress/reset'].map((r) => `app/api/me/${r}/route.ts`);
   for (const f of [...files, 'lib/learner-db.ts', 'lib/learner-validate.ts', 'lib/lesson-catalog.ts', 'lib/auth/ticket.ts']) {
     const src = fs.readFileSync(f, 'utf8');
     for (const m of src.matchAll(/from\s*['"]([^'"]+)['"]/g)) {
@@ -52,6 +53,7 @@ test('쓰기: 다른 출처 403·JSON 아님 415(DB 전에), 쿠키 없음 401 �
     [r.progress.POST, 'progress', 'POST'],
     [r.quiz.POST, 'quiz', 'POST'],
     [r.importR.POST, 'import', 'POST'],
+    [r.reset.POST, 'progress/reset', 'POST'],
   ];
   for (const [fn, p, m] of writes) {
     const a = await fn(req(p, m, { origin: 'https://evil.example', 'content-type': 'application/json' }));

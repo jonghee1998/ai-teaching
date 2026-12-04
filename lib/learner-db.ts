@@ -113,6 +113,35 @@ export async function withProgressLock<T>(
   });
 }
 
+/** 초기화 중간에 끼워 넣는 확인용 고리(테스트 전용: 잠금을 잡은 채 멈추기·중간 실패 흉내). 라우트는 넘기지 않는다. */
+export type ResetHooks = {
+  afterLock?: (client: DbClient) => Promise<void>;
+  afterDelete?: (client: DbClient) => Promise<void>;
+};
+
+/**
+ * 진도 처음부터 다시(POST /api/me/progress/reset). 잠금 계약과 같은 순서로 한 트랜잭션에서
+ * ① 빈 프로필 행 보장(프로필 없는 계정도 epoch 0에서 시작) ② profiles 행 FOR UPDATE
+ * ③ 이 사용자의 progress·quiz_results·progress_visits 삭제 ④ progress_epoch+1, started_at := NULL ⑤ 커밋.
+ * 겹친 옛 쓰기는 ②의 잠금에서 기다렸다가 커밋 뒤 새 epoch와 비교해 409가 된다. 프로필(level·ais)·이관 영수증은 그대로.
+ */
+export async function resetProgress(userId: string, hooks: ResetHooks = {}): Promise<{ progressEpoch: number }> {
+  return transaction(async (client) => {
+    await ensureProfileRow(client, userId);
+    await client.query('SELECT progress_epoch FROM profiles WHERE user_id = $1 FOR UPDATE', [userId]);
+    if (hooks.afterLock) await hooks.afterLock(client);
+    await client.query('DELETE FROM progress WHERE user_id = $1', [userId]);
+    await client.query('DELETE FROM quiz_results WHERE user_id = $1', [userId]);
+    await client.query('DELETE FROM progress_visits WHERE user_id = $1', [userId]);
+    if (hooks.afterDelete) await hooks.afterDelete(client);
+    const { rows } = await client.query(
+      'UPDATE profiles SET progress_epoch = progress_epoch + 1, started_at = NULL WHERE user_id = $1 RETURNING progress_epoch',
+      [userId],
+    );
+    return { progressEpoch: Number(rows[0].progress_epoch) };
+  });
+}
+
 /** 409 epoch 불일치 응답 */
 export function epochMismatchResponse(m: EpochMismatch): Response {
   return json(409, { error: EPOCH_MISMATCH, progressEpoch: m.progressEpoch });

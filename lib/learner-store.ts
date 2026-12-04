@@ -412,10 +412,44 @@ export function createServerStore(opts: { fetch?: FetchLike } = {}) {
     addQuiz(result: QuizResult) {
       return enqueue('POST', '/api/me/quiz', (s) => ({ ...result, epoch: s.progressEpoch }), true);
     },
+    /**
+     * 진도 처음부터 다시(POST /api/me/progress/reset). 먼저 세대를 올려 줄 서 있던 쓰기를 모두 버리고(보내지 않음),
+     * 세션 티켓을 붙여 보내요. 200이면 메모리의 epoch를 새 값으로 바꾸고 startedAt을 비워요 — 초기화 전에 줄 선
+     * 진도·퀴즈 쓰기는 epoch가 달라 보내지 않아요. 401·409 account_mismatch면 enqueue 규칙대로 버리고 다시 읽어요.
+     */
+    async resetProgress(): Promise<WriteOutcome> {
+      if (!session) await load();
+      if (!session) {
+        if (lastLoadStatus === 401) return { ok: false, reason: 'account', status: 401 };
+        return { ok: false, reason: lastLoadStatus === 'network' ? 'network' : 'error' };
+      }
+      generation++;
+      const r = await enqueue('POST', '/api/me/progress/reset', () => ({ confirm: true }), false);
+      if (r.ok && session && typeof r.body.progressEpoch === 'number') {
+        session.progressEpoch = r.body.progressEpoch;
+        session.startedAt = null;
+      }
+      return r;
+    },
   };
 }
 
 export type ServerStore = ReturnType<typeof createServerStore>;
+
+/** 내 정보 '내 AI 구성' 칸이 쓰는 상태: GET /api/me/profile 200 → ready(profile 또는 null), 401 → logged-out, 그 밖 → error */
+export async function meProfileState(
+  fetchImpl: FetchLike = defaultFetch,
+): Promise<{ status: 'ready'; profile: LearnerProfile | null } | { status: 'error' } | { status: 'logged-out' }> {
+  try {
+    const r = await requestJson(fetchImpl, 'GET', '/api/me/profile');
+    if (r.status === 401) return { status: 'logged-out' };
+    const s = parseSession(r);
+    if (!s) return { status: 'error' };
+    return { status: 'ready', profile: s.profile };
+  } catch {
+    return { status: 'error' };
+  }
+}
 
 // ---------- 이관 ----------
 
