@@ -17,6 +17,26 @@ export const PAGES = [
   { slug: 'login', path: '/login', account: 'login' },
 ];
 
+/**
+ * 로그인이 필요한 화면 이동 검사(캡처 아님 — PAGES 장수에 넣지 않아요).
+ * 비로그인(쿠키 없음, DB 없음)으로 from에 가면 to로 옮겨져야 해요.
+ */
+export const LOGIN_REDIRECTS = [{ from: '/me', to: '/login?next=/me' }];
+
+/** 브라우저가 도착한 주소가 기대한 로그인 이동(경로 + next 값)과 같은지. 쿼리 인코딩 차이(%2F)는 같게 봐요. */
+export function isLoginRedirect(finalUrl, expected) {
+  let got;
+  let want;
+  try {
+    got = new URL(finalUrl);
+    want = new URL(expected, got.origin);
+  } catch {
+    return false;
+  }
+  if (got.pathname !== want.pathname) return false;
+  return got.searchParams.get('next') === want.searchParams.get('next');
+}
+
 /** 모든 페이지의 상단 바 로그인 표시가 부르는 주소 */
 export const ME_PATH = '/api/auth/me';
 

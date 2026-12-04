@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   LEVEL_KEYS,
+  LOGIN_REDIRECTS,
   LONG_NAME_ME,
   LONG_NAME_PAGES,
   ME_PATH,
@@ -15,6 +16,7 @@ import {
   expectedLedes,
   hasHorizontalScroll,
   isLoggedOutMe,
+  isLoginRedirect,
   layoutDirection,
   levelPath,
   normalizeText,
@@ -156,4 +158,23 @@ test('상단 바 이름 링크는 폭을 묶고 말줄임한다(모바일에서 
   assert.match(who, /text-overflow: ellipsis/);
   assert.match(css, /\.me \{\s*min-width: 0;/);
   assert.match(css, /grid-template-columns: auto minmax\(0, 1fr\)/);
+});
+
+test('/me 비로그인 이동 검사: 캡처 목록(PAGES)에는 없고 run.mjs에 별도 검사로 있다', () => {
+  assert.deepEqual(LOGIN_REDIRECTS, [{ from: '/me', to: '/login?next=/me' }]);
+  assert.ok(!PAGES.some((p) => p.path.startsWith('/me')), '/me는 캡처 장수에 넣지 않아요');
+  assert.equal(SIZES.length * PAGES.length, 12, '스크린샷 장수는 5단계 그대로');
+  const src = read('scripts/screens/run.mjs');
+  assert.match(src, /await checkLoginRedirects\(context, base, size\)/);
+  assert.match(src, /isLoginRedirect\(url, to\)/);
+});
+
+test('isLoginRedirect: 경로와 next 값이 같아야 통과(인코딩 차이는 같게 봄)', () => {
+  const base = 'http://127.0.0.1:3000';
+  assert.equal(isLoginRedirect(`${base}/login?next=/me`, '/login?next=/me'), true);
+  assert.equal(isLoginRedirect(`${base}/login?next=%2Fme`, '/login?next=/me'), true);
+  assert.equal(isLoginRedirect(`${base}/me`, '/login?next=/me'), false);
+  assert.equal(isLoginRedirect(`${base}/login`, '/login?next=/me'), false);
+  assert.equal(isLoginRedirect(`${base}/login?next=/`, '/login?next=/me'), false);
+  assert.equal(isLoginRedirect('not a url', '/login?next=/me'), false);
 });

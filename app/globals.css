@@ -1668,3 +1668,195 @@ button {
     font-size: 22px;
   }
 }
+
+/* ── 내 정보(/me, 시안 comp-account-me.html .page·.block·.row·.end) ── */
+.acct-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 40px 20px 90px;
+}
+.acct-page h1 {
+  font: 800 36px/1.2 var(--hf);
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  margin: 0 0 6px;
+}
+.acct-page > .lede {
+  font-size: 16px;
+  color: var(--sub);
+  margin: 0 0 30px;
+}
+.acct-block {
+  background: var(--sheet);
+  border-radius: var(--r-sheet);
+  box-shadow: var(--shadow-sheet);
+  padding: 28px 32px;
+  margin: 0 0 20px;
+}
+.acct-block h2 {
+  font: 750 19px/1.4 var(--hf);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+.acct-block h2:focus {
+  outline: none;
+}
+.acct-block > p {
+  color: var(--sub);
+  font-size: 14.5px;
+  line-height: 1.7;
+  margin: 0;
+}
+.acct-soon {
+  display: inline-block;
+  vertical-align: 2px;
+  margin-left: 8px;
+  font: 600 12.5px/1.6 var(--bf);
+  letter-spacing: 0;
+  color: var(--sub);
+  background: var(--ground);
+  border-radius: var(--r-pill);
+  padding: 1px 10px;
+}
+.acct-rows {
+  margin: 10px 0 0;
+}
+.acct-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.acct-row-wrap + .acct-row-wrap {
+  border-top: 1px solid var(--rule);
+}
+.acct-row dt {
+  color: var(--sub);
+}
+.acct-row dd {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.acct-row dd.mask {
+  letter-spacing: 0.12em;
+  color: var(--sub);
+}
+.acct-row .textbtn {
+  font-size: 14px;
+}
+.acct-edit {
+  margin: 2px 0 16px;
+  padding: 18px 20px 16px;
+  border-radius: var(--r-box);
+  background: #fbfcfd;
+  border: 1px solid var(--rule);
+}
+.acct-warn {
+  background: var(--spot-soft);
+  border-radius: var(--r-box);
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #2b3b5e;
+  margin: 0 0 16px;
+}
+.acct-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.acct-edit-actions .btn {
+  padding: 11px 20px;
+  font-size: 15px;
+}
+.acct-notice {
+  margin: 10px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--ok);
+}
+.acct-notice:empty {
+  display: none;
+}
+.acct-end {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 30px;
+}
+.acct-end .btn {
+  padding: 12px 22px;
+  font-size: 15px;
+}
+.acct-end-msg {
+  margin-top: 10px;
+}
+.acct-page .err {
+  color: #a3332b;
+}
+.acct-danger-link {
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  font: 500 14px/1.4 var(--bf);
+  color: #a3332b;
+  cursor: pointer;
+}
+.acct-danger-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.acct-delete {
+  margin-top: 16px;
+  border: 1px solid #f0d4d1;
+}
+.acct-delete-notes {
+  margin: 8px 0 18px;
+  padding-left: 20px;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--text);
+}
+.acct-delete-notes li + li {
+  margin-top: 4px;
+}
+.btn.danger {
+  background: #a3332b;
+}
+.btn.danger:hover {
+  background: #86261f;
+}
+
+@media (max-width: 1023px) {
+  .acct-page {
+    padding: 24px 16px 90px;
+  }
+  .acct-page h1 {
+    font-size: 28px;
+  }
+  .acct-block {
+    padding: 22px 18px;
+    box-shadow: none;
+    border: 1px solid var(--rule);
+  }
+  .acct-delete {
+    border-color: #f0d4d1;
+  }
+  .acct-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+  .acct-row dt {
+    grid-column: 1 / -1;
+    font-size: 13.5px;
+  }
+  .acct-edit {
+    padding: 16px 14px 14px;
+  }
+}

@@ -101,6 +101,9 @@ export function checkSignup(input: SignupInput): Partial<Record<SignupField, str
 
 // ── 상단 바 로그인 표시 ──
 
+/** 내 정보 화면에서 이름을 바꾼 뒤 상단 바가 다시 그리도록 보내는 브라우저 이벤트 이름(detail: { displayName }). */
+export const ACCOUNT_CHANGED_EVENT = 'account:changed';
+
 export type AccountLinkView = { href: string; label: string; loggedIn: boolean };
 
 /**

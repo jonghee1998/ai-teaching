@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import {
   LEVEL_KEYS,
+  LOGIN_REDIRECTS,
   LONG_NAME_ME,
   LONG_NAME_PAGES,
   ME_PATH,
@@ -21,6 +22,7 @@ import {
   expectedLedes,
   hasHorizontalScroll,
   isLoggedOutMe,
+  isLoginRedirect,
   layoutDirection,
   levelPath,
   normalizeText,
@@ -273,6 +275,28 @@ async function checkLongName(context, base, size) {
   await page.close();
 }
 
+// 로그인이 필요한 화면(/me)에 비로그인으로 가면 로그인 화면으로 옮겨지는지 확인해요.
+// 캡처는 하지 않아요(스크린샷 장수 SIZES.length × PAGES.length에 들어가지 않음).
+async function checkLoginRedirects(context, base, size) {
+  const page = await context.newPage();
+  for (const { from, to } of LOGIN_REDIRECTS) {
+    const label = `${size.name} ${from} (비로그인 이동)`;
+    console.log(`\n${label}`);
+    try {
+      await page.context().clearCookies();
+      await page.goto(base + from, { waitUntil: 'networkidle' });
+      const url = page.url();
+      check(isLoginRedirect(url, to), `${label}: ${to}로 이동 (도착 ${url.replace(base, '')})`);
+      const form = await page.locator('#login-id').count();
+      check(form === 1, `${label}: 로그인 폼 보임 (${form}개)`);
+      await noHorizontalScroll(page, size, label);
+    } catch (err) {
+      fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+    }
+  }
+  await page.close();
+}
+
 async function main() {
   if (!existsSync(join(ROOT, '.next', 'BUILD_ID'))) {
     console.error('빌드 결과(.next)가 없어요. 먼저 npm run build를 실행해요.');
@@ -331,6 +355,7 @@ async function main() {
         check(consoleErrors.length === 0, `${label}: 콘솔 오류 없음${consoleErrors.length ? ` (${consoleErrors.slice(0, 3).join(' | ')})` : ''}`);
       }
       await checkLongName(context, base, size);
+      await checkLoginRedirects(context, base, size);
       await context.close();
     }
   } catch (err) {

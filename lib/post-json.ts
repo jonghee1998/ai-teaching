@@ -4,8 +4,13 @@
 export type PostResult = { status: number; body: Record<string, unknown> | null };
 
 export async function postJson(url: string, payload: Record<string, unknown>): Promise<PostResult> {
+  return sendJson('POST', url, payload);
+}
+
+/** POST·PATCH·DELETE 공용(내 정보 화면의 이름·비밀번호 바꾸기, 탈퇴). */
+export async function sendJson(method: 'POST' | 'PATCH' | 'DELETE', url: string, payload: Record<string, unknown>): Promise<PostResult> {
   const res = await fetch(url, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(payload),
     credentials: 'same-origin',
