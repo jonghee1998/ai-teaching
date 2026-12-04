@@ -181,6 +181,19 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = Object.freeze([
     request: ADMIN_GET_REQUEST,
     expect: Object.freeze({ status: 200, change: '없음(읽기만) — 관리 화면 피드백 탭(빈 상태 안내)' }),
   }),
+  // 관리자 API(app/api/admin/**/route.ts). 핸들러마다 guardMutation → requireAdminRequest 순서.
+  Object.freeze({
+    method: 'POST',
+    path: '/api/admin/users/[id]/reset-password',
+    kind: 'api',
+    params: Object.freeze({ id: '가짜 대상 사용자 id(검증 환경에 공개 가입으로 만든 가짜 일반 사용자의 users.id — 관리자 아이디는 거부돼요)' }),
+    request: ADMIN_POST_REQUEST,
+    expect: Object.freeze({
+      status: 200,
+      change:
+        '대상의 기존 세션 모두 삭제·기존 비밀번호 로그인 불가(복구 코드는 그대로) — 응답의 임시 비밀번호(temporaryPassword, Cache-Control no-store)는 로그인되는지만 확인하고 어디에도 기록하지 않아요',
+    }),
+  }),
 ] satisfies AdminRoute[]);
 
 /** 항목 모양 검사(테스트·검증용). 문제 목록을 돌려주고, 문제가 없으면 빈 배열. */
