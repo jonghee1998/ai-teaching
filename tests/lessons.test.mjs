@@ -9,7 +9,7 @@ import { glossaryIds } from '../lib/glossary.ts';
 import { loadIconNames } from './helpers/icons.mjs';
 
 /** 이번까지 꼭 있어야 하는 레슨 id */
-const REQUIRED_LESSON_IDS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2'];
+const REQUIRED_LESSON_IDS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2', '3-3', '3-4', '3-5'];
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const LESSON_DIR = join(ROOT, 'content', 'lessons');
@@ -123,9 +123,9 @@ test('2-3(환각) 레슨은 네 수준 모두 지어낸 기준 자료(practice.m
   }
 });
 
-test('3-1·3-2 레슨은 네 수준 × 네 AI의 prompt에 나쁜 예와 좋은 예가 함께 있다', () => {
+test('3모듈 레슨(3-1~3-5)은 네 수준 × 네 AI의 prompt에 나쁜 예와 좋은 예가 함께 있다', () => {
   const missing = [];
-  for (const id of ['3-1', '3-2']) {
+  for (const id of ['3-1', '3-2', '3-3', '3-4', '3-5']) {
     const l = LESSONS.find((x) => x.data.id === id);
     assert.ok(l, `레슨 '${id}'가 없습니다`);
     for (const lv of LEVELS)
@@ -161,4 +161,59 @@ test('2·3모듈 레슨의 학습자용 문장은 해요체다(합니다·습니
   };
   for (const l of LESSONS.filter((x) => x.data.module === 2 || x.data.module === 3)) walk(l.data, l.data.id);
   assert.deepEqual(found, []);
+});
+
+test('3-3(긴 자료) 레슨은 네 수준 모두 지어낸 예시 자료(practice.material)가 있고, 개인 자료 대신 그걸 쓰라고 안내한다', () => {
+  const l = LESSONS.find((x) => x.data.id === '3-3');
+  assert.ok(l, "레슨 '3-3'이 없습니다");
+  for (const lv of LEVELS) {
+    const p = l.data.byLevel?.[lv]?.practice;
+    assert.ok(isFilled(p?.material), `3-3 · ${lv}: practice.material이 비어 있습니다`);
+    assert.ok(p.material.includes('지어낸'), `3-3 · ${lv}: material에 '지어낸' 자료라는 표시가 없습니다`);
+    assert.ok(p.common.includes('예시 자료'), `3-3 · ${lv}: common에 '예시 자료'를 쓰라는 안내가 없습니다`);
+  }
+});
+
+/** paidOnly 블록인데 steps에 TODO(확인 필요)가 없는 곳 목록 */
+function paidOnlyWithoutTodo(data) {
+  const out = [];
+  for (const lv of LEVELS)
+    for (const ai of AI_IDS) {
+      const b = data.byLevel?.[lv]?.practice?.byAi?.[ai];
+      if (b?.paidOnly === true && !(b.steps ?? []).some((s) => s.includes('TODO(확인 필요)')))
+        out.push(`${data.id} · ${lv} · ${ai}`);
+    }
+  return out;
+}
+
+test('3-3~3-5에서 paidOnly 블록(첨부·메모리·프로젝트 등)은 steps에 TODO(확인 필요)를 적고, 무료 대안이 있다', () => {
+  const missing = [];
+  for (const id of ['3-3', '3-4', '3-5']) {
+    const l = LESSONS.find((x) => x.data.id === id);
+    assert.ok(l, `레슨 '${id}'가 없습니다`);
+    missing.push(...paidOnlyWithoutTodo(l.data));
+    for (const lv of LEVELS) {
+      const p = l.data.byLevel[lv].practice;
+      if (AI_IDS.some((ai) => p.byAi[ai].paidOnly === true))
+        assert.ok(isFilled(p.freeAlt), `${id} · ${lv}: paidOnly 블록이 있는데 freeAlt가 없습니다`);
+      assert.ok(['chatgpt', 'claude', 'gemini'].includes(p.byAi.none.via), `${id} · ${lv}: none.via 없음`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('paidOnly 블록에 TODO가 없으면 어느 레슨·수준·AI인지 알려 준다(가짜 변형)', () => {
+  const l = structuredClone(LESSONS.find((x) => x.data.id === '3-4').data);
+  l.byLevel.beginner.practice.byAi.claude = { paidOnly: true, steps: ['설정을 열어요.'], prompt: 'x' };
+  assert.ok(paidOnlyWithoutTodo(l).includes('3-4 · beginner · claude'));
+});
+
+test('3-5(사용량) 레슨은 일반 대화만 쓰므로 무료로 된다(minPlan free, paidOnly 없음)', () => {
+  const l = LESSONS.find((x) => x.data.id === '3-5');
+  assert.ok(l, "레슨 '3-5'가 없습니다");
+  for (const lv of LEVELS) {
+    const p = l.data.byLevel[lv].practice;
+    assert.equal(p.minPlan, 'free', `3-5 · ${lv}: minPlan이 free가 아닙니다`);
+    for (const ai of AI_IDS) assert.notEqual(p.byAi[ai].paidOnly, true, `3-5 · ${lv} · ${ai}: paidOnly`);
+  }
 });
