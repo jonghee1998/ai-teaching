@@ -47,6 +47,7 @@ function tabbables(root: HTMLElement): HTMLElement[] {
 
 export function AiSheet({
   settings,
+  ready,
   providers,
   save,
   onClose,
@@ -55,6 +56,8 @@ export function AiSheet({
   addIcon,
 }: {
   settings: Pick<ResolvedSettings, 'level' | 'profile' | 'from'>;
+  /** 저장값 읽기가 끝났는지(설정 저장소 status === 'ready') */
+  ready: boolean;
   providers: Providers;
   save: (profile: LearnerProfile) => Promise<SurveySaveResult>;
   onClose: () => void;
@@ -62,7 +65,12 @@ export function AiSheet({
   closeIcon: ReactNode;
   addIcon: ReactNode;
 }) {
-  const [draft, setDraft] = useState<SheetDraft>(() => draftFrom(settings));
+  // 저장값(로그인했으면 계정 profile)을 다 읽기 전에는 편집 칸을 만들지 않아요.
+  // 브라우저 값·기본값으로 먼저 채우면 계정 값이 도착해도 시트가 옛 값을 보여 주고, 저장하면 계정 값을 덮어써요.
+  const [draft, setDraft] = useState<SheetDraft | null>(() => (ready ? draftFrom(settings) : null));
+  useEffect(() => {
+    if (ready && draft === null) setDraft(draftFrom(settings));
+  }, [ready, draft, settings]);
   const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
@@ -106,20 +114,20 @@ export function AiSheet({
   }
 
   function add(ai: AiId) {
-    setDraft((d) => addDraftAi(d, ai));
+    setDraft((d) => (d ? addDraftAi(d, ai) : d));
     setAdding(false);
     setMsg('');
     setFocusAfter(ai === 'none' ? '[data-ai="none"] button' : `[data-ai="${ai}"] input`);
   }
 
   function remove(ai: AiId) {
-    setDraft((d) => removeDraftAi(d, ai));
+    setDraft((d) => (d ? removeDraftAi(d, ai) : d));
     setMsg('');
     setFocusAfter('button.sheet-add');
   }
 
   async function submit() {
-    if (saving) return;
+    if (saving || !draft) return;
     const r = draftToProfile(draft, providers);
     if (!r.ok) {
       setMsg(r.problem === 'no-ai' ? t.needAi : t.needPlan);
@@ -133,8 +141,8 @@ export function AiSheet({
     else setMsg(result === 'dropped' ? t.dropped : t.failed);
   }
 
-  const addable = addableAis(draft);
-  const levelWho = LEVEL_OPTIONS.find((o) => o.value === draft.level)?.who ?? '';
+  const addable = draft ? addableAis(draft) : [];
+  const levelWho = draft ? (LEVEL_OPTIONS.find((o) => o.value === draft.level)?.who ?? '') : '';
 
   return (
     <div className="aisheet-layer">
@@ -157,6 +165,12 @@ export function AiSheet({
         <p className="aisheet-lede">{t.lede}</p>
         {shared ? <p className="aisheet-shared">{t.sharedNote}</p> : null}
 
+        {draft === null ? (
+          <p className="aisheet-hint aisheet-loading" role="status">
+            {t.loading}
+          </p>
+        ) : (
+        <>
         <div className="aisheet-ais">
           {draft.ais.length === 0 ? <p className="aisheet-empty">{t.empty}</p> : null}
           {draft.ais.map((ai) => {
@@ -192,7 +206,7 @@ export function AiSheet({
                         value={pl.id}
                         checked={draft.plans[real] === pl.id}
                         onChange={() => {
-                          setDraft((d) => setDraftPlan(d, real, pl.id));
+                          setDraft((d) => (d ? setDraftPlan(d, real, pl.id) : d));
                           setMsg('');
                         }}
                       />
@@ -248,7 +262,7 @@ export function AiSheet({
                   name="sheet-level"
                   value={o.value}
                   checked={draft.level === o.value}
-                  onChange={() => setDraft((d) => setDraftLevel(d, o.value as Level))}
+                  onChange={() => setDraft((d) => (d ? setDraftLevel(d, o.value as Level) : d))}
                 />
                 <span>{o.label}</span>
               </label>
@@ -256,12 +270,20 @@ export function AiSheet({
           </div>
           <p className="aisheet-who">{levelWho}</p>
         </fieldset>
+        </>
+        )}
 
         <p className="aisheet-msg" role="alert">
           {msg}
         </p>
         <div className="aisheet-foot">
-          <button type="button" className="btn" onClick={() => void submit()} aria-busy={saving || undefined}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void submit()}
+            disabled={draft === null}
+            aria-busy={saving || undefined}
+          >
             {saving ? t.saving : t.save}
           </button>
           <button type="button" className="btn outline" onClick={onClose}>

@@ -90,6 +90,7 @@ export function MyAiControl({
         ? createPortal(
             <AiSheet
               settings={settings}
+              ready={settings.snapshot.status === 'ready'}
               providers={providers}
               save={settings.store.save}
               onClose={() => setOpen(false)}

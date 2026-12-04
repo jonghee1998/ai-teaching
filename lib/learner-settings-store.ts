@@ -55,37 +55,48 @@ export function createSettingsStore(deps: SettingsStoreDeps = {}) {
   const listeners = new Set<() => void>();
   let snap: SettingsSnapshot = { ...INITIAL_SETTINGS, saved: local() };
   let inflight: Promise<SettingsSnapshot> | null = null;
+  // 저장이 끝나거나(성공·계정 바뀜) 할 때마다 올려요. 읽기를 시작할 때의 번호와 다르면 그 읽기 결과는 버려요
+  // (저장 전에 시작한 느린 GET이 방금 저장한 값을 옛 값으로 되돌리지 않게).
+  let generation = 0;
 
   function set(next: SettingsSnapshot) {
     snap = next;
     for (const l of [...listeners]) l();
   }
 
-  async function doLoad(): Promise<SettingsSnapshot> {
-    set({ ...snap, status: snap.status === 'ready' ? 'ready' : 'loading' });
-    const user = await authUser(fetchImpl);
-    if (user !== true) {
-      set({ status: 'ready', loggedIn: user === false ? false : null, saved: local() });
+  async function doLoad(gen: number): Promise<SettingsSnapshot> {
+    const apply = (next: SettingsSnapshot) => {
+      if (gen === generation) set(next);
       return snap;
-    }
+    };
+    if (snap.status !== 'ready') set({ ...snap, status: 'loading' });
+    const user = await authUser(fetchImpl);
+    if (user !== true) return apply({ status: 'ready', loggedIn: user === false ? false : null, saved: local() });
     const session = await server.load();
-    if (!session) set({ status: 'ready', loggedIn: false, saved: local() });
-    else set({ status: 'ready', loggedIn: true, saved: session.profile ?? local() });
-    return snap;
+    if (!session) return apply({ status: 'ready', loggedIn: false, saved: local() });
+    return apply({ status: 'ready', loggedIn: true, saved: session.profile ?? local() });
   }
 
   function load(): Promise<SettingsSnapshot> {
     if (!inflight) {
-      inflight = doLoad()
+      const gen = generation;
+      const p: Promise<SettingsSnapshot> = doLoad(gen)
         .catch(() => {
-          set({ status: 'ready', loggedIn: null, saved: local() });
+          if (gen === generation) set({ status: 'ready', loggedIn: null, saved: local() });
           return snap;
         })
         .finally(() => {
-          inflight = null;
+          if (inflight === p) inflight = null;
         });
+      inflight = p;
     }
     return inflight;
+  }
+
+  /** 지금 읽는 중인 결과를 무효로 하고, 다음 load()는 새로 읽게 해요. */
+  function invalidate() {
+    generation++;
+    inflight = null;
   }
 
   return {
@@ -109,9 +120,13 @@ export function createSettingsStore(deps: SettingsStoreDeps = {}) {
       } catch {
         result = 'failed';
       }
-      if (result === 'server') set({ status: 'ready', loggedIn: true, saved: profile });
-      else if (result === 'browser') set({ status: 'ready', loggedIn: false, saved: profile });
-      else if (result === 'dropped') void load();
+      if (result === 'server' || result === 'browser') {
+        invalidate();
+        set({ status: 'ready', loggedIn: result === 'server', saved: profile });
+      } else if (result === 'dropped') {
+        invalidate();
+        void load();
+      }
       return result;
     },
   };

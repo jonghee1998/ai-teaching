@@ -28,6 +28,7 @@ export const UI_TEXT = {
     levelTitle: '내 수준',
     levelLede: '설명의 깊이가 이 수준에 맞춰 바뀌어요.',
     sharedNote: '지금은 공유 링크에 담긴 설정으로 보고 있어요. 저장하면 내 설정이 되고 주소에서 빠져요.',
+    loading: '저장된 설정을 불러오고 있어요.',
     save: '저장',
     saving: '저장하고 있어요',
     cancel: '취소',

@@ -286,6 +286,36 @@ test('저장소 저장: 서버 오류면 failed, 저장값 그대로', async () 
   assert.equal(s.getItem(STORAGE_KEYS.profile), null);
 });
 
+test('저장소: 저장 전에 시작한 느린 읽기가 성공한 저장을 옛 값으로 되돌리지 않음', async () => {
+  const s = memStorage();
+  const account = saved('beginner', [{ ai: 'claude', plan: 'free' }]);
+  let releaseFirst;
+  const firstGetHeld = new Promise((r) => (releaseFirst = r));
+  let gets = 0;
+  const base = loggedIn(account);
+  const f = fakeFetch(async (method, url, body) => {
+    if (url === '/api/me/profile' && method === 'GET' && gets++ === 0) {
+      await firstGetHeld; // 첫 읽기(load)의 GET만 붙잡아 둬요
+      return [200, { profile: account, progressEpoch: 0, startedAt: null, loginId: 'tester1', sessionTicket: TICKET }];
+    }
+    return base(method, url, body);
+  });
+  const store = createSettingsStore({ storage: s, fetch: f });
+  const loading = store.load();
+  // load가 /api/auth/me를 지나 GET에서 멈출 때까지 기다려요
+  while (gets === 0) await new Promise((r) => setTimeout(r, 0));
+  const next = saved('advanced', [{ ai: 'claude', plan: 'pro' }]);
+  assert.equal(await store.save(next), 'server');
+  assert.deepEqual(store.getSnapshot().saved, next);
+  releaseFirst();
+  await loading;
+  assert.deepEqual(store.getSnapshot().saved, next, '늦게 온 옛 GET 결과는 버림');
+  assert.equal(store.getSnapshot().status, 'ready');
+  // 저장 뒤 새로 읽으면 다시 서버 값을 따라요
+  const again = await store.load();
+  assert.equal(again.status, 'ready');
+});
+
 // ---------- 화면 파일 소스 검사 ----------
 const SHEET = src('components/AiSheet.tsx');
 const CONTROL = src('components/MyAiControl.tsx');
@@ -302,6 +332,15 @@ test('시트: 대화상자 역할·제목 연결, 열면 제목으로 포커스,
   // 저장은 store.save(로그인 상태면 세션 티켓 PUT)로, 성공('server'·'browser')일 때만 닫힘
   assert.match(SHEET, /const result = await save\(r\.profile\)/);
   assert.match(SHEET, /if \(result === 'server' \|\| result === 'browser'\) onSaved\(result\)/);
+});
+
+test('시트: 저장값 읽기가 끝나기 전에는 편집 칸을 만들지 않고(저장 버튼 꺼짐), 끝나면 그 값으로 채움', () => {
+  assert.match(SHEET, /useState<SheetDraft \| null>\(\(\) => \(ready \? draftFrom\(settings\) : null\)\)/);
+  assert.match(SHEET, /if \(ready && draft === null\) setDraft\(draftFrom\(settings\)\)/);
+  assert.match(SHEET, /if \(saving \|\| !draft\) return;/);
+  assert.match(SHEET, /disabled=\{draft === null\}/);
+  assert.match(SHEET, /\{t\.loading\}/);
+  assert.match(CONTROL, /ready=\{settings\.snapshot\.status === 'ready'\}/);
 });
 
 test('알약·바꾸기: 같은 시트를 열고, 닫히면 연 버튼으로 포커스, 저장 뒤 주소의 level·ai를 router.replace로 지움', () => {
