@@ -4,10 +4,7 @@ import { Suspense } from 'react';
 import { Diagram } from '../../../components/Diagram';
 import { Icon } from '../../../components/Icon';
 import { KeepQueryLink } from '../../../components/KeepQueryLink';
-import { MyAiPill } from '../../../components/MyAiPill';
-import { AiPill } from '../../../components/AiPill';
 import { PageFrame } from '../../../components/PageFrame';
-import { PillCaret } from '../../../components/SiteHeader';
 import type { Lesson, Module } from '../../../lib/curriculum';
 import type { Term } from '../../../lib/glossary';
 import { loadGlossary, loadLessons, loadModules, loadProviders } from '../../../lib/lesson-files';
@@ -22,6 +19,7 @@ import { LessonFromQuery } from './LessonFromQuery';
 // 레슨 화면(정적 생성, 13개). 서버 page는 주소의 쿼리(?level·?ai)를 읽지 않아요.
 // 수준과 무관한 부분(머리 장 이름·진도·제목·도식·3줄 요약·목차·용어 패널·이전/다음)은 여기서,
 // 수준·내 AI에 따라 바뀌는 부분은 LessonFromQuery(클라이언트, Suspense)에서 그려요.
+// 헤더 알약(SiteHeader → MyAiControl)과 본문은 같은 훅(useLearnerSettings: 유효한 쿼리 > 저장값 > 기본값)을 읽어요.
 
 export const dynamicParams = false;
 
@@ -128,11 +126,6 @@ export default async function LessonPage({ params }: { params: Promise<Params> }
   return (
     <PageFrame
       chapter={{ label: chapterLabel(lesson.module), title: mod?.title ?? '' }}
-      aiPill={
-        <Suspense fallback={<AiPill caret={<PillCaret />} />}>
-          <MyAiPill providers={providers} caret={<PillCaret />} />
-        </Suspense>
-      }
       toc={toc}
       rail={
         terms.length > 0 ? (

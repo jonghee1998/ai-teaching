@@ -9,8 +9,10 @@ import {
   ME_PATH,
   OVERFLOW_PROBE,
   PAGES,
+  SHEET_FLOW,
   SIZES,
   boxInside,
+  sheetPlacement,
   documentWidth,
   expectedDirection,
   expectedLedes,
@@ -177,4 +179,22 @@ test('isLoginRedirect: 경로와 next 값이 같아야 통과(인코딩 차이�
   assert.equal(isLoginRedirect(`${base}/login`, '/login?next=/me'), false);
   assert.equal(isLoginRedirect(`${base}/login?next=/`, '/login?next=/me'), false);
   assert.equal(isLoginRedirect('not a url', '/login?next=/me'), false);
+});
+
+test("'내 AI' 시트 검사: 자리 판정(데스크톱 오른쪽·모바일 아래)과 run.mjs 연결", () => {
+  const d = { width: 1280, height: 800 };
+  assert.ok(sheetPlacement({ left: 840, top: 0, right: 1280, bottom: 800, width: 440 }, d, 'desktop'));
+  assert.ok(!sheetPlacement({ left: 864, top: 0, right: 1304, bottom: 800, width: 440 }, d, 'desktop'), '화면 밖으로 밀리면 실패');
+  assert.ok(!sheetPlacement({ left: 0, top: 0, right: 1280, bottom: 800, width: 1280 }, d, 'desktop'), '화면 전체면 실패');
+  const m = { width: 390, height: 844 };
+  assert.ok(sheetPlacement({ left: 0, top: 185, right: 390, bottom: 844, width: 390 }, m, 'mobile'));
+  assert.ok(!sheetPlacement({ left: 0, top: 209, right: 390, bottom: 868, width: 390 }, m, 'mobile'));
+  assert.ok(!sheetPlacement(null, m, 'mobile'));
+  // 공유 쿼리와 다른 값으로 저장하고, 다음 레슨 링크는 쿼리 없는 주소
+  assert.ok(SHEET_FLOW.from.includes(`level=${SHEET_FLOW.startLevel}`));
+  assert.notEqual(SHEET_FLOW.startLevel, SHEET_FLOW.saveLevel);
+  assert.ok(!SHEET_FLOW.next.includes('?'));
+  const run = read('scripts/screens/run.mjs');
+  assert.match(run, /await checkSheetFlow\(context, base, size, sheetShots\)/);
+  assert.match(run, /sheetShots\.length !== SIZES\.length/);
 });

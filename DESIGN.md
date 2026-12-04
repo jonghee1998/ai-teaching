@@ -247,7 +247,7 @@ components:
 
 **모바일(1023px 이하, 기준 390×844)**
 - 한 열. 목차·패널은 숨기고 바탕은 흰색. 레슨 목차는 본문 맨 위 접는 목록(목차 시트, `<details>`)으로, 용어 패널은 본문 끝 '이 레슨의 용어' 절로 옮겨요.
-- 머리 56px, 흰 반투명 + 아래 얇은 선, 좌우 18px. 사이트 이름과 '내 AI' 알약, '로그인'(또는 'OO 님') 링크만 보여요(알약이 '바꾸기' 역할).
+- 머리 56px, 흰 반투명 + 아래 얇은 선, 좌우 18px. 사이트 이름과 '내 AI' 알약, 코발트 '바꾸기'(13px, 메뉴 안에 숨기지 않음), '로그인'(또는 'OO 님') 링크가 보여요. 묶음 간격은 8px.
 - 종이 여백 26 / 20px, 아래는 하단 탭 높이 + 38px.
 - 하단 탭 62px 고정(배우기·용어·내 진도, 3등분), 아이폰 홈 막대 영역(safe-area)만큼 더 늘어나요.
 - '의견 보내기'는 본문 맨 끝 얇은 선 아래 링크로 옮겨요.
@@ -266,7 +266,8 @@ components:
 
 ## Components
 
-- **SiteHeader** (`components/SiteHeader.tsx`): 사이트 이름(`lib/site.ts` SITE_NAME, 처음 화면 링크), `chapter` 속성으로 받는 장 이름(없으면 비움), '내 AI' 알약(점 + AI 이름 + caret-down 아이콘, 미선택이면 회색 점과 '아직 안 골랐어요'), '바꾸기' 글자 버튼, '의견 보내기' 링크. 알약·바꾸기·의견은 이번 단계에서 자리만 있어요(시트·저장은 4단계). 알약 hover는 테두리가 코발트로. 알약 모양은 `components/AiPill.tsx` 하나이고, 페이지가 `aiPill` 속성으로 알약 자리를 바꿀 수 있어요(레슨 화면의 MyAiPill).
+- **SiteHeader** (`components/SiteHeader.tsx`): 사이트 이름(`lib/site.ts` SITE_NAME, 처음 화면 링크), `chapter` 속성으로 받는 장 이름(없으면 비움), '내 AI' 알약(점 + AI 이름 + caret-down 아이콘, 미선택이면 회색 점과 '아직 안 골랐어요'), '바꾸기' 글자 버튼, '의견 보내기' 링크(의견은 아직 자리만). 알약과 '바꾸기'는 `components/MyAiControl.tsx`(클라이언트, Suspense — fallback은 미선택 알약과 '바꾸기')가 그리고, 둘 다 같은 '내 AI' 시트를 열어요. 알약 hover는 테두리가 코발트로. 알약 모양은 `components/AiPill.tsx` 하나예요.
+- **'내 AI' 시트** (`components/AiSheet.tsx`, 시안 comp-account-sheet-d.png `.scrim`·`.side`): 먹색 28% 막(누르면 닫힘) 위 흰 패널. 데스크톱은 오른쪽 440px 세로 패널(28/30px, 왼쪽 그림자), 390은 아래에서 올라오는 패널(폭 전체, 최대 86vh, 위 모서리 16px). 여는 움직임은 0.2초 미끄러짐(움직임 줄이기 설정이면 없음). 제목 Wanted Sans 750 22px + sub 안내, 오른쪽 위 36px 닫기(x 아이콘, rule 테두리). 공유 링크 쿼리로 보고 있으면 spot-soft 안내 한 줄. AI마다 줄(이름 Wanted Sans 700 16px · 오른쪽 sub '빼기' · 아래 요금제 알약 .seg, 줄 사이 rule 선), 코발트 점선 '+ AI 추가하기'(누르면 더할 AI 알약 목록). 그 아래 rule 선 뒤 '내 수준' 알약 4개와 고른 수준 설명(sub). 맨 아래 '저장'(먹색)·'취소'(흰 테두리) 반반. 오류 문구는 #a3332b. 열면 제목으로 포커스, Tab은 시트 안에서만 돌고 Esc로 닫히며 닫으면 연 버튼으로 포커스가 돌아가요. 패널은 body에 그려요(.mast의 backdrop-filter 안에 두면 fixed 기준이 바뀌어서).
 - **PageFrame** (`components/PageFrame.tsx`): 머리 + 3단 틀 + 하단 탭을 묶어요. `toc`·`rail` 칸이 비어도 열 폭을 지켜 종이 위치가 흔들리지 않아요. '본문으로 바로 가요' 건너뛰기 링크를 맨 앞에 둬요.
 - **BottomTabs** (`components/BottomTabs.tsx`): 모바일 전용. 현재 탭은 `aria-current`로 먹색, 나머지는 faint. 아직 없는 화면은 링크가 아닌 표시만.
 - **3줄 요약(.sum)**: spot-soft 면, 코발트 제목 14px, 번호 표시도 코발트.
@@ -290,7 +291,7 @@ components:
   - **복사 상자(.copy)**: 1px 선, 8px 모서리, #fbfcfd 면, 오른쪽 위 '복사' 작은 버튼(코발트 글자). 누르면 '복사했어요'로 잠시 바뀌고, 클립보드를 못 쓰면 상자 아래 황토 글자로 '길게 눌러 선택해 복사해요'를 보여 주고 글 전체가 한 번에 선택돼요. 390에서는 버튼이 글 아래로 내려가 글을 가리지 않아요. 예시 자료는 15px, 줄바꿈 유지.
   - **확인 문제**: 질문(코발트 번호 + 먹색 600) 아래 보기 목록(시안 퀴즈 버튼과 같은 상자, A·B·C faint 글자). 채점 전이라 보기는 누르는 버튼이 아니라 목록이고 hover가 없어요. '정답과 해설 보기'(코발트 글자, 접는 목록)를 펼치면 ground 면에 '정답 B. …' + 해설.
   - **이전·다음(.next)**: 위 1px 선, 왼쪽 sub 글자 이전 링크(arrow-left), 오른쪽 먹색 버튼 '다음: 1.4 …'(arrow-right). 마지막 레슨은 처음 화면으로. 390에서는 세로로 쌓고 다음 버튼이 위·꽉 찬 폭.
-  - **내 AI 알약**: 레슨 화면에서는 `MyAiPill`(클라이언트, Suspense, fallback은 미선택 알약)이 `?ai`를 읽어요. AI 하나면 'ChatGPT 무료', 여럿이면 'ChatGPT · Claude'(전체는 툴팁·스크린 리더). 글이 길면 220px(390에서 150px)에서 말줄임.
+  - **내 AI 알약**: 모든 화면에서 `MyAiControl`이 `useLearnerSettings` 훅(레슨 본문과 같은 훅)으로 값을 읽어요: 주소의 유효한 `?level`·`?ai` > 저장값 > 기본값. AI 하나면 'ChatGPT 무료', 여럿이면 'ChatGPT · Claude'(전체는 툴팁·스크린 리더). 글이 길면 220px(390에서 150px)에서 말줄임.
 - **상단 바 로그인 표시** (`components/AccountLink.tsx`, 시안 comp-account-topbar.png): 머리 오른쪽 끝, 구분선 뒤 먹색 600 글자 링크. 로그인 전·불러오는 중·실패는 '로그인', 로그인 뒤 'OO 님'. 390에서도 알약 옆에 13px로 남아요(구분선·의견 보내기는 숨김). 이름은 최대 20자라 링크 폭을 묶고(데스크톱 14em, 390은 min(8em, 30vw)) 넘치면 말줄임(…)해요 — 전체 이름은 링크 글자와 title에 남아요. 390 머리 격자는 `auto minmax(0, 1fr)`라 오른쪽 묶음이 줄어들어도 가로 스크롤이 생기지 않아요.
 - **계정 화면** (`app/signup`·`app/login`·`app/recover`, 시안 comp-account-signup.html·comp-account-mobile-all.png): 바탕 위 가운데 흰 카드(.card, 최대 440px, 44/44/36px, 종이 그림자 — 390에서는 그림자 없이 화면 전체가 흰 면, 여백 8/4px). 제목 Wanted Sans 800 30px, lede sub 15.5px. 입력 칸(.field)은 위 라벨(Wanted Sans 650 14px 먹색) + 입력(16px, 12/14px, 1px #d5dae2, 8px 모서리, 포커스는 코발트 2px 링) + 아래 도움말(faint 13px). 오류는 입력 테두리 #c4473d + 아래 #a3332b 글자(aria-describedby로 연결), 폼 오류는 버튼 위 한 줄(role=alert). 약관 동의는 체크박스 + 코발트 밑줄 링크(새 창). 복구 코드 안내는 spot-soft 상자(.hint). 버튼은 꽉 찬 폭 먹색, 아래 가운데 sub 글자 + 코발트 링크(.alt).
 - **내 정보 화면** (`app/me`, 시안 comp-account-me-d.png·comp-account-me.html `.page`·`.block`·`.row`·`.end`): 바탕 위 가운데 760px 열(40/20/90px). 제목 Wanted Sans 800 36px(390은 28px), lede sub 16px. 칸(.acct-block)은 흰 카드(10px 모서리, 종이 그림자, 28/32px — 390은 그림자 대신 1px rule 테두리, 22/18px), 칸 제목 Wanted Sans 750 19px. 아직 저장 안 되는 칸(내 AI 구성·진도)은 제목 옆 회색 알약 '곧 저장돼요'. 계정 줄(.acct-row)은 150px 라벨(sub) · 값(먹색) · 코발트 '바꾸기' 글자 버튼 3열, 줄 사이 rule 선 — 390은 라벨이 위 줄로 올라가요. '바꾸기'를 누르면 줄 아래에 연한 회색 편집 상자(.acct-edit)가 열리고(한 번에 하나), 비밀번호 상자 맨 위에 spot-soft 안내 '다른 기기에서는 로그아웃돼요'. 저장 성공 알림은 ok 초록 글자. 아래 줄(.acct-end): 왼쪽 흰 테두리 '로그아웃' 버튼, 오른쪽 #a3332b 글자 '회원 탈퇴' — 누르면 연한 빨강 테두리 칸이 열려 안내 두 줄(되돌릴 수 없음·의견은 연결만 끊김) + 비밀번호 칸 + #a3332b '탈퇴하기' 버튼.
