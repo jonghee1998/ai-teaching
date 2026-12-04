@@ -174,7 +174,7 @@
             ],
             [
               "DB 표",
-              "users · sessions(토큰 해시) · profiles(+progress_epoch·started_at) · progress · quiz_results(+client_id, UNIQUE(user_id, client_id)) · progress_visits · import_receipts · feedback · login_attempts — 비밀번호·복구 코드·토큰은 해시만. 001_accounts.sql(계정) → 002_learner.sql(학습 기록) 이름순 적용"
+              "users · sessions(토큰 해시) · profiles(+progress_epoch·started_at) · progress · quiz_results(+client_id, UNIQUE(user_id, client_id)) · progress_visits · import_receipts · feedback · login_attempts · users.admin_issued_at(발급 스크립트만 채움) — 비밀번호·복구 코드·토큰은 해시만. 001_accounts.sql(계정) → 002_admin_issued.sql(관리자 발급 표시) → 002_learner.sql(학습 기록) 이름순 적용"
             ],
             [
               "AI 팀",
@@ -328,7 +328,7 @@
           "rows": [
             [
               "POST /api/auth/signup",
-              "이름·아이디·비밀번호·약관 동의(agreeTerms: true) → 201 { user, recoveryCode } + 세션 쿠키. 복구 코드 평문은 이 응답에 한 번만. 아이디 중복은 409"
+              "이름·아이디·비밀번호·약관 동의(agreeTerms: true) → 201 { user, recoveryCode } + 세션 쿠키. 복구 코드 평문은 이 응답에 한 번만. 아이디 중복은 409. ADMIN_LOGIN_IDS에 든 아이디(정규화 후)는 금칙어와 같은 문구로 400(시도 제한·INSERT 전)"
             ],
             [
               "POST /api/auth/login",
@@ -365,7 +365,9 @@
             "처리 순서: 출처 → 형식 → 입력 검사(비밀번호 128자 상한) → 시도 제한(signup·login·recover·PATCH 비밀번호 변경·DELETE, PATCH·DELETE의 아이디 키는 로그인한 사용자 아이디) → scrypt → DB 갱신. 이름만 바꾸는 PATCH는 scrypt가 없어 시도 제한 없음.",
             "세션 폐기 정책: 복구 = 'recovery_hash = 읽은 값' 조건부 UPDATE(0행이면 ROLLBACK, 같은 실패 문구 → 같은 코드는 한 번만 소비) + 같은 트랜잭션에서 그 사용자 세션 모두 삭제, 새 세션 행도 같은 트랜잭션에서 만들고 커밋 뒤 Set-Cookie. 로그인 = 비밀번호 확인 뒤 한 트랜잭션에서 users 행 FOR UPDATE 잠금·password_hash가 확인한 값 그대로일 때만 세션 생성(아니면 같은 401) — 진행 중인 복구·변경과 겹친 이전 비밀번호 로그인이 세션 폐기를 건너뛰지 못함. 비밀번호 변경 = 'password_hash = 읽은 값' 조건부 UPDATE + 같은 트랜잭션에서 지금 세션을 뺀 다른 세션 모두 삭제(다른 기기는 로그아웃, 지금 기기는 유지). 탈퇴 = 비밀번호 확인 뒤 한 트랜잭션에서 users 행 삭제(세션·진도·퀴즈·프로필 cascade, 의견은 user_id null) + login_attempts의 'id:<아이디>' 행 삭제.",
             "새 해시(비밀번호·복구 코드)는 트랜잭션 밖에서 미리 만들어 연결을 오래 잡지 않는다. 응답에는 해시·토큰이 없다(토큰은 Set-Cookie에만).",
-            "수용한 위험: 아이디 키 제한 때문에 남이 내 아이디로 틀린 시도를 반복하면 그 아이디가 최대 10분 잠긴다(docs/PM_HANDOFF.md)."
+            "수용한 위험: 아이디 키 제한 때문에 남이 내 아이디로 틀린 시도를 반복하면 그 아이디가 최대 10분 잠긴다(docs/PM_HANDOFF.md).",
+            "관리자 판정(lib/admin.ts): ADMIN_LOGIN_IDS(쉼표 구분, normalizeLoginId 후 LOGIN_ID_RE만, 없거나 비면 아무도 아님)에 든 아이디이면서 users.admin_issued_at이 NOT NULL인 세션만 관리자(isAdminSession). /admin 페이지는 requireAdminPage(아니면 notFound), 관리자 API는 requireAdminRequest(아니면 404 no-store)를 매 요청 먼저 부른다. 가드는 readAdminSession(SELECT만, expires_at > now())으로 DB에 쓰지 않고 만료 세션 행도 남긴다(readSession은 쓰지 않음). 경로 목록은 ADMIN_ROUTES 한 곳(method·path 패턴·경로 변수 설명·요청 형식(POST는 같은 출처 Origin + application/json + 본문 {})·관리자 기대 결과).",
+            "관리자 발급: 운영자 컴퓨터에서 scripts/admin-account.mjs(npm run admin-account -- <아이디> [--reset]). 목록에 있는 아이디만, 없으면 만들고 admin_issued_at=now()(무작위 비밀번호·복구 코드 해시만 저장, 평문은 터미널에 한 번). 같은 아이디의 일반 계정(admin_issued_at NULL)이 있으면 아무것도 안 바꾸고 거부(승격 없음). 발급된 계정은 --reset일 때만 비밀번호·복구 코드 새로 + 세션 모두 삭제(한 트랜잭션)."
           ]
         }
       ]

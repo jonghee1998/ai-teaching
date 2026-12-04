@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs scripts/orch/*.test.mjs",
     "screens": "node scripts/screens/run.mjs",
-    "pii-scan": "node scripts/orch/pii-scan.mjs",
+    "admin-account": "node --experimental-strip-types scripts/admin-account.mjs",
+    "pii-scan":"node scripts/orch/pii-scan.mjs",
     "test:db": "node --experimental-strip-types --test --test-concurrency=1 tests/db/*.test.mjs"
   },
   "dependencies": {

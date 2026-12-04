@@ -3,7 +3,13 @@
 import { transaction } from '../../../../lib/db.ts';
 import { errorResponse, guardMutation, handler, json } from '../../../../lib/auth/http.ts';
 import { ACCOUNT_MESSAGES as M, enforceRateLimit, publicUser } from '../../../../lib/auth/account.ts';
-import { validateDisplayName, validateLoginId, validatePassword } from '../../../../lib/auth/validate.ts';
+import {
+  RESERVED_LOGIN_ID_MESSAGE,
+  validateDisplayName,
+  validateLoginId,
+  validatePassword,
+} from '../../../../lib/auth/validate.ts';
+import { isAdminLoginId } from '../../../../lib/admin.ts';
 import { hashSecret } from '../../../../lib/auth/password.ts';
 import { generateRecoveryCode, hashRecoveryCode } from '../../../../lib/auth/recovery.ts';
 import { createSession, sessionCookieHeader } from '../../../../lib/auth/session.ts';
@@ -19,6 +25,9 @@ export const POST = handler('signup', async (req) => {
   if (!name.ok) return errorResponse(400, name.error);
   const id = validateLoginId(body.loginId);
   if (!id.ok) return errorResponse(400, id.error);
+  // 관리자 아이디(ADMIN_LOGIN_IDS)는 공개 가입으로 만들 수 없다 — 운영자 발급 스크립트로만(scripts/admin-account.mjs).
+  // 정규화한 아이디로 비교하고, 금칙어와 같은 문구로 거부한다(DB·시도 제한 전에).
+  if (isAdminLoginId(id.value)) return errorResponse(400, RESERVED_LOGIN_ID_MESSAGE);
   const pw = validatePassword(body.password);
   if (!pw.ok) return errorResponse(400, pw.error);
   if (body.agreeTerms !== true) return errorResponse(400, M.termsRequired);
