@@ -819,3 +819,128 @@ test('이관 재시도: 대기 스냅샷이 없으면 요청·다시 읽기 없�
 test('ImportResume: 페이지를 열 때 이관 재시도 뒤 진도를 다시 읽는 resumeImportAndRefresh를 부름', () => {
   assert.match(src('components/ImportResume.tsx'), /resumeImportAndRefresh\(\)/);
 });
+
+// ---------- 읽는 도중 성공한 쓰기 vs 늦게 도착한 진도 GET ----------
+// 진도 GET과 POST를 붙잡아 둘 수 있는 가짜 서버.
+// snapshotAtRequest: true면 GET이 도착한 순간(POST 커밋 전)의 진도로 응답을 만들어 두고, false면 풀어 줄 때의 진도로 만들어요.
+function gatedRoute(state, { snapshotAtRequest = true } = {}) {
+  const inner = loggedInRoute(state);
+  const gates = { post: null, get: null };
+  const hold = () => {
+    let release;
+    const p = new Promise((r) => (release = r));
+    return { p, release };
+  };
+  const route = async (method, url, body) => {
+    if (url === '/api/me/progress' && method === 'GET' && gates.get) {
+      const g = gates.get;
+      gates.get = null;
+      const early = snapshotAtRequest ? JSON.parse(JSON.stringify(inner(method, url, body))) : null;
+      route.getArrived = true;
+      await g.p;
+      return early ?? inner(method, url, body);
+    }
+    if (method === 'POST' && gates.post) {
+      const g = gates.post;
+      gates.post = null;
+      route.postArrived = true;
+      await g.p;
+    }
+    return inner(method, url, body);
+  };
+  route.holdGet = () => (gates.get = hold());
+  route.holdPost = () => (gates.post = hold());
+  return route;
+}
+const until = async (cond) => {
+  for (let i = 0; i < 1000 && !cond(); i++) await new Promise((r) => setImmediate(r));
+  assert.ok(cond(), '기다리던 요청이 오지 않음');
+};
+
+for (const kind of ['seen', 'done']) {
+  test(`늦게 도착한 진도 GET이 그사이 성공한 ${kind} 기록을 덮지 않음(이관된 다른 레슨도 유지, 뒤 refresh에도 유지)`, async () => {
+    const state = { ticket: TICKET, epoch: 0, progress: { '1-1': { seenAt: T(1), doneAt: null } } };
+    const route = gatedRoute(state);
+    const { f, store } = makeStores(route);
+    await store.load();
+    const gets = () => f.calls.filter((c) => c.url === '/api/me/progress' && c.method === 'GET').length;
+
+    // ① POST 보류
+    const post = route.holdPost();
+    const write = kind === 'seen' ? store.markSeen('1-3', seqId()) : store.markDone('1-1');
+    await until(() => route.postArrived);
+    // ② 이관 완료(1-2가 계정에 들어옴) → 다시 읽기 시작, GET은 POST 커밋 전 값으로 응답을 만들어 둠
+    state.progress['1-2'] = { seenAt: T(2), doneAt: null };
+    const get = route.holdGet();
+    const reread = store.invalidate();
+    await until(() => route.getArrived);
+    // ③ POST 200 반영
+    post.release();
+    assert.equal(await write, 'server');
+    const after = store.getSnapshot().progress;
+    if (kind === 'seen') assert.equal(after['1-3'].seenAt, T(7));
+    else assert.equal(after['1-1'].doneAt, T(8));
+    // ④ 이전 GET 응답 해제
+    get.release();
+    await reread;
+    const check = (p) => {
+      if (kind === 'seen') assert.equal(p['1-3']?.seenAt, T(7), '성공한 seen 유지');
+      else assert.equal(p['1-1']?.doneAt, T(8), '성공한 done 유지');
+      assert.equal(p['1-2']?.seenAt, T(2), '이관된 레슨 유지');
+      assert.equal(p['1-1']?.seenAt, T(1));
+    };
+    check(store.getSnapshot().progress);
+    const n = gets();
+    await store.refresh();
+    assert.equal(gets(), n);
+    check(store.getSnapshot().progress);
+  });
+}
+
+test('늦게 도착한 진도 GET: 그사이 초기화(epoch 변경)됐으면 이전 epoch의 성공한 쓰기를 되살리지 않음', async () => {
+  const state = { ticket: TICKET, epoch: 0, progress: { '1-1': { seenAt: T(1), doneAt: null } } };
+  const route = gatedRoute(state, { snapshotAtRequest: false });
+  const { settings, store } = makeStores(route);
+  await store.load();
+  const post = route.holdPost();
+  const write = store.markDone('1-1');
+  await until(() => route.postArrived);
+  const get = route.holdGet();
+  const reread = store.invalidate();
+  await until(() => route.getArrived);
+  post.release();
+  assert.equal(await write, 'server');
+  // 초기화: 계정 진도가 비고 epoch가 올라감 → GET은 초기화 뒤 값으로 응답
+  state.progress = {};
+  state.epoch = 1;
+  get.release();
+  await reread;
+  assert.deepEqual(store.getSnapshot().progress, {}, '초기화 전 쓰기를 합치지 않음');
+  assert.equal(settings.server.session.progressEpoch, 1);
+});
+
+test('늦게 도착한 진도 GET: 계정(세션 티켓)이 바뀌었으면 이전 계정의 응답·쓰기를 반영하지 않음', async () => {
+  const state = { ticket: TICKET, epoch: 0, progress: { '1-1': { seenAt: T(1), doneAt: null } } };
+  const route = gatedRoute(state);
+  const { settings, store } = makeStores(route);
+  await store.load();
+  const post = route.holdPost();
+  const write = store.markDone('1-1');
+  await until(() => route.postArrived);
+  const get = route.holdGet();
+  const reread = store.invalidate();
+  await until(() => route.getArrived);
+  post.release();
+  assert.equal(await write, 'server');
+  // 다른 탭에서 다른 계정으로 로그인: 새 티켓, 빈 진도. 그 뒤 다시 읽기(invalidate)가 새 계정 진도를 읽어요.
+  state.ticket = 'b'.repeat(64);
+  state.progress = {};
+  const next = store.invalidate();
+  await next;
+  assert.deepEqual(store.getSnapshot().progress, {});
+  // 이전 계정의 GET 응답이 이제 도착해도 화면·세션 epoch에 아무것도 되살리지 않아요.
+  get.release();
+  await reread;
+  assert.deepEqual(store.getSnapshot().progress, {});
+  assert.equal(settings.server.session.sessionTicket, 'b'.repeat(64));
+});

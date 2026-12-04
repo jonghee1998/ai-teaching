@@ -115,6 +115,10 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     const s = settings.server.session;
     return s ? `${s.loginId}\n${s.sessionTicket}` : null;
   };
+  // 읽는 도중 성공한 계정 쓰기(seen·done) 기록. 진도 GET이 POST 커밋 전 값을 읽고 POST 성공보다 늦게 도착하면,
+  // 그 GET 결과가 이미 반영한 쓰기를 덮지 않게 같은 계정·같은 epoch의 쓰기만 다시 합쳐요.
+  let writeSeq = 0;
+  let recentWrites: Array<{ seq: number; account: string; epoch: number; lessonId: string; seenAt: string | null; doneAt: string | null }> = [];
 
   function set(next: ProgressSnapshot) {
     snap = next;
@@ -153,6 +157,9 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
         readFailed: false,
       });
     }
+    // GET을 보내기 직전의 쓰기 번호·계정: 이 뒤에 성공한 쓰기는 GET 응답에 빠졌을 수 있어요.
+    const sinceSeq = writeSeq;
+    const readAccount = accountOf();
     const r = await fetchProgress(fetchImpl);
     if (r.status === 401) return apply({ status: 'ready', loggedIn: false, progress: browser().readProgress(), readFailed: false });
     if (r.status !== 200) {
@@ -160,9 +167,39 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
       const same = snap.loggedIn === true && prevBasis?.account === accountOf();
       return apply({ status: 'ready', loggedIn: true, progress: same ? snap.progress : {}, readFailed: true });
     }
+    // 그사이 더 새 읽기가 시작됐으면(무효화) 이 응답은 화면에도 세션 epoch에도 반영하지 않아요.
+    if (gen !== generation) return snap;
     // 그사이 초기화로 epoch가 바뀌었으면 세션의 epoch도 맞춰요(그전에 줄 선 진도·퀴즈 쓰기는 버려져요).
     if (r.epoch !== null && settings.server.session === session) session.progressEpoch = r.epoch;
-    return apply({ status: 'ready', loggedIn: true, progress: r.progress, readFailed: false });
+    const progress = mergeWritesSince(r.progress, sinceSeq, readAccount, r.epoch ?? session.progressEpoch);
+    return apply({ status: 'ready', loggedIn: true, progress, readFailed: false });
+  }
+
+  /**
+   * GET 응답(base)에 GET을 보낸 뒤 성공한 쓰기만 합쳐요(seenAt은 늦은 값, doneAt은 이른 값).
+   * 계정이 바뀌었거나(account) 초기화로 epoch가 달라진 쓰기는 합치지 않아요 — 지워진 기록을 되살리지 않게.
+   */
+  function mergeWritesSince(base: Progress, sinceSeq: number, account: string | null, epoch: number): Progress {
+    const now = accountOf();
+    const out: Progress = { ...base };
+    if (account && account === now) {
+      for (const w of recentWrites) {
+        if (w.seq <= sinceSeq || w.account !== account || w.epoch !== epoch) continue;
+        const cur = out[w.lessonId] ?? { seenAt: null, doneAt: null };
+        out[w.lessonId] = { seenAt: laterTime(cur.seenAt, w.seenAt), doneAt: earlierTime(cur.doneAt, w.doneAt) };
+      }
+    }
+    // 이 읽기보다 먼저 성공한 쓰기는 앞으로의 GET에 들어 있어요(계속 들고 있을 필요가 없어요).
+    recentWrites = recentWrites.filter((w) => w.seq > sinceSeq);
+    return out;
+  }
+
+  /** 계정 쓰기가 성공했어요: 화면에 반영하고, 읽는 중이면 그 읽기 결과에 다시 합치도록 기록해요. */
+  function recordServerWrite(lessonId: string, entry: { seenAt: string | null; doneAt: string | null }, account: string | null, epoch: number | null) {
+    if (inflight && account && epoch !== null) {
+      recentWrites.push({ seq: ++writeSeq, account, epoch, lessonId, ...entry });
+    }
+    patch(lessonId, entry);
   }
 
   /**
@@ -261,9 +298,12 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     async markSeen(lessonId: string, visitId: string): Promise<WriteResult> {
       const s = await ready();
       if (s.loggedIn === true) {
+        // 줄 설 때의 계정·epoch(쓰기가 실제로 붙여 보내는 값)를 같이 기록해요.
+        const account = accountOf();
+        const epoch = settings.server.session?.progressEpoch ?? null;
         const out = await settings.server.markSeen(lessonId, visitId);
         const e = serverEntry(out);
-        if (e) patch(lessonId, e);
+        if (e) recordServerWrite(lessonId, e, account, epoch);
         return settle(out);
       }
       // 로그인 여부를 끝내 확인하지 못했으면 어디에도 쓰지 않아요(계정 기록이 브라우저로 새지 않게).
@@ -277,9 +317,12 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     async markDone(lessonId: string): Promise<WriteResult> {
       const s = await ready();
       if (s.loggedIn === true) {
+        // 줄 설 때의 계정·epoch(쓰기가 실제로 붙여 보내는 값)를 같이 기록해요.
+        const account = accountOf();
+        const epoch = settings.server.session?.progressEpoch ?? null;
         const out = await settings.server.markDone(lessonId);
         const e = serverEntry(out);
-        if (e) patch(lessonId, e);
+        if (e) recordServerWrite(lessonId, e, account, epoch);
         return settle(out);
       }
       if (s.loggedIn !== false) return 'failed';
