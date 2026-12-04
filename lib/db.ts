@@ -16,6 +16,9 @@ export class DatabaseConfigError extends Error {
   }
 }
 
+/** transaction 콜백이 받는 client 타입(다른 파일이 'pg'를 직접 import하지 않게 다시 내보낸다). */
+export type DbClient = PoolClient;
+
 let pool: Pool | null = null;
 
 function getPool(): Pool {
