@@ -153,13 +153,20 @@ test('핸들러: 다른 출처 403·Origin 없음 403·JSON 아님 415·관리�
   });
 });
 
-test('adminResetResult: 200 → 임시 비밀번호, 403 → 서버 문구, 404 → 찾을 수 없음, 그 밖 → 그대로라는 안내', () => {
+test('adminResetResult: 200 → 임시 비밀번호, 403 → 서버 문구, 404 → 찾을 수 없음, 4xx → 그대로라는 안내, 연결 실패·5xx → 결과 모름 안내', () => {
   assert.deepEqual(adminResetResult(200, { temporaryPassword: FAKE_TEMP }), { kind: 'done', temporaryPassword: FAKE_TEMP });
-  assert.deepEqual(adminResetResult(200, {}), { kind: 'err', text: t.errFailed });
   assert.deepEqual(adminResetResult(403, { error: RESET_MESSAGES.adminTarget }), { kind: 'err', text: RESET_MESSAGES.adminTarget });
   assert.deepEqual(adminResetResult(404, { error: '찾을 수 없어요.' }), { kind: 'err', text: t.errNotFound });
-  assert.deepEqual(adminResetResult(500, null), { kind: 'err', text: t.errFailed });
-  assert.deepEqual(adminResetResult(0, null), { kind: 'err', text: t.errFailed });
+  // 서버가 쓰기 전에 거절한 4xx만 '비밀번호는 그대로'라고 말해요.
+  for (const s of [400, 403, 413, 415, 429]) assert.deepEqual(adminResetResult(s, null), { kind: 'err', text: t.errFailed });
+  // 커밋됐는지 알 수 없는 경우(응답 유실·서버 오류·임시 비밀번호 없는 200)는 '그대로'라고 약속하지 않아요.
+  for (const [s, b] of [[0, null], [500, null], [502, null], [200, {}]]) {
+    const r = adminResetResult(s, b);
+    assert.deepEqual(r, { kind: 'err', text: t.errUnknown });
+    assert.doesNotMatch(r.text, /그대로예요/);
+  }
+  assert.match(t.errUnknown, /이미 됐을 수도/);
+  assert.match(t.errUnknown, /한 번 더 초기화/);
 });
 
 const render = (props) => renderToStaticMarkup(createElement(AdminResetView, { displayName: '가짜학생', ...props }));

@@ -216,7 +216,11 @@ export type AdminResetViewProps = {
   doneHeadingRef?: (el: HTMLHeadingElement | null) => void;
 };
 
-/** 초기화 API 응답 → 다음 상태. 200이면 임시 비밀번호, 그 밖은 안내 문구(403은 서버 문구). */
+/**
+ * 초기화 API 응답 → 다음 상태. 200이면 임시 비밀번호, 그 밖은 안내 문구(403은 서버 문구).
+ * 4xx는 서버가 쓰기 전에 거절한 것(같은 출처·JSON·관리자 가드·대상 확인)이라 '비밀번호는 그대로'라고 말해요.
+ * 연결 실패(0)·5xx·임시 비밀번호 없는 200은 커밋됐는지 알 수 없으니 '이미 됐을 수도 있어요'(errUnknown)로 안내해요.
+ */
 export function adminResetResult(
   status: number,
   body: Record<string, unknown> | null,
@@ -226,7 +230,8 @@ export function adminResetResult(
   if (status === 200 && typeof pw === 'string' && pw) return { kind: 'done', temporaryPassword: pw };
   if (status === 403 && typeof body?.error === 'string') return { kind: 'err', text: body.error };
   if (status === 404) return { kind: 'err', text: t.errNotFound };
-  return { kind: 'err', text: t.errFailed };
+  if (status >= 400 && status < 500) return { kind: 'err', text: t.errFailed };
+  return { kind: 'err', text: t.errUnknown };
 }
 
 export function AdminResetView(p: AdminResetViewProps): ReactElement {
