@@ -5,7 +5,9 @@
   /* 색 */
   --ink: #17202c;
   --text: #2a313c;
-  --sub: #667085;
+  /* sub·faint: 접근성 점검(docs/QUALITY.md)으로 sub를 조금 진하게(#667085→#5f6b7f) 했고,
+     faint는 글자에 쓰지 않아요(대비 2.6:1) — 점·비활성 버튼 같은 꾸밈에만 써요. */
+  --sub: #5f6b7f;
   --faint: #98a1b0;
   --spot: #2f5fd0;
   --spot-soft: #eaf0fc;
@@ -211,7 +213,7 @@ button {
 .toc .ct,
 .rail h2 {
   font: 700 12px/1 var(--hf);
-  color: var(--faint);
+  color: var(--sub);
   letter-spacing: 0.02em;
   margin: 6px 0 14px;
 }
@@ -230,12 +232,12 @@ button {
 }
 .toc li b {
   font: 600 13px/1 var(--hf);
-  color: var(--faint);
+  color: var(--sub);
   min-width: 24px;
   font-variant-numeric: tabular-nums;
 }
 .toc li.done {
-  color: var(--faint);
+  color: var(--sub);
 }
 .toc li.done b,
 .toc li.now b {
@@ -372,6 +374,7 @@ button {
 }
 .btn:disabled {
   background: var(--rule);
+  /* 누를 수 없는 버튼은 대비 기준(WCAG 1.4.3) 밖이라 옅은 색을 그대로 둬요. */
   color: var(--faint);
   cursor: not-allowed;
 }
@@ -427,7 +430,7 @@ button {
 }
 .modules .num {
   font: 700 14px/1.5 var(--hf);
-  color: var(--faint);
+  color: var(--sub);
   font-variant-numeric: tabular-nums;
 }
 .modules li.open .num {
@@ -462,7 +465,7 @@ button {
 }
 .modules .soon {
   font-size: 13.5px;
-  color: var(--faint);
+  color: var(--sub);
   white-space: nowrap;
 }
 
@@ -894,7 +897,7 @@ button {
     display: grid;
     place-items: center;
     font: 600 13px/1 var(--hf);
-    color: var(--faint);
+    color: var(--sub);
   }
   .tabs [aria-current] {
     color: var(--ink);
@@ -926,7 +929,7 @@ button {
   grid-template-rows: var(--dg-rows);
   padding: 10px 0 10px 20px;
   font: 600 12.5px/1.3 var(--hf);
-  color: var(--faint);
+  color: var(--sub);
 }
 .dg-rows span {
   align-self: start;
@@ -970,7 +973,7 @@ button {
   grid-row: var(--dg-at);
   align-self: center;
   font: 700 16px/1 var(--hf);
-  color: var(--faint);
+  color: var(--sub);
 }
 .dg-cell {
   display: grid;
@@ -1095,7 +1098,7 @@ button {
     padding: 0 6px 2px;
     text-align: center;
     font: 600 12.5px/1.3 var(--hf);
-    color: var(--faint);
+    color: var(--sub);
   }
   .dg-compare .dg-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1418,7 +1421,7 @@ button {
 }
 .qz-l {
   font: 700 14px var(--hf);
-  color: var(--faint);
+  color: var(--sub);
   width: 18px;
   flex: none;
 }
@@ -1776,7 +1779,7 @@ button {
   }
   .mtoc-in .ct {
     font: 700 12px/1 var(--hf);
-    color: var(--faint);
+    color: var(--sub);
     margin: 10px 0 6px;
   }
   .mtoc-in ol {
@@ -1794,7 +1797,7 @@ button {
   }
   .mtoc-in li b {
     font: 600 13px/1 var(--hf);
-    color: var(--faint);
+    color: var(--sub);
     min-width: 24px;
     font-variant-numeric: tabular-nums;
   }
@@ -1939,7 +1942,7 @@ button {
   background: var(--sheet);
 }
 .field input::placeholder {
-  color: var(--faint);
+  color: var(--sub);
 }
 .field input:focus {
   outline: 2px solid var(--spot);
@@ -1948,7 +1951,7 @@ button {
 }
 .field small {
   display: block;
-  color: var(--faint);
+  color: var(--sub);
   font-size: 13px;
   line-height: 1.5;
   margin-top: 6px;

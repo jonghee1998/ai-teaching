@@ -65,7 +65,10 @@ function Toc({ lesson, lessons, modules, firstOf }: { lesson: Lesson; lessons: L
             {l.id === lesson.id ? (
               <span aria-current="page">{l.title}</span>
             ) : (
-              <KeepQueryLink href={`/learn/${l.id}`}>{l.title}</KeepQueryLink>
+              // 목차 링크는 미리 받지 않아요(첫 화면 요청 수 — docs/QUALITY.md). 이전·다음 링크는 그대로 미리 받아요.
+              <KeepQueryLink href={`/learn/${l.id}`} prefetch={false}>
+                {l.title}
+              </KeepQueryLink>
             )}
           </TocLesson>
         ))}
@@ -79,7 +82,13 @@ function Toc({ lesson, lessons, modules, firstOf }: { lesson: Lesson; lessons: L
               return (
                 <li key={m.id}>
                   <b>{m.id}</b>
-                  {first ? <KeepQueryLink href={`/learn/${first}`}>{m.title}</KeepQueryLink> : m.title}
+                  {first ? (
+                    <KeepQueryLink href={`/learn/${first}`} prefetch={false}>
+                      {m.title}
+                    </KeepQueryLink>
+                  ) : (
+                    m.title
+                  )}
                 </li>
               );
             })}
