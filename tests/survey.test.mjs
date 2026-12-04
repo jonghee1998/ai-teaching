@@ -115,7 +115,7 @@ test('firstLessonByModule: 모듈마다 숫자 순서로 첫 레슨', () => {
     for (const f of readdirSync(new URL(`lessons/${dir}/`, root))) if (f.endsWith('.json')) ids.push(f.slice(0, -5));
   }
   const real = firstLessonByModule(ids);
-  assert.deepEqual([...real.keys()].sort(), [1, 2, 3]);
+  assert.deepEqual([...real.keys()].sort((a, b) => a - b), [...new Set(ids.filter((id) => /^\d+-\d+$/.test(id)).map((id) => Number(id.split('-')[0])))].sort((a, b) => a - b)); assert.equal(real.get(4), '4-1');
   assert.equal(real.get(1), FIRST_LESSON_ID);
 });
 
