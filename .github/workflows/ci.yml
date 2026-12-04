@@ -73,3 +73,45 @@ jobs:
           path: .screens/
           retention-days: 14
           if-no-files-found: ignore
+
+  # DB 테스트: CI 안의 PostgreSQL(가짜 데이터)에 db/migrations/*.sql을 차례로 적용하고 npm run test:db를 돈다.
+  # db/migrations가 없으면 건너뛴다. 비밀값 없음 — 운영 DB(Neon)에는 접근하지 않는다.
+  db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: app_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d app_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+      PGHOST: localhost
+      PGUSER: postgres
+      PGDATABASE: app_test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/app_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: has
+        run: if [ -d db/migrations ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "DB 마이그레이션 없음 — 건너뜀"; fi
+      - if: steps.has.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.has.outputs.run == 'true'
+        name: Migrations
+        run: for f in $(ls db/migrations/*.sql | sort); do echo "apply $f"; psql -v ON_ERROR_STOP=1 -q -f "$f"; done
+      - if: steps.has.outputs.run == 'true'
+        name: DB tests
+        run: npm ci && npm run test:db --if-present
