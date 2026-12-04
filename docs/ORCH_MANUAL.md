@@ -26,3 +26,11 @@
 | `ADMIN_LOGIN_IDS` | Vercel · 서버(쉼표로 구분한 관리자 아이디) — 미확인 | `/admin` 접근 판정 | 관리자 화면 막힘 |
 
 배포는 Vercel 프로젝트 `ai-teaching`의 Git 연결(미확인 — 진행 단계 5에서 연결).
+
+## DB 마이그레이션과 학습 기록 API
+
+- 마이그레이션은 `db/migrations/*.sql`을 **이름순**으로 적용합니다: `001_accounts.sql`(계정·세션·진도·퀴즈 표) → `002_learner.sql`(학습 기록: `quiz_results.client_id`와 `UNIQUE(user_id, client_id)`, `profiles.progress_epoch`(int, 기본 0)·`profiles.started_at`, 새 표 `progress_visits`(방문 ID별 첫 판정값, 레슨당 최근 20개)·`import_receipts`(이관 묶음 영수증)). 이미 적용한 파일은 고치지 않고 새 번호 파일을 더합니다. CI `db` 잡은 임시 DB에만 적용하고, 운영 Neon 적용 순서는 `docs/PM_HANDOFF.md` '계정 기능 공개 전 절차'를 따릅니다(검증 환경 적용·확인 → 운영 Neon 적용 → 적용 기록 → 그 다음 PR 반영).
+- 학습 기록 API `app/api/me/**`(profile GET·PUT, progress GET·POST, quiz GET·POST, import POST)는 계정 API와 같은 `lib/auth/http.ts` 관문(같은 출처 403·JSON만 415·본문 상한 413·모든 응답 no-store)을 쓰고, 사용자는 세션 쿠키로만 정합니다. 이관만 본문 상한 64 KiB(`guardMutation(req, { maxBytes })`), 나머지는 기본 8 KiB입니다.
+- **세션 티켓 계약**: `lib/auth/ticket.ts`가 지금 세션의 token_hash에서 `'ticket:'` 접두로 SHA-256한 값을 만듭니다(DB에 저장 안 함). profile GET이 `sessionTicket`으로 돌려주고, `/api/me`의 모든 쓰기는 본문 `ticket`이 필수입니다. 지금 쿠키 세션의 티켓과 다르면 409 `{error:'account_mismatch'}`로 아무것도 쓰지 않습니다.
+- 진도·퀴즈·이관 쓰기는 `lib/learner-db.ts withProgressLock`(프로필 행 `FOR UPDATE` + `progress_epoch` 비교) 안에서만 씁니다. 옛 epoch면 409 `{error:'epoch_mismatch', progressEpoch}`.
+- 계정 기록 이관·초기화가 들어가는 실행은 `auto_merge: false`이고, 운영자가 `ORCH_AUTO`를 끈 상태로 최종 PR을 직접 검토합니다(자동 모드는 auto_merge:false를 무시함).

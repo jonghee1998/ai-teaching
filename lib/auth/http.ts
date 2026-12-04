@@ -60,22 +60,67 @@ export function isJsonContentType(req: Request): boolean {
 
 export type JsonBody = Record<string, unknown>;
 
+export type GuardOptions = { maxBytes?: number };
+
 /**
- * 상태를 바꾸는 요청의 공통 관문: 출처(403) → 형식(415) → 본문 읽기(413·400).
- * 통과하면 본문 객체, 아니면 바로 돌려줄 Response.
+ * 본문을 상한(maxBytes)까지만 읽는다.
+ * Content-Length가 상한보다 크면 읽지 않고 'tooLarge'. 아니면(헤더가 없어도) 스트림을 읽으며 누적 바이트를 세다가
+ * 상한을 넘는 순간 reader.cancel() 하고 'tooLarge'(그 뒤로는 더 당기지 않음). 읽기 오류는 'error'.
  */
-export async function guardMutation(req: Request): Promise<{ body: JsonBody } | { response: Response }> {
+async function readBodyLimited(req: Request, maxBytes: number): Promise<string | 'tooLarge' | 'error'> {
+  const declared = req.headers.get('content-length');
+  if (declared !== null && /^\d+$/.test(declared.trim()) && Number(declared.trim()) > maxBytes) return 'tooLarge';
+  const stream = req.body;
+  if (!stream) return '';
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = value instanceof Uint8Array ? value : new TextEncoder().encode(String(value));
+      total += chunk.byteLength;
+      if (total > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {
+          // 취소 실패는 무시(이미 413으로 끝냄)
+        }
+        return 'tooLarge';
+      }
+      chunks.push(chunk);
+    }
+  } catch {
+    return 'error';
+  }
+  const all = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.byteLength;
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(all);
+  } catch {
+    return 'error';
+  }
+}
+
+/**
+ * 상태를 바꾸는 요청의 공통 관문: 출처(403) → 형식(415) → 본문 읽기(413·400) → JSON 파싱(400).
+ * opts.maxBytes가 없으면 MAX_BODY_BYTES(8 KiB). 통과하면 본문 객체, 아니면 바로 돌려줄 Response.
+ */
+export async function guardMutation(
+  req: Request,
+  opts?: GuardOptions,
+): Promise<{ body: JsonBody } | { response: Response }> {
   if (!isSameOrigin(req)) return { response: errorResponse(403, MESSAGES.forbidden) };
   if (!isJsonContentType(req)) return { response: errorResponse(415, MESSAGES.unsupportedType) };
-  let text: string;
-  try {
-    text = await req.text();
-  } catch {
-    return { response: errorResponse(400, MESSAGES.badJson) };
-  }
-  if (Buffer.byteLength(text, 'utf8') > MAX_BODY_BYTES) {
-    return { response: errorResponse(413, MESSAGES.tooLarge) };
-  }
+  const maxBytes = opts?.maxBytes ?? MAX_BODY_BYTES;
+  const text = await readBodyLimited(req, maxBytes);
+  if (text === 'tooLarge') return { response: errorResponse(413, MESSAGES.tooLarge) };
+  if (text === 'error') return { response: errorResponse(400, MESSAGES.badJson) };
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);

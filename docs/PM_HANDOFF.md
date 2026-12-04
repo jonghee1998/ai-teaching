@@ -44,7 +44,8 @@ _마지막 갱신: 2026-12-04 (#45 Step 6: 내 정보 화면·계정 공개 전 
 ## 다음 할 일
 0. **계정 기능 공개 전 절차(#45 계정 기반)** — 넷을 순서대로 끝내기 전에는 계정 기능을 공개하지 않아요.
    1. **운영 Neon에 마이그레이션 적용(운영자 직접)**: CI db 잡의 마이그레이션은 CI 임시 DB에만 적용돼요(`.github/workflows/ci.yml` Migrations 단계). 운영자가 자기 컴퓨터에서 `db/migrations/*.sql`을 이름순으로 하나씩 `psql -v ON_ERROR_STOP=1 -f <파일>`로 적용해요. 연결 문자열은 운영자 컴퓨터에서만 쓰고 저장소·로그·이슈·SUMMARY에 남기지 않아요. 적용한 파일 이름(값 없이 이름만)을 아래 '적용 기록'에 적어요.
-      - 적용 기록(운영 Neon): _아직 없음_ — 지금 적용할 파일은 `db/migrations/001_accounts.sql` 하나. 적용하면 `YYYY-MM-DD 001_accounts.sql 적용`처럼 적어요.
+      - 적용 기록(운영 Neon): _아직 없음_ — 적용할 파일은 이름순으로 `db/migrations/001_accounts.sql` → `db/migrations/002_learner.sql`(04b 학습 기록 저장: progress_visits·import_receipts 표, profiles.progress_epoch·started_at, quiz_results.client_id·UNIQUE(user_id, client_id)). 001이 운영에 아직 없으면 001부터 적용해요. 적용하면 `YYYY-MM-DD 001_accounts.sql 적용`처럼 파일마다 적어요.
+      - **002(04b 학습 기록)의 공개 순서** — 04b 최종 PR은 `auto_merge: false`이고 운영자가 `ORCH_AUTO`를 끈 상태로 직접 검토해요. CI 마이그레이션은 임시 DB에만 적용되므로, 최종 PR을 반영(배포)하기 전에 ① 검증 환경(Vercel Preview + 별도 Neon 브랜치)에 002를 적용(001이 없으면 001부터)하고 가짜 계정으로 저장·이관을 확인 → ② 운영 Neon에 적용 → ③ 위 '적용 기록'에 파일 이름과 날짜를 적은 **다음에야** PR을 반영해요. 순서를 바꾸면 배포된 코드가 없는 표·열을 찾아 /api/me/**가 500이 나요.
    2. **검증 환경에서 눈 확인**: 운영과 분리된 Vercel Preview + 별도 Neon 브랜치에 같은 마이그레이션을 적용하고, 가짜 계정(지어낸 이름·아이디)으로 가입 → 복구 코드 표시 → 로그인 → /me → 비밀번호 변경 → 복구 → 탈퇴를 두 크기(1280×800, 390×844)에서 눈으로 확인해요. CI 화면 검사에는 DB가 없어 로그인한 /me·복구 코드 표시 상태는 찍히지 않으니 이 확인이 유일한 확인이에요.
    3. **약관·개인정보 처리방침 초안 확인**: /terms·/privacy(`lib/legal-text.ts`) 초안을 운영자가 읽고 필요하면 고쳐요(법률 자문 아님).
    4. **공개 승인**: 1~3이 모두 끝난 뒤 운영자가 공개를 승인하고, 날짜를 '결정한 것'에 적어요.
