@@ -42,6 +42,8 @@ export const UI_TEXT = {
     check: '확인할 것',
     selfCheck: '스스로 점검해요',
     via: '무료로 가입해서 해 봐요',
+    unverifiedNote:
+      '화면 이름·위치, 요금제에서 쓸 수 있는 기능, 이용 한도는 서비스 업데이트로 조금 다를 수 있어요. 화면이 다르면 비슷한 메뉴를 찾아보고, 기능이 안 보이거나 한도 안내가 뜨면 이 단계는 건너뛰어도 돼요.',
     freeAltTitle: '내 요금제로는 그대로 하기 어려워요',
     freeAltLead: '대신 이렇게 해 봐요.',
     noAiTitle: '아직 내 AI를 안 골랐어요',
