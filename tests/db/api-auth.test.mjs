@@ -5,7 +5,8 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { query, closeDb } from '../../lib/db.ts';
+import { query, closeDb, transaction } from '../../lib/db.ts';
+import { hashSecret } from '../../lib/auth/password.ts';
 import { SESSION_COOKIE, hashSessionToken } from '../../lib/auth/session.ts';
 import { idKey, ipKey } from '../../lib/auth/rate-limit.ts';
 import * as signupRoute from '../../app/api/auth/signup/route.ts';
@@ -305,6 +306,36 @@ test('비밀번호 변경: 다른 세션은 거부, 지금 세션은 유지, 이
   assert.equal(await sessionCount((await userRow(loginId)).id), 1);
   assert.equal((await c.login({ loginId, password: u.password })).status, 401, '이전 비밀번호 거부');
   assert.equal((await c.login({ loginId, password: 'changed-pass-1' })).status, 200);
+});
+
+test('진행 중인 비밀번호 변경과 겹친 이전 비밀번호 로그인은 세션을 얻지 못함', async () => {
+  const u = await newUser();
+  const { c, loginId } = u;
+  const { id } = await userRow(loginId);
+  const newHash = await hashSecret('overlap-pass-1');
+  let login;
+  // 복구·비밀번호 변경 트랜잭션을 흉내 낸다: 해시 갱신 + 세션 모두 삭제까지 하고 커밋 전에 멈춘다.
+  await transaction(async (tx) => {
+    await tx.query('UPDATE users SET password_hash = $2 WHERE id = $1', [id, newHash]);
+    await tx.query('DELETE FROM sessions WHERE user_id = $1', [id]);
+    // 로그인은 커밋 전 해시(이전 비밀번호)를 읽고 검증에 성공한 뒤, 세션을 만들려다 행 잠금에서 기다린다.
+    login = c.login({ loginId, password: u.password });
+    const settled = login.then(() => 'done');
+    const waiting = (async () => {
+      for (let i = 0; i < 200; i++) {
+        const { rows } = await query('SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted');
+        if (rows[0].n > 0) return 'waiting';
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      return 'timeout';
+    })();
+    await Promise.race([settled, waiting]);
+  });
+  const r = await login;
+  assert.equal(r.status, 401, r.text);
+  assert.equal(r.cookie, undefined, '세션 쿠키 없음');
+  assert.equal(await sessionCount(id), 0, '폐기 뒤 새 세션이 생기지 않음');
+  assert.equal((await c.login({ loginId, password: 'overlap-pass-1' })).status, 200);
 });
 
 // ---------- 탈퇴 ----------

@@ -1,5 +1,7 @@
 // 계정 API가 함께 쓰는 작은 도우미(서버 전용). next/headers는 쓰지 않는다.
-import { query } from '../db.ts';
+import { query, transaction } from '../db.ts';
+import { createSession } from './session.ts';
+import type { CreatedSession } from './session.ts';
 import { attemptKeys, checkAndRecord, clientAddress } from './rate-limit.ts';
 import { tooManyResponse } from './http.ts';
 import { normalizeLoginId } from './validate.ts';
@@ -72,6 +74,25 @@ function toSecrets(row: Record<string, unknown>): UserSecrets {
 /** 응답에 넣는 사용자 정보(해시·토큰·내부 번호 없음). */
 export function publicUser(u: { loginId: string; displayName: string }): { loginId: string; displayName: string } {
   return { loginId: u.loginId, displayName: u.displayName };
+}
+
+/**
+ * 로그인 세션을 '확인한 비밀번호 해시가 아직 그대로일 때만' 만든다.
+ * 한 트랜잭션에서 users 행을 FOR UPDATE로 잠그고 password_hash를 다시 읽어 비교한 뒤 세션을 넣는다.
+ * 복구·비밀번호 변경은 같은 행을 UPDATE하므로(행 잠금) 둘은 순서대로만 일어난다:
+ * - 복구·변경이 먼저 커밋 → 여기서 해시가 달라 null(세션 없음).
+ * - 로그인이 먼저 커밋 → 복구·변경 트랜잭션의 세션 삭제가 이 세션도 지운다.
+ * 사용자가 사라졌으면(탈퇴) null.
+ */
+export async function createSessionIfPasswordUnchanged(
+  userId: string,
+  readPasswordHash: string,
+): Promise<CreatedSession | null> {
+  return transaction(async (client) => {
+    const { rows } = await client.query('SELECT password_hash FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    if (!rows[0] || String(rows[0].password_hash) !== readPasswordHash) return null;
+    return createSession(userId, client);
+  });
 }
 
 /** 조건부 갱신이 0행일 때 트랜잭션을 되돌리려고 던지는 표시용 오류. */

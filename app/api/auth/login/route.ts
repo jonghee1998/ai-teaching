@@ -3,6 +3,7 @@
 import { errorResponse, guardMutation, handler, json, str } from '../../../../lib/auth/http.ts';
 import {
   ACCOUNT_MESSAGES as M,
+  createSessionIfPasswordUnchanged,
   enforceRateLimit,
   findUserByLoginId,
   limitLoginId,
@@ -10,7 +11,7 @@ import {
 } from '../../../../lib/auth/account.ts';
 import { LOGIN_ID_RE, PASSWORD_MAX } from '../../../../lib/auth/validate.ts';
 import { verifyDummy, verifySecret } from '../../../../lib/auth/password.ts';
-import { createSession, sessionCookieHeader } from '../../../../lib/auth/session.ts';
+import { sessionCookieHeader } from '../../../../lib/auth/session.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +30,8 @@ export const POST = handler('login', async (req) => {
   const ok = user ? await verifySecret(password, user.passwordHash) : await verifyDummy(password);
   if (!user || !ok) return errorResponse(401, M.loginFailed);
 
-  const session = await createSession(user.id);
+  // 확인한 해시가 그대로일 때만 세션을 만든다 — 진행 중인 복구·비밀번호 변경이 세션 폐기를 건너뛰지 못하게.
+  const session = await createSessionIfPasswordUnchanged(user.id, user.passwordHash);
+  if (!session) return errorResponse(401, M.loginFailed);
   return json(200, { user: publicUser(user) }, { 'Set-Cookie': sessionCookieHeader(session.token) });
 });
