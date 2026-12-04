@@ -1,5 +1,5 @@
 // 화면 테스트(run.mjs)가 쓰는 순수 함수. 브라우저·서버 없이 tests/screens.test.mjs에서 검사해요.
-import { aiName, aiWithPlan } from '../../lib/lesson-page.ts';
+import { aiName, aiPlanUnverified, aiWithPlan } from '../../lib/lesson-page.ts';
 import { parseAiQuery, practiceView } from '../../lib/lesson-view.ts';
 import { practiceNoteReasons } from '../../lib/practice-note.ts';
 import { UI_TEXT } from '../../lib/ui-text.ts';
@@ -14,7 +14,7 @@ export function expectedPracticeBlocks(lesson, level, aiQuery, providers) {
   if (!profile) return [];
   const practice = lesson.byLevel[level].practice;
   return practiceView(practice, profile, providers).map((item) => {
-    const reasons = practiceNoteReasons(item, false);
+    const reasons = practiceNoteReasons(item, aiPlanUnverified(profile, providers, item.ai));
     return {
       ai: item.ai,
       title: displayUnverified(aiWithPlan(profile, providers, item.ai)).text,

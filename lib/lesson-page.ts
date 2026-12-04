@@ -4,6 +4,7 @@
 import type { AiId, Load, Plan } from './curriculum.ts';
 import type { Profile, Providers } from './providers.ts';
 import { UI_TEXT } from './ui-text.ts';
+import { displayUnverified } from './unverified.ts';
 
 /** '1-10' → [1, 10]. 형식이 틀리면 null */
 export function lessonKey(id: string): [number, number] | null {
@@ -58,9 +59,18 @@ export function practiceTags(minPlan: Plan, load: Load): PracticeTag[] {
   ];
 }
 
-/** 요금제 id → 화면 이름(목록에 없으면 id 그대로) */
+/** 요금제 id → 화면 이름(목록에 없으면 id 그대로). 'TODO(확인 필요)' 표시는 지워요. */
 export function planLabel(providers: Providers, ai: AiId, plan: string): string {
-  return providers.find((p) => p.ai === ai)?.plans.find((pl) => pl.id === plan)?.label ?? plan;
+  const raw = providers.find((p) => p.ai === ai)?.plans.find((pl) => pl.id === plan)?.label ?? plan;
+  return displayUnverified(raw).text;
+}
+
+/** 이 AI의 고른 요금제 이름이 확인 안 됐는지(안 써봄·고르지 않은 AI는 false) */
+export function aiPlanUnverified(profile: Profile, providers: Providers, ai: AiId): boolean {
+  const e = profile.ais.find((x) => x.ai === ai);
+  if (!e || e.ai === 'none') return false;
+  const raw = providers.find((p) => p.ai === e.ai)?.plans.find((pl) => pl.id === e.plan)?.label ?? '';
+  return displayUnverified(raw).unverified;
 }
 
 /** AI 이름(설문 선택지와 같은 이름) */
@@ -81,8 +91,10 @@ export function aiWithPlan(profile: Profile, providers: Providers, ai: AiId): st
  */
 export function aiPillLabel(profile: Profile | null, providers: Providers): { short: string; full: string } | null {
   if (!profile || profile.ais.length === 0) return null;
-  const full = profile.ais.map((e) => aiWithPlan(profile, providers, e.ai)).join(', ');
-  const short = profile.ais.length === 1 ? full : profile.ais.map((e) => aiName(e.ai)).join(' · ');
+  const names = profile.ais.map((e) => aiWithPlan(profile, providers, e.ai)).join(', ');
+  const short = profile.ais.length === 1 ? names : profile.ais.map((e) => aiName(e.ai)).join(' · ');
+  const pending = profile.ais.some((e) => aiPlanUnverified(profile, providers, e.ai));
+  const full = pending ? `${names} ${UI_TEXT.lesson.planPending}` : names;
   return { short, full };
 }
 
