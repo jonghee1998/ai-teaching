@@ -25,11 +25,19 @@ test('plansFor: providers.json 요금제, 안 써봄은 빈 목록', () => {
   assert.deepEqual(plansFor(PROVIDERS, 'none'), []);
 });
 
-test("planDisplayLabel: 'TODO(확인 필요)' 표시를 화면에서 뺀다", () => {
-  assert.equal(planDisplayLabel('Go TODO(확인 필요)'), 'Go');
-  assert.equal(planDisplayLabel('회사·학교 요금제(Team·Enterprise 등) TODO(확인 필요)'), '회사·학교 요금제(Team·Enterprise 등)');
+test("planDisplayLabel: 확인 안 된 요금제의 'TODO(확인 필요)' 표시를 화면에서도 남긴다", () => {
+  assert.equal(planDisplayLabel('Go TODO(확인 필요)'), 'Go TODO(확인 필요)');
+  assert.equal(planDisplayLabel('  Google AI Pro   TODO(확인 필요) '), 'Google AI Pro TODO(확인 필요)');
   assert.equal(planDisplayLabel('무료'), '무료');
-  for (const p of PROVIDERS) for (const pl of p.plans) assert.ok(!planDisplayLabel(pl.label).includes('TODO'));
+  for (const p of PROVIDERS)
+    for (const pl of p.plans)
+      assert.equal(planDisplayLabel(pl.label).includes('TODO(확인 필요)'), pl.label.includes('TODO(확인 필요)'), pl.label);
+});
+
+test('StartSurvey: 요금제 이름은 planDisplayLabel(pl.label)로 그린다(표시를 지우는 코드 없음)', () => {
+  const src = readFileSync(new URL('../app/start/StartSurvey.tsx', import.meta.url), 'utf8');
+  assert.ok(src.includes('planDisplayLabel(pl.label)'));
+  assert.ok(!/TODO\\\(확인 필요\\\)/.test(src), 'StartSurvey에서 TODO 표시를 지우는 정규식이 없어야 함');
 });
 
 test('surveyProfile: 요금제를 다 골라야 Profile, 아니면 null', () => {

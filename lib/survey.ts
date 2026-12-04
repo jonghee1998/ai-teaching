@@ -23,9 +23,12 @@ export function plansFor(providers: Providers, ai: AiId): ProviderPlan[] {
   return providers.find((p) => p.ai === ai)?.plans ?? [];
 }
 
-/** 화면에 보이는 요금제 이름. 데이터의 'TODO(확인 필요)' 표시는 학습자 화면에서 빼요. */
+/**
+ * 화면에 보이는 요금제 이름. 데이터의 'TODO(확인 필요)' 표시는 확인이 끝날 때까지
+ * 학습자 화면에도 그대로 남겨요(확인 안 된 요금제를 단정하지 않기 위해). 공백만 정리해요.
+ */
 export function planDisplayLabel(label: string): string {
-  return label.replace(/\s*TODO\(확인 필요\)\s*/g, ' ').trim();
+  return label.replace(/\s+/g, ' ').trim();
 }
 
 /**
