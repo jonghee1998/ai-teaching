@@ -369,6 +369,48 @@
           ]
         }
       ]
+    },
+    {
+      "no": "06",
+      "kicker": "계정 화면",
+      "title": "가입·로그인·복구 화면과 상단 바 로그인 표시",
+      "blocks": [
+        {
+          "type": "table",
+          "head": [
+            "화면",
+            "흐름"
+          ],
+          "rows": [
+            [
+              "/signup",
+              "이름·아이디·비밀번호·확인·약관/개인정보 동의(새 창 링크) → fetch로 JSON POST /api/auth/signup → 복구 코드를 RecoveryCodePanel로 크게 한 번 보여 줌('사진으로 찍어 두세요'·복사) → '확인했어요'를 눌러야만 next로 이동"
+            ],
+            [
+              "/login",
+              "아이디·비밀번호 → POST /api/auth/login → 성공하면 next로 이동. 401은 이유를 가리지 않고 같은 문구, 429는 '잠시 뒤 다시 해 주세요'"
+            ],
+            [
+              "/recover",
+              "아이디·복구 코드·새 비밀번호 → POST /api/auth/recover → API가 새 세션과 새 복구 코드를 줌 → 가입과 같은 RecoveryCodePanel로 새 코드 표시 + '이전 코드는 이제 못 써요' → '확인했어요' 뒤 이동"
+            ],
+            [
+              "상단 바",
+              "components/AccountLink.tsx(클라이언트)가 GET /api/auth/me를 불러 로그인 전·불러오는 중·실패는 '로그인'(→ /login?next=지금 주소), 로그인 뒤 'OO 님'(→ /me)"
+            ]
+          ]
+        },
+        {
+          "type": "text",
+          "lines": [
+            "복구 코드 표시 상태: lib/account-flow.ts 순수 함수 form → code → done. redirectTarget은 done(='확인했어요' 뒤)에서만 주소를 주고, 가입·복구 화면은 그 값으로만 이동한다.",
+            "safeNext(lib/safe-next.ts): 문자열이 아니거나 빈 값·제어문자(\\u0000-\\u001F, \\u007F)·역슬래시·'/'로 시작하지 않음·'//'로 시작 → '/'. 고정 기준 https://safe-next.invalid로 파싱해 origin이 다르면 '/', pathname+search+hash가 '//'로 시작하면(예: '/..//evil') '/'. 로그인·가입·복구는 ?next= 원문이 아니라 이 반환값으로만 이동한다.",
+            "정적 유지: 공용 SiteHeader/PageFrame, 레슨·홈·시작 페이지는 서버에서 세션을 읽지 않는다(lib/db·lib/auth/session·lib/server-session·next/headers·cookies() 금지 — tests/static-pages.test.mjs가 import를 따라가며 확인). /learn/[lesson]은 ● SSG.",
+            "서버 세션 읽기는 계정 화면에서만: lib/server-session.ts(cookies() → readSession). /login·/signup은 이미 로그인했으면 next로 보낸다. 쿠키가 없으면 DB에 닿지 않고, DB 오류는 로그인 안 한 것으로 본다. /recover는 세션을 읽지 않는다.",
+            "화면 검사(scripts/screens): 가입·로그인 입력 폼 상태를 데스크톱·모바일로 캡처(총 12장). 모든 페이지에서 /api/auth/me가 DB 없이 200 user:null인지, 콘솔 오류가 없는지 확인한다. 복구 코드 표시 상태는 API·DB가 필요해 캡처하지 않는다."
+          ]
+        }
+      ]
     }
   ]
 }

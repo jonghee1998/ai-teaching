@@ -12,7 +12,18 @@ export const PAGES = [
   { slug: 'start', path: '/start' },
   { slug: 'lesson-1-3', path: '/learn/1-3?level=beginner&ai=chatgpt:free', lesson: '1-3' },
   { slug: 'lesson-3-1', path: '/learn/3-1?level=advanced&ai=claude:pro', lesson: '3-1' },
+  // 계정 화면은 DB 없이 보이는 '입력 폼 상태'만 찍어요(복구 코드 표시 상태는 API·DB가 필요).
+  { slug: 'signup', path: '/signup', account: 'signup' },
+  { slug: 'login', path: '/login', account: 'login' },
 ];
+
+/** 모든 페이지의 상단 바 로그인 표시가 부르는 주소 */
+export const ME_PATH = '/api/auth/me';
+
+/** 화면 검사 중 /api/auth/me 응답이 'DB 없이 로그인 안 함'(200, user: null)인지 */
+export function isLoggedOutMe(status, body) {
+  return status === 200 && !!body && typeof body === 'object' && 'user' in body && body.user === null;
+}
 
 export const LEVEL_KEYS = ['beginner0', 'beginner', 'intermediate', 'advanced'];
 

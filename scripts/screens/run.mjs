@@ -1,6 +1,6 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 8장. 검사가 하나라도 어긋나면 종료 코드 1.
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 12장. 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import {
   LEVEL_KEYS,
+  ME_PATH,
   OVERFLOW_PROBE,
   PAGES,
   SIZES,
@@ -16,6 +17,7 @@ import {
   expectedDirection,
   expectedLedes,
   hasHorizontalScroll,
+  isLoggedOutMe,
   layoutDirection,
   levelPath,
   normalizeText,
@@ -183,6 +185,50 @@ async function checkLesson31(page, label, sizeName) {
   await checkDiagram(page, label, sizeName);
 }
 
+async function checkAccountForm(page, label, kind) {
+  const ids = kind === 'signup'
+    ? ['signup-displayName', 'signup-loginId', 'signup-password', 'signup-passwordConfirm', 'signup-agree']
+    : ['login-id', 'login-password'];
+  let labelled = 0;
+  for (const id of ids) {
+    if ((await page.locator(`label[for="${id}"]`).count()) === 1 && (await page.locator(`#${id}`).count()) === 1) labelled += 1;
+  }
+  check(labelled === ids.length, `${label}: 입력 칸 ${ids.length}개에 라벨 연결 (${labelled}개)`);
+  const submit = await page.locator('main form button[type="submit"]').count();
+  check(submit === 1, `${label}: 제출 버튼 1개 (${submit}개)`);
+  if (kind === 'signup') {
+    const links = await page.locator('label[for="signup-agree"] a[href="/terms"], label[for="signup-agree"] a[href="/privacy"]').count();
+    check(links === 2, `${label}: 동의 칸에 약관·개인정보 링크 (${links}개)`);
+  }
+}
+
+// 상단 바 로그인 표시가 부르는 /api/auth/me가 DB 없이 200 user:null인지 확인해요.
+async function checkMeResponse(mePromise, label) {
+  try {
+    const res = await mePromise;
+    let body = null;
+    try {
+      body = await res.json();
+    } catch {
+      /* 본문 없음 */
+    }
+    check(isLoggedOutMe(res.status(), body), `${label}: ${ME_PATH} 200 user:null (상태 ${res.status()}, user ${JSON.stringify(body?.user)})`);
+  } catch (err) {
+    fail(`${label}: ${ME_PATH} 응답을 못 받았어요 (${err?.message ?? err})`);
+  }
+}
+
+async function checkLoginLink(page, label) {
+  let shown = false;
+  try {
+    await page.locator('header.mast a.who', { hasText: '로그인' }).first().waitFor({ state: 'visible', timeout: WAIT_MS });
+    shown = true;
+  } catch {
+    /* 없음 */
+  }
+  check(shown, `${label}: 상단 바 '로그인' 링크 보임`);
+}
+
 async function main() {
   if (!existsSync(join(ROOT, '.next', 'BUILD_ID'))) {
     console.error('빌드 결과(.next)가 없어요. 먼저 npm run build를 실행해요.');
@@ -209,15 +255,26 @@ async function main() {
         hasTouch: size.name === 'mobile',
       });
       const page = await context.newPage();
+      // 페이지 콘솔 오류·예외를 모아 페이지마다 '없음'을 확인해요.
+      let consoleErrors = [];
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') consoleErrors.push(msg.text());
+      });
+      page.on('pageerror', (err) => consoleErrors.push(`pageerror: ${err?.message ?? err}`));
       console.log(`\n${size.name} 넘침 판정 시험`);
       await probeOverflowCheck(page, size);
       for (const p of PAGES) {
         const label = `${size.name} ${p.path}`;
         console.log(`\n${label}`);
+        consoleErrors = [];
+        const mePromise = page.waitForResponse((r) => new URL(r.url()).pathname === ME_PATH, { timeout: WAIT_MS });
         await page.goto(base + p.path, { waitUntil: 'networkidle' });
+        await checkMeResponse(mePromise, label);
+        await checkLoginLink(page, label);
         await noHorizontalScroll(page, size, label);
         if (p.slug === 'home') await checkHome(page, label);
         if (p.slug === 'start') await checkStart(page, label);
+        if (p.account) await checkAccountForm(page, label, p.account);
         if (p.lesson === '3-1') await checkLesson31(page, label, size.name);
         if (p.lesson === '1-3') {
           // 스크린샷은 지시한 주소(beginner) 상태로 먼저 찍고, 그다음 네 수준을 바꿔 가며 확인해요.
@@ -227,6 +284,7 @@ async function main() {
         await page.screenshot({ path: file, fullPage: true });
         saved.push(file);
         if (p.lesson === '1-3') await checkLesson13(page, base, label, size.name);
+        check(consoleErrors.length === 0, `${label}: 콘솔 오류 없음${consoleErrors.length ? ` (${consoleErrors.slice(0, 3).join(' | ')})` : ''}`);
       }
       await context.close();
     }
