@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   LEVEL_KEYS,
+  LONG_NAME_ME,
+  LONG_NAME_PAGES,
   ME_PATH,
   OVERFLOW_PROBE,
   PAGES,
   SIZES,
+  boxInside,
   documentWidth,
   expectedDirection,
   expectedLedes,
@@ -126,4 +129,31 @@ test('run.mjs: 페이지마다 /api/auth/me 응답과 콘솔 오류를 확인한
   assert.match(src, /page\.on\('console'/);
   assert.match(src, /page\.on\('pageerror'/);
   assert.match(src, /콘솔 오류 없음/);
+});
+
+test('긴 이름(20자) 로그인 상태 상단 바 검사: 가짜 응답·판정 함수·run.mjs 연결', () => {
+  const name = LONG_NAME_ME.user.displayName;
+  assert.equal([...name].length, 20);
+  assert.match(name, /^[가-힣]+$/);
+  assert.equal(isLoggedOutMe(200, LONG_NAME_ME), false);
+  assert.ok(LONG_NAME_PAGES.includes('/'));
+  assert.ok(LONG_NAME_PAGES.some((p) => p.startsWith('/learn/')));
+  assert.equal(boxInside({ left: 18, right: 372 }, 390), true);
+  assert.equal(boxInside({ left: 18, right: 391 }, 390), false);
+  assert.equal(boxInside({ left: -1, right: 100 }, 390), false);
+  assert.equal(boxInside(null, 390), false);
+  assert.equal(boxInside({ left: NaN, right: 10 }, 390), false);
+  const src = read('scripts/screens/run.mjs');
+  assert.match(src, /page\.route\([\s\S]*ME_PATH[\s\S]*LONG_NAME_ME/);
+  assert.match(src, /await checkLongName\(context, base, size\)/);
+});
+
+test('상단 바 이름 링크는 폭을 묶고 말줄임한다(모바일에서 머리가 넘치지 않게)', () => {
+  const css = read('app/globals.css');
+  const who = css.match(/\n\.me \.who \{[^}]*\}/)?.[0] ?? '';
+  assert.match(who, /max-width:/);
+  assert.match(who, /overflow: hidden/);
+  assert.match(who, /text-overflow: ellipsis/);
+  assert.match(css, /\.me \{\s*min-width: 0;/);
+  assert.match(css, /grid-template-columns: auto minmax\(0, 1fr\)/);
 });

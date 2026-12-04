@@ -25,7 +25,7 @@ export function AccountLink() {
   }, []);
 
   return (
-    <a className="who" href={view.href}>
+    <a className="who" href={view.href} title={view.loggedIn ? view.label : undefined}>
       {view.label}
     </a>
   );

@@ -9,10 +9,13 @@ import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import {
   LEVEL_KEYS,
+  LONG_NAME_ME,
+  LONG_NAME_PAGES,
   ME_PATH,
   OVERFLOW_PROBE,
   PAGES,
   SIZES,
+  boxInside,
   documentWidth,
   expectedDirection,
   expectedLedes,
@@ -229,6 +232,47 @@ async function checkLoginLink(page, label) {
   check(shown, `${label}: 상단 바 '로그인' 링크 보임`);
 }
 
+// 로그인한 사용자 이름이 최대 길이(20자)여도 상단 바가 화면 폭을 넘지 않는지 확인해요.
+// /api/auth/me 응답만 가짜로 돌려주고(DB 없음), 스크린샷 장수에는 넣지 않아요.
+async function checkLongName(context, base, size) {
+  const page = await context.newPage();
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err?.message ?? err}`));
+  await page.route((url) => url.pathname === ME_PATH, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LONG_NAME_ME) }),
+  );
+  const name = LONG_NAME_ME.user.displayName;
+  for (const path of LONG_NAME_PAGES) {
+    const label = `${size.name} ${path} (긴 이름 로그인)`;
+    console.log(`\n${label}`);
+    await page.goto(base + path, { waitUntil: 'networkidle' });
+    const who = page.locator('header.mast a.who[href="/me"]').first();
+    let shown = false;
+    try {
+      await who.waitFor({ state: 'visible', timeout: WAIT_MS });
+      shown = true;
+    } catch {
+      /* 없음 */
+    }
+    check(shown, `${label}: 상단 바 '${name} 님' 링크 보임`);
+    await noHorizontalScroll(page, size, label);
+    const viewport = Math.min(page.viewportSize()?.width ?? NaN, size.width);
+    const boxes = await page.locator('header.mast .brand, header.mast .me .pill, header.mast a.who').evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { cls: el.className, left: r.left, right: r.right };
+      }),
+    );
+    const outside = boxes.filter((b) => !boxInside(b, viewport));
+    check(boxes.length === 3 && outside.length === 0, `${label}: 상단 바 항목이 화면 안 (${boxes.length}개, 넘침 ${outside.map((b) => `${b.cls}→${Math.round(b.right)}px`).join(', ') || '없음'})`);
+  }
+  check(errors.length === 0, `${size.name} 긴 이름 로그인: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
+  await page.close();
+}
+
 async function main() {
   if (!existsSync(join(ROOT, '.next', 'BUILD_ID'))) {
     console.error('빌드 결과(.next)가 없어요. 먼저 npm run build를 실행해요.');
@@ -286,6 +330,7 @@ async function main() {
         if (p.lesson === '1-3') await checkLesson13(page, base, label, size.name);
         check(consoleErrors.length === 0, `${label}: 콘솔 오류 없음${consoleErrors.length ? ` (${consoleErrors.slice(0, 3).join(' | ')})` : ''}`);
       }
+      await checkLongName(context, base, size);
       await context.close();
     }
   } catch (err) {
