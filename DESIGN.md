@@ -145,6 +145,50 @@ components:
     textColor: "{colors.diagram-soft-ink}"
     rounded: "{rounded.tile}"
     size: "54px"
+  practice-tag-free:
+    backgroundColor: "{colors.ok-soft}"
+    textColor: "{colors.ok}"
+    rounded: "{rounded.pill}"
+    padding: "2px 10px"
+  practice-tag:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.sub}"
+    rounded: "{rounded.pill}"
+    padding: "2px 10px"
+  copy-box:
+    backgroundColor: "#fbfcfd"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.box}"
+    padding: "18px 20px"
+  copy-button:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.spot}"
+    rounded: "{rounded.btn}"
+    padding: "6px 12px"
+  no-ai-box:
+    backgroundColor: "{colors.spot-soft}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.box}"
+    padding: "18px 22px"
+  quiz-choice:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.box}"
+    padding: "14px 18px"
+  quiz-answer:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.box}"
+    padding: "16px 20px"
+  next-button:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.sheet}"
+    rounded: "{rounded.box}"
+    padding: "12px 20px"
+  progress-dot:
+    backgroundColor: "{colors.rule}"
+    rounded: "2px"
+    size: "22px x 4px"
 ---
 
 # Design System: AI 전문가 교육자료
@@ -202,7 +246,7 @@ components:
 - 종이 안쪽 여백 56 / 64 / 64px. 1280 화면에서 본문 종이 폭은 약 656px로, 본문 한 줄이 한국어 기준 읽기 좋은 길이에 들어와요.
 
 **모바일(1023px 이하, 기준 390×844)**
-- 한 열. 목차·패널은 숨기고(목차는 시트로 — 레슨 화면 스텝), 바탕은 흰색.
+- 한 열. 목차·패널은 숨기고 바탕은 흰색. 레슨 목차는 본문 맨 위 접는 목록(목차 시트, `<details>`)으로, 용어 패널은 본문 끝 '이 레슨의 용어' 절로 옮겨요.
 - 머리 56px, 흰 반투명 + 아래 얇은 선, 좌우 18px. 사이트 이름과 '내 AI' 알약만 보여요(알약이 '바꾸기' 역할).
 - 종이 여백 26 / 20px, 아래는 하단 탭 높이 + 38px.
 - 하단 탭 62px 고정(배우기·용어·내 진도, 3등분), 아이폰 홈 막대 영역(safe-area)만큼 더 늘어나요.
@@ -222,7 +266,7 @@ components:
 
 ## Components
 
-- **SiteHeader** (`components/SiteHeader.tsx`): 사이트 이름(`lib/site.ts` SITE_NAME, 처음 화면 링크), `chapter` 속성으로 받는 장 이름(없으면 비움), '내 AI' 알약(점 + AI 이름 + caret-down 아이콘, 미선택이면 회색 점과 '아직 안 골랐어요'), '바꾸기' 글자 버튼, '의견 보내기' 링크. 알약·바꾸기·의견은 이번 단계에서 자리만 있어요(시트·저장은 4단계). 알약 hover는 테두리가 코발트로.
+- **SiteHeader** (`components/SiteHeader.tsx`): 사이트 이름(`lib/site.ts` SITE_NAME, 처음 화면 링크), `chapter` 속성으로 받는 장 이름(없으면 비움), '내 AI' 알약(점 + AI 이름 + caret-down 아이콘, 미선택이면 회색 점과 '아직 안 골랐어요'), '바꾸기' 글자 버튼, '의견 보내기' 링크. 알약·바꾸기·의견은 이번 단계에서 자리만 있어요(시트·저장은 4단계). 알약 hover는 테두리가 코발트로. 알약 모양은 `components/AiPill.tsx` 하나이고, 페이지가 `aiPill` 속성으로 알약 자리를 바꿀 수 있어요(레슨 화면의 MyAiPill).
 - **PageFrame** (`components/PageFrame.tsx`): 머리 + 3단 틀 + 하단 탭을 묶어요. `toc`·`rail` 칸이 비어도 열 폭을 지켜 종이 위치가 흔들리지 않아요. '본문으로 바로 가요' 건너뛰기 링크를 맨 앞에 둬요.
 - **BottomTabs** (`components/BottomTabs.tsx`): 모바일 전용. 현재 탭은 `aria-current`로 먹색, 나머지는 faint. 아직 없는 화면은 링크가 아닌 표시만.
 - **3줄 요약(.sum)**: spot-soft 면, 코발트 제목 14px, 번호 표시도 코발트.
@@ -238,6 +282,15 @@ components:
   - **compare**: 데스크톱은 왼쪽 86px 행 이름 칸(faint 12.5px) + 열마다 한 칸(위 비유 = 아래 실제, 사이 '=' faint). 첫 행(비유)은 미색 타일, 나머지 행은 옅은 코발트 타일. 노드 하나라도 `emphasis`인 열은 spot-soft 면 + 1.5px 점선(#a9bdea), 그 안 타일은 흰색. 열 사이에 화살표는 두지 않아요(비교 도식은 순서가 아닌 것도 있어서 — 순서는 flow로). 1023px 이하는 열 하나가 한 줄(비유 = 실제 가로)이 되고, 행 이름은 맨 위 머리줄로 옮겨요. 스크린 리더에는 칸마다 행 이름을 숨은 글자로 붙여요.
   - **flow**: 데스크톱은 가로 한 줄, 칸 사이 40px에 가는 화살표(Phosphor light `arrow-right`, #9fb2dc). 1023px 이하는 세로 목록(타일 왼쪽 + 글자 오른쪽), 화살표는 아래로 돌려요. `emphasis` 칸은 compare 강조와 같아요. 순서가 있어 `<ol>`이에요.
   - **layers·cycle**: 전용 배치 전까지 캡션 + 노드 목록(타일 + 글자, 한 줄씩)으로 단순 나열해요.
+- **레슨 화면** (`app/learn/[lesson]/page.tsx`, 정적 13개): 시안 comp-lesson.html 순서 그대로예요. 서버 page는 주소 쿼리를 읽지 않고, 수준과 무관한 부분(머리 장 이름, 눈높이 줄 '레슨 1.3' + 장 진도 막대, 제목, 도식, 3줄 요약, 왼쪽 목차, 오른쪽 '이 레슨의 용어', 이전·다음)을 그려요. 수준·내 AI에 따라 바뀌는 부분은 `LessonFromQuery`(클라이언트, `<Suspense>` 안, fallback은 왕초보·AI 미선택으로 그린 같은 `LessonBody`)가 그려요.
+  - **장 진도 막대(.dots)**: 22×4px 막대를 장의 레슨 수만큼. 앞 레슨은 코발트, 지금은 먹색, 뒤는 rule. 진도 저장 전이라 '자리' 표시예요(스크린 리더 '4개 중 3번째').
+  - **목차**: 데스크톱은 이 장 레슨(지금 레슨은 먹색 굵게 + 왼쪽 코발트 점) + '다음 장' 목록. 링크는 지금 주소의 `?level`·`?ai`를 그대로 붙여요(`KeepQueryLink`). 390에서는 본문 위 1px 선 상자 안 접는 목록(목록 아이콘 + '이 장의 레슨 목록').
+  - **본문**: lede(핵심 한 문장) → 도식 → 3줄 요약 → '차근차근 알아봐요'(설명 문단) + 알아두기(흔한 오해) + '이해 안 돼요' 자리(흰 바탕 1px 선 작은 버튼, 아직 못 누름 + 안내 한 줄).
+  - **내 AI에서 해 보기**: 태그 알약('무료로 가능'은 ok 색, 나머지는 ground 면) → 공통 설명 → 예시 자료(있으면) → 고른 AI마다 얇은 선으로 나눈 블록(머리 'AI 이름 + 요금제', 안 써봄은 '○○ 무료로 가입해서 해 봐요' 작은 줄, 단계 번호는 코발트, 복사 상자) → '확인할 것'·'스스로 점검해요'. 내 요금제로 안 되는 AI 블록에는 맨 위에 미색 메모('내 요금제로는 그대로 하기 어려워요' + 무료 대안). AI 미선택이면 spot-soft 상자로 안내 + '/start' 코발트 밑줄 링크. 블록은 카드로 감싸지 않고 위 1px 선으로만 나눠요.
+  - **복사 상자(.copy)**: 1px 선, 8px 모서리, #fbfcfd 면, 오른쪽 위 '복사' 작은 버튼(코발트 글자). 누르면 '복사했어요'로 잠시 바뀌고, 클립보드를 못 쓰면 상자 아래 황토 글자로 '길게 눌러 선택해 복사해요'를 보여 주고 글 전체가 한 번에 선택돼요. 390에서는 버튼이 글 아래로 내려가 글을 가리지 않아요. 예시 자료는 15px, 줄바꿈 유지.
+  - **확인 문제**: 질문(코발트 번호 + 먹색 600) 아래 보기 목록(시안 퀴즈 버튼과 같은 상자, A·B·C faint 글자). 채점 전이라 보기는 누르는 버튼이 아니라 목록이고 hover가 없어요. '정답과 해설 보기'(코발트 글자, 접는 목록)를 펼치면 ground 면에 '정답 B. …' + 해설.
+  - **이전·다음(.next)**: 위 1px 선, 왼쪽 sub 글자 이전 링크(arrow-left), 오른쪽 먹색 버튼 '다음: 1.4 …'(arrow-right). 마지막 레슨은 처음 화면으로. 390에서는 세로로 쌓고 다음 버튼이 위·꽉 찬 폭.
+  - **내 AI 알약**: 레슨 화면에서는 `MyAiPill`(클라이언트, Suspense, fallback은 미선택 알약)이 `?ai`를 읽어요. AI 하나면 'ChatGPT 무료', 여럿이면 'ChatGPT · Claude'(전체는 툴팁·스크린 리더). 글이 길면 220px(390에서 150px)에서 말줄임.
 - 화면 고정 문구는 모두 `lib/ui-text.ts`에 모으고, `tests/tone.test.mjs`가 해요체인지 검사해요.
 
 ## Do's and Don'ts

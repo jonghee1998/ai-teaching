@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { AiPill } from './AiPill';
 import { SITE_NAME } from '../lib/site';
 import { UI_TEXT } from '../lib/ui-text';
 import { Icon } from './Icon';
@@ -9,7 +11,19 @@ import { Icon } from './Icon';
 
 export type Chapter = { label: string; title: string };
 
-export function SiteHeader({ chapter, aiLabel }: { chapter?: Chapter; aiLabel?: string }) {
+/** 알약 오른쪽 ▾ 아이콘. 클라이언트 알약(MyAiPill)에 넘길 때도 써요. */
+export const PillCaret = () => <Icon name="caret-down" />;
+
+export function SiteHeader({
+  chapter,
+  aiLabel,
+  aiPill,
+}: {
+  chapter?: Chapter;
+  aiLabel?: string;
+  /** 알약 자리를 통째로 바꿔요(레슨 화면: ?ai를 읽는 MyAiPill + Suspense) */
+  aiPill?: ReactNode;
+}) {
   const t = UI_TEXT.header;
   return (
     <header className="mast">
@@ -27,11 +41,7 @@ export function SiteHeader({ chapter, aiLabel }: { chapter?: Chapter; aiLabel?: 
         </span>
         <div className="me">
           <span className="label">{t.myAi}</span>
-          <button type="button" className="pill" aria-haspopup="dialog" aria-label={`${t.myAiOpen}: ${aiLabel ?? t.myAiEmpty}`}>
-            <i className={aiLabel ? undefined : 'empty'} />
-            {aiLabel ?? t.myAiEmpty}
-            <Icon name="caret-down" />
-          </button>
+          {aiPill ?? <AiPill label={aiLabel} caret={<PillCaret />} />}
           <button type="button" className="textbtn" aria-haspopup="dialog">
             {t.change}
           </button>
