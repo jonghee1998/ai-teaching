@@ -1,0 +1,310 @@
+---
+name: AI 전문가 교육자료
+description: 완전 초보가 내 AI로 실습하며 읽는 차분한 학습 페이지
+colors:
+  ink: "#17202c"
+  text: "#2a313c"
+  sub: "#667085"
+  faint: "#98a1b0"
+  spot: "#2f5fd0"
+  spot-soft: "#eaf0fc"
+  select: "#d5e1fb"
+  ground: "#f3f4f6"
+  sheet: "#ffffff"
+  rule: "#e6e8ec"
+  note: "#fbf6e8"
+  note-ink: "#7a5c12"
+  ok: "#126b54"
+  ok-soft: "#e6f5f0"
+  ai-dot: "#10a37f"
+  diagram-soft: "#f6efe1"
+  diagram-soft-ink: "#8a6a2b"
+  diagram-line: "#9fb2dc"
+  diagram-dash: "#a9bdea"
+typography:
+  display:
+    fontFamily: "Wanted Sans, system-ui, sans-serif"
+    fontSize: "44px"
+    fontWeight: 800
+    lineHeight: 1.2
+    letterSpacing: "-0.035em"
+  display-mobile:
+    fontFamily: "Wanted Sans, system-ui, sans-serif"
+    fontSize: "31px"
+    fontWeight: 800
+    lineHeight: 1.2
+    letterSpacing: "-0.035em"
+  headline:
+    fontFamily: "Wanted Sans, system-ui, sans-serif"
+    fontSize: "24px"
+    fontWeight: 750
+    lineHeight: 1.35
+    letterSpacing: "-0.025em"
+  brand:
+    fontFamily: "Wanted Sans, system-ui, sans-serif"
+    fontSize: "19px"
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: "-0.03em"
+  lede:
+    fontFamily: "Pretendard, system-ui, sans-serif"
+    fontSize: "19px"
+    fontWeight: 400
+    lineHeight: 1.75
+  body:
+    fontFamily: "Pretendard, system-ui, sans-serif"
+    fontSize: "17px"
+    fontWeight: 400
+    lineHeight: 1.85
+  side:
+    fontFamily: "Pretendard, system-ui, sans-serif"
+    fontSize: "14.5px"
+    fontWeight: 400
+    lineHeight: 1.65
+  label:
+    fontFamily: "Wanted Sans, system-ui, sans-serif"
+    fontSize: "12px"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "0.02em"
+rounded:
+  btn: "6px"
+  box: "8px"
+  sheet: "10px"
+  pill: "999px"
+  tile: "14px"
+spacing:
+  frame-pad: "32px"
+  col-toc: "260px"
+  col-rail: "300px"
+  frame-max: "1320px"
+  sheet-pad-desktop: "56px 64px 64px"
+  sheet-pad-mobile: "26px 20px"
+  mast-h-desktop: "64px"
+  mast-h-mobile: "56px"
+  tabs-h: "62px"
+components:
+  sheet:
+    backgroundColor: "{colors.sheet}"
+    rounded: "{rounded.sheet}"
+    padding: "56px 64px 64px"
+  summary-box:
+    backgroundColor: "{colors.spot-soft}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.box}"
+    padding: "22px 26px"
+  note-box:
+    backgroundColor: "{colors.note}"
+    textColor: "{colors.note-ink}"
+    rounded: "{rounded.box}"
+    padding: "18px 22px"
+  ai-pill:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "5px 10px 5px 8px"
+  text-button:
+    textColor: "{colors.spot}"
+  bottom-tabs:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.faint}"
+    height: "62px"
+  button-primary:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.sheet}"
+    rounded: "{rounded.box}"
+    padding: "14px 22px"
+  survey-block:
+    backgroundColor: "{colors.sheet}"
+    rounded: "{rounded.sheet}"
+    padding: "28px 32px"
+  choice:
+    backgroundColor: "{colors.sheet}"
+    rounded: "{rounded.box}"
+    padding: "14px 18px"
+  choice-selected:
+    backgroundColor: "{colors.spot-soft}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.box}"
+  segment-pill-selected:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.sheet}"
+    rounded: "{rounded.pill}"
+    padding: "6px 12px"
+  diagram-box:
+    backgroundColor: "{colors.sheet}"
+    rounded: "{rounded.sheet}"
+    padding: "22px 22px 16px 0"
+  diagram-tile:
+    backgroundColor: "{colors.spot-soft}"
+    textColor: "{colors.spot}"
+    rounded: "{rounded.tile}"
+    size: "54px"
+  diagram-tile-analogy:
+    backgroundColor: "{colors.diagram-soft}"
+    textColor: "{colors.diagram-soft-ink}"
+    rounded: "{rounded.tile}"
+    size: "54px"
+  practice-tag-free:
+    backgroundColor: "{colors.ok-soft}"
+    textColor: "{colors.ok}"
+    rounded: "{rounded.pill}"
+    padding: "2px 10px"
+  practice-tag:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.sub}"
+    rounded: "{rounded.pill}"
+    padding: "2px 10px"
+  copy-box:
+    backgroundColor: "#fbfcfd"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.box}"
+    padding: "18px 20px"
+  copy-button:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.spot}"
+    rounded: "{rounded.btn}"
+    padding: "6px 12px"
+  no-ai-box:
+    backgroundColor: "{colors.spot-soft}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.box}"
+    padding: "18px 22px"
+  quiz-choice:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.box}"
+    padding: "14px 18px"
+  quiz-answer:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.box}"
+    padding: "16px 20px"
+  next-button:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.sheet}"
+    rounded: "{rounded.box}"
+    padding: "12px 20px"
+  progress-dot:
+    backgroundColor: "{colors.rule}"
+    rounded: "2px"
+    size: "22px x 4px"
+---
+
+# Design System: AI 전문가 교육자료
+
+## Overview
+
+**Creative North Star: "잘 정돈된 설명서 한 장"**
+
+옅은 회색 바탕 위에 흰 종이 한 장을 펼쳐 둔 학습 페이지예요. 본문은 종이 위에, 목차와 용어는 종이 양옆 바탕에 얇게 깔려 읽기를 방해하지 않아요. 독자는 완전 초보이고, PC에서는 내 AI 창을 옆에 띄워 실습하며, 폰에서는 복습·퀴즈·용어를 봐요. 그래서 데스크톱(1280×800)과 모바일(390×844)을 둘 다 1급으로 설계해요.
+
+장식보다 읽기가 먼저예요. 색은 먹색 글자와 코발트 하나로 끝내고, 강조는 굵기·크기·옅은 면으로 해요. 근거 시안은 `docs/design/comp-lesson.html`(방향 계약은 `docs/design/README.md`)이고, 이 문서는 그 시안을 `app/globals.css`·`components/`로 옮긴 결과에서 썼어요. 코드와 다르면 코드가 기준이에요.
+
+**Key Characteristics:**
+- 바탕(#f3f4f6) 위 흰 종이 한 장, 아주 약한 그림자
+- 먹색(#17202c) + 코발트(#2f5fd0) 한 색, 메모만 미색·황토
+- 제목 Wanted Sans 800, 본문 Pretendard 17px/1.85, `word-break: keep-all`
+- 데스크톱 3단(목차 260 · 본문 · 패널 300), 모바일 한 열 + 하단 탭
+- 그림은 Phosphor duotone 아이콘 도식만
+
+## Colors
+
+코발트 하나만 쓰는 절제된 팔레트예요. 회색은 모두 먹색 쪽으로 살짝 푸른 기운을 띠어요.
+
+- **ink #17202c** 제목·강조 글자·현재 위치.
+- **text #2a313c** 본문 글자.
+- **sub #667085** 보조 글자(장 이름, 패널 설명, 메타 정보).
+- **faint #98a1b0** 라벨·비활성 탭·지난 목차·AI 미선택 점. 본문 글자에는 쓰지 않아요(대비 부족).
+- **spot #2f5fd0** 코발트. 링크형 버튼('바꾸기'), 목차 번호 강조, 요약 제목, 포커스 링.
+- **spot-soft #eaf0fc** 3줄 요약 면, 도식의 실제 개념 쪽 타일.
+- **select #d5e1fb** 글자 선택 배경.
+- **ground #f3f4f6** 데스크톱 바탕(모바일은 종이 흰색이 바탕).
+- **sheet #fff** 본문 종이.
+- **rule #e6e8ec** 얇은 선(알약 테두리, 모바일 머리 아래 선, 하단 탭 위 선).
+- **note #fbf6e8 / note-ink #7a5c12** '알아두기' 메모 면과 제목. 본문 글자는 #4a3d1e.
+- **ok #126b54 / ok-soft #e6f5f0** 실습 태그 '무료로 가능'.
+- **ai-dot #10a37f** 내 AI 알약의 점(선택한 AI가 있을 때).
+- **diagram-soft #f6efe1 / diagram-soft-ink #8a6a2b** 도식의 비유 쪽(첫 행) 타일 면과 아이콘.
+- **diagram-line #9fb2dc** 도식 화살표. **diagram-dash #a9bdea** 도식 강조 칸의 점선 테두리.
+
+## Typography
+
+- 글꼴은 npm 패키지 `wanted-sans`(Wanted Sans Variable)와 `pretendard`(Pretendard Variable)를 `next/font/local`로 자체 호스팅해요. 외부 글꼴 CDN은 쓰지 않아요. CSS 변수 `--font-wanted`·`--font-pretendard`를 `--hf`(제목)·`--bf`(본문)가 받아요.
+- **제목(Wanted Sans)**: 레슨 제목 44px/1.2 800 -0.035em(390에서는 31px), 절 제목 24px/1.35 750(390에서는 21px), 사이트 이름 19px 800(390에서는 17px), 라벨 12px 700.
+- **본문(Pretendard)**: 17px/1.85, 핵심 한 문장(lede) 19px/1.75(390에서는 17.5px), 측면 목차·패널 14.5px, 머리 보조 13.5px.
+- 한국어 줄바꿈은 `word-break: keep-all`, 큰 제목은 `text-wrap: balance`. lede 폭은 36em까지.
+- 숫자(목차 번호)는 `tabular-nums`.
+
+## Layout
+
+**데스크톱(1024px 이상, 기준 1280×800)**
+- 최대 폭 1320px, 좌우 여백 32px.
+- 상단 머리 64px, sticky. 반투명 바탕(rgba(243,244,246,.92)) + 흐림 8px — 스크롤할 때 본문이 비치지 않게 하는 기능용이에요.
+- 머리 격자: 사이트 이름(260 칸) · 장 이름(가운데) · 오른쪽 묶음('내 AI' 라벨, 알약 ▾, '바꾸기', 구분선, '의견 보내기').
+- 본문 격자: 목차 260px · 본문 `minmax(0,1fr)` · 패널 300px. 목차·패널은 `top: 88px` sticky, 안쪽 여백 28px.
+- 종이 안쪽 여백 56 / 64 / 64px. 1280 화면에서 본문 종이 폭은 약 656px로, 본문 한 줄이 한국어 기준 읽기 좋은 길이에 들어와요.
+
+**모바일(1023px 이하, 기준 390×844)**
+- 한 열. 목차·패널은 숨기고 바탕은 흰색. 레슨 목차는 본문 맨 위 접는 목록(목차 시트, `<details>`)으로, 용어 패널은 본문 끝 '이 레슨의 용어' 절로 옮겨요.
+- 머리 56px, 흰 반투명 + 아래 얇은 선, 좌우 18px. 사이트 이름과 '내 AI' 알약만 보여요(알약이 '바꾸기' 역할).
+- 종이 여백 26 / 20px, 아래는 하단 탭 높이 + 38px.
+- 하단 탭 62px 고정(배우기·용어·내 진도, 3등분), 아이폰 홈 막대 영역(safe-area)만큼 더 늘어나요.
+- '의견 보내기'는 본문 맨 끝 얇은 선 아래 링크로 옮겨요.
+
+**간격 리듬**: 무리 안은 좁게, 덩어리 사이는 넓게. 요약 아래 44px, 절 사이 46px, 절 제목 아래 14px.
+
+## Elevation & Depth
+
+평평한 면 위에 종이 한 장만 떠 있어요. 그림자는 종이에만 쓰고, 오프셋+블러로 아주 약하게: `0 1px 2px rgba(23,32,44,.05), 0 8px 28px rgba(23,32,44,.06)`. 모바일에서는 종이 그림자와 둥근 모서리를 없애고 화면 전체가 종이가 돼요. 다른 상자(요약·메모)는 그림자 없이 옅은 면 색으로만 구분해요.
+
+## Shapes
+
+- 종이 10px, 상자(요약·메모·프롬프트·퀴즈 선택지) 8px, 작은 버튼 6px, 알약·태그 999px, 도식 아이콘 타일 14px.
+- 테두리는 1px rule 색 하나. 두꺼운 선이나 한쪽 테두리 강조는 쓰지 않아요.
+- 아이콘은 Phosphor(`@phosphor-icons/core`) 한 벌만. 화면 조작 아이콘은 regular, 설명 도식은 duotone(타일 54px, 모서리 14px). `components/Icon.tsx`가 빌드 때 SVG를 읽어 인라인으로 그려요.
+
+## Components
+
+- **SiteHeader** (`components/SiteHeader.tsx`): 사이트 이름(`lib/site.ts` SITE_NAME, 처음 화면 링크), `chapter` 속성으로 받는 장 이름(없으면 비움), '내 AI' 알약(점 + AI 이름 + caret-down 아이콘, 미선택이면 회색 점과 '아직 안 골랐어요'), '바꾸기' 글자 버튼, '의견 보내기' 링크. 알약·바꾸기·의견은 이번 단계에서 자리만 있어요(시트·저장은 4단계). 알약 hover는 테두리가 코발트로. 알약 모양은 `components/AiPill.tsx` 하나이고, 페이지가 `aiPill` 속성으로 알약 자리를 바꿀 수 있어요(레슨 화면의 MyAiPill).
+- **PageFrame** (`components/PageFrame.tsx`): 머리 + 3단 틀 + 하단 탭을 묶어요. `toc`·`rail` 칸이 비어도 열 폭을 지켜 종이 위치가 흔들리지 않아요. '본문으로 바로 가요' 건너뛰기 링크를 맨 앞에 둬요.
+- **BottomTabs** (`components/BottomTabs.tsx`): 모바일 전용. 현재 탭은 `aria-current`로 먹색, 나머지는 faint. 아직 없는 화면은 링크가 아닌 표시만.
+- **3줄 요약(.sum)**: spot-soft 면, 코발트 제목 14px, 번호 표시도 코발트.
+- **알아두기(.note)**: 미색 면, 황토 제목.
+- **기본 버튼(.btn)**: 먹색 면 + 흰 글자, Wanted Sans 700 16px, 모서리 8px, 여백 14/22px. 못 누를 때는 rule 면 + faint 글자. 390에서는 폭을 꽉 채워요.
+- **홈** (`app/page.tsx`): 종이 안에 사이트 이름(44px) · 한 줄 소개(lede) · '시작하기' 버튼과 옆 설명(390에서는 버튼 아래) · '배울 순서' 목록. 목록은 카드가 아니라 얇은 선으로 나눈 줄이에요(장 번호 52px · 제목+요약 · 오른쪽 '첫 레슨 읽기' 코발트 글자 링크 또는 faint '준비 중이에요'). 390에서는 링크가 요약 아래로 내려가요. 왼쪽 목차에도 같은 장 목록을 두고, 레슨이 있는 장은 링크예요.
+- **첫 설문** (`app/start/page.tsx` + `StartSurvey.tsx`): 목차·패널 없는 한 열 페이지(.page, 최대 760px, 제목 36px / 390에서 28px). 질문 하나가 흰 블록 하나(.block, 28/32px, 종이 그림자 — 390에서는 그림자 대신 1px 선)이고, 제목 앞에 spot-soft 동그라미 번호(24px)를 둬요.
+  - ① 수준: 세로 선택지(.choice, 8px 모서리, 퀴즈 선택지와 같은 크기) — 이름(Wanted Sans 16px) + '이런 사람' 예시(sub 14.5px). 고르면 테두리 코발트 + spot-soft 면 + 동그라미가 코발트 링. '잘 모르겠어요'는 점선 테두리로 살짝 떨어뜨려 둬요.
+  - ② AI·③ 요금제: 알약 묶음(.seg) — 고르면 먹색 면 + 흰 글자. 요금제는 고른 AI마다 한 줄(AI 이름 150px · 알약, 390에서는 위아래). 데이터의 'TODO(확인 필요)' 표시는 요금제 정보를 확인할 때까지 화면에도 그대로 남겨요(확인 안 된 정보를 단정하지 않기).
+  - 끝: '이대로 시작해요' 버튼 + 안내 한 줄. 셋을 다 고르기 전에는 버튼이 못 누르는 상태예요.
+  - 실제 입력은 숨긴 라디오·체크박스라 키보드로 고를 수 있고, 포커스 링은 선택지·알약 바깥에 그려요.
+- **Diagram** (`components/Diagram.tsx`, 시안 `docs/design/comp-lesson-diagram.html`): 레슨 `diagram`을 그리는 서버 컴포넌트(JS 없음). `<figure>` 안에 흰 상자(1px rule 테두리, 10px 모서리)와 캡션(.cap, sub 14px, 앞에 먹색 '도식 1.3')을 둬요. 아이콘은 Phosphor duotone 타일(54px, 모서리 14px, 아이콘 34px) + 굵은 이름(Wanted Sans 700 15px) + 작은 설명(12.5px sub). 아이콘은 `aria-hidden`이고 뜻은 글자 라벨로 전해요. 이름 → 파일 경로는 `lib/diagram-icons.ts`, 배치 계산은 `lib/diagram-layout.ts`(둘 다 순수 함수).
+  - **compare**: 데스크톱은 왼쪽 86px 행 이름 칸(faint 12.5px) + 열마다 한 칸(위 비유 = 아래 실제, 사이 '=' faint). 첫 행(비유)은 미색 타일, 나머지 행은 옅은 코발트 타일. 노드 하나라도 `emphasis`인 열은 spot-soft 면 + 1.5px 점선(#a9bdea), 그 안 타일은 흰색. 열 사이에 화살표는 두지 않아요(비교 도식은 순서가 아닌 것도 있어서 — 순서는 flow로). 1023px 이하는 열 하나가 한 줄(비유 = 실제 가로)이 되고, 행 이름은 맨 위 머리줄로 옮겨요. 스크린 리더에는 칸마다 행 이름을 숨은 글자로 붙여요.
+  - **flow**: 데스크톱은 가로 한 줄, 칸 사이 40px에 가는 화살표(Phosphor light `arrow-right`, #9fb2dc). 1023px 이하는 세로 목록(타일 왼쪽 + 글자 오른쪽), 화살표는 아래로 돌려요. `emphasis` 칸은 compare 강조와 같아요. 순서가 있어 `<ol>`이에요.
+  - **layers·cycle**: 전용 배치 전까지 캡션 + 노드 목록(타일 + 글자, 한 줄씩)으로 단순 나열해요.
+- **레슨 화면** (`app/learn/[lesson]/page.tsx`, 정적 13개): 시안 comp-lesson.html 순서 그대로예요. 서버 page는 주소 쿼리를 읽지 않고, 수준과 무관한 부분(머리 장 이름, 눈높이 줄 '레슨 1.3' + 장 진도 막대, 제목, 도식, 3줄 요약, 왼쪽 목차, 오른쪽 '이 레슨의 용어', 이전·다음)을 그려요. 수준·내 AI에 따라 바뀌는 부분은 `LessonFromQuery`(클라이언트, `<Suspense>` 안, fallback은 왕초보·AI 미선택으로 그린 같은 `LessonBody`)가 그려요.
+  - **장 진도 막대(.dots)**: 22×4px 막대를 장의 레슨 수만큼. 앞 레슨은 코발트, 지금은 먹색, 뒤는 rule. 진도 저장 전이라 '자리' 표시예요(스크린 리더 '4개 중 3번째').
+  - **목차**: 데스크톱은 이 장 레슨(지금 레슨은 먹색 굵게 + 왼쪽 코발트 점) + '다음 장' 목록. 링크는 지금 주소의 `?level`·`?ai`를 그대로 붙여요(`KeepQueryLink`). 390에서는 본문 위 1px 선 상자 안 접는 목록(목록 아이콘 + '이 장의 레슨 목록').
+  - **본문**: lede(핵심 한 문장) → 도식 → 3줄 요약 → '차근차근 알아봐요'(설명 문단) + 알아두기(흔한 오해) + '이해 안 돼요' 자리(흰 바탕 1px 선 작은 버튼, 아직 못 누름 + 안내 한 줄).
+  - **내 AI에서 해 보기**: 태그 알약('무료로 가능'은 ok 색, 나머지는 ground 면) → 공통 설명 → 예시 자료(있으면) → 고른 AI마다 얇은 선으로 나눈 블록(머리 'AI 이름 + 요금제', 안 써봄은 '○○ 무료로 가입해서 해 봐요' 작은 줄, 단계 번호는 코발트, 복사 상자) → '확인할 것'·'스스로 점검해요'. 내 요금제로 안 되는 AI 블록에는 맨 위에 미색 메모('내 요금제로는 그대로 하기 어려워요' + 무료 대안). AI 미선택이면 spot-soft 상자로 안내 + '/start' 코발트 밑줄 링크. 블록은 카드로 감싸지 않고 위 1px 선으로만 나눠요.
+  - **복사 상자(.copy)**: 1px 선, 8px 모서리, #fbfcfd 면, 오른쪽 위 '복사' 작은 버튼(코발트 글자). 누르면 '복사했어요'로 잠시 바뀌고, 클립보드를 못 쓰면 상자 아래 황토 글자로 '길게 눌러 선택해 복사해요'를 보여 주고 글 전체가 한 번에 선택돼요. 390에서는 버튼이 글 아래로 내려가 글을 가리지 않아요. 예시 자료는 15px, 줄바꿈 유지.
+  - **확인 문제**: 질문(코발트 번호 + 먹색 600) 아래 보기 목록(시안 퀴즈 버튼과 같은 상자, A·B·C faint 글자). 채점 전이라 보기는 누르는 버튼이 아니라 목록이고 hover가 없어요. '정답과 해설 보기'(코발트 글자, 접는 목록)를 펼치면 ground 면에 '정답 B. …' + 해설.
+  - **이전·다음(.next)**: 위 1px 선, 왼쪽 sub 글자 이전 링크(arrow-left), 오른쪽 먹색 버튼 '다음: 1.4 …'(arrow-right). 마지막 레슨은 처음 화면으로. 390에서는 세로로 쌓고 다음 버튼이 위·꽉 찬 폭.
+  - **내 AI 알약**: 레슨 화면에서는 `MyAiPill`(클라이언트, Suspense, fallback은 미선택 알약)이 `?ai`를 읽어요. AI 하나면 'ChatGPT 무료', 여럿이면 'ChatGPT · Claude'(전체는 툴팁·스크린 리더). 글이 길면 220px(390에서 150px)에서 말줄임.
+- 화면 고정 문구는 모두 `lib/ui-text.ts`에 모으고, `tests/tone.test.mjs`가 해요체인지 검사해요.
+
+## Do's and Don'ts
+
+**Do**
+- 강조는 굵기·크기·옅은 면 하나로 해요.
+- 새 화면은 1280×800과 390×844 둘 다에서 확인해요.
+- 포커스 링(코발트 2px, 3px 띄움)·글자 선택 색을 유지해요.
+- 그림은 아이콘 도식(`docs/design/comp-lesson-diagram.html`)으로만 그려요.
+
+**Don't**
+- 그라데이션 글자, 보라 그라데이션, 장식용 유리 효과를 쓰지 않아요.
+- 이모지나 유니코드 기호를 아이콘 대신 쓰지 않아요.
+- 한쪽 테두리 강조 상자, 같은 크기 카드 나열, 제목 위 작은 라벨(eyebrow)을 쓰지 않아요.
+- 사진·생성 이미지·손으로 그린 SVG 일러스트를 쓰지 않아요.
+- 게임 테마(점수·레벨업 연출)를 쓰지 않아요.
+- 외부 글꼴 CDN을 쓰지 않아요.
