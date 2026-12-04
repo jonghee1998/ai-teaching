@@ -4,7 +4,6 @@ import { Icon } from '../../components/Icon';
 import { SiteHeader } from '../../components/SiteHeader';
 import { ABOUT } from '../../lib/about-text';
 import { loadLessons } from '../../lib/lesson-files';
-import { SITE_NAME } from '../../lib/site';
 import { UI_TEXT } from '../../lib/ui-text';
 
 // 소개 페이지(정적, DB 미사용). 문구는 lib/about-text.ts, 모양은 약관·처리방침과 같은 한 열 .page·.block.
@@ -12,7 +11,7 @@ import { UI_TEXT } from '../../lib/ui-text';
 export const dynamic = 'force-static';
 
 export const metadata: Metadata = {
-  title: `${ABOUT.title} · ${SITE_NAME}`,
+  title: ABOUT.title,
   description: ABOUT.lede,
 };
 

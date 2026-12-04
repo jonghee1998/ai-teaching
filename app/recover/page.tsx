@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { AccountShell } from '../../components/AccountShell';
 import { safeNextParam } from '../../lib/safe-next';
-import { SITE_NAME } from '../../lib/site';
 import { UI_TEXT } from '../../lib/ui-text';
 import { RecoverForm } from './RecoverForm';
 
@@ -9,7 +8,7 @@ import { RecoverForm } from './RecoverForm';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: `${UI_TEXT.account.recoverTitle} · ${SITE_NAME}`,
+  title: UI_TEXT.account.recoverTitle,
   robots: { index: false },
 };
 
