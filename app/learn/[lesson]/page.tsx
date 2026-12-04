@@ -1,0 +1,206 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
+import { Diagram } from '../../../components/Diagram';
+import { Icon } from '../../../components/Icon';
+import { KeepQueryLink } from '../../../components/KeepQueryLink';
+import { MyAiPill } from '../../../components/MyAiPill';
+import { AiPill } from '../../../components/AiPill';
+import { PageFrame } from '../../../components/PageFrame';
+import { PillCaret } from '../../../components/SiteHeader';
+import type { Lesson, Module } from '../../../lib/curriculum';
+import type { Term } from '../../../lib/glossary';
+import { loadGlossary, loadLessons, loadModules, loadProviders } from '../../../lib/lesson-files';
+import { chapterPosition, lessonNumber, positionLabel } from '../../../lib/lesson-page';
+import { DEFAULT_LEVEL, lessonNeighbors } from '../../../lib/lesson-view';
+import { SITE_NAME } from '../../../lib/site';
+import { UI_TEXT, chapterLabel } from '../../../lib/ui-text';
+import { LessonBody } from './LessonBody';
+import { LessonFromQuery } from './LessonFromQuery';
+
+// 레슨 화면(정적 생성, 13개). 서버 page는 주소의 쿼리(?level·?ai)를 읽지 않아요.
+// 수준과 무관한 부분(머리 장 이름·진도·제목·도식·3줄 요약·목차·용어 패널·이전/다음)은 여기서,
+// 수준·내 AI에 따라 바뀌는 부분은 LessonFromQuery(클라이언트, Suspense)에서 그려요.
+
+export const dynamicParams = false;
+
+type Params = { lesson: string };
+
+export function generateStaticParams(): Params[] {
+  return loadLessons().map((l) => ({ lesson: l.id }));
+}
+
+export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
+  const { lesson: id } = await params;
+  const lesson = loadLessons().find((l) => l.id === id);
+  return { title: lesson ? `${lesson.title} · ${SITE_NAME}` : SITE_NAME };
+}
+
+const t = UI_TEXT.lesson;
+
+function Toc({ lesson, lessons, modules, firstOf }: { lesson: Lesson; lessons: Lesson[]; modules: Module[]; firstOf: Map<number, string> }) {
+  const mod = modules.find((m) => m.id === lesson.module);
+  const inChapter = lessons.filter((l) => l.module === lesson.module);
+  const others = modules.filter((m) => m.id > lesson.module);
+  return (
+    <>
+      <p className="ct">{`${chapterLabel(lesson.module)} · ${mod?.title ?? ''}`}</p>
+      <ol>
+        {inChapter.map((l) => (
+          <li key={l.id} className={l.id === lesson.id ? 'now' : undefined}>
+            <b>{lessonNumber(l.id)}</b>
+            {l.id === lesson.id ? (
+              <span aria-current="page">{l.title}</span>
+            ) : (
+              <KeepQueryLink href={`/learn/${l.id}`}>{l.title}</KeepQueryLink>
+            )}
+          </li>
+        ))}
+      </ol>
+      {others.length > 0 ? (
+        <>
+          <p className="ct">{t.tocNext}</p>
+          <ol>
+            {others.map((m) => {
+              const first = firstOf.get(m.id);
+              return (
+                <li key={m.id}>
+                  <b>{m.id}</b>
+                  {first ? <KeepQueryLink href={`/learn/${first}`}>{m.title}</KeepQueryLink> : m.title}
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function Terms({ terms }: { terms: Term[] }) {
+  return (
+    <dl>
+      {terms.map((term) => (
+        <div key={term.id}>
+          <dt>{term.word}</dt>
+          <dd>
+            {term.short} <span className="analogy">{term.analogy}</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export default async function LessonPage({ params }: { params: Promise<Params> }) {
+  const { lesson: id } = await params;
+  const lessons = loadLessons();
+  const lesson = lessons.find((l) => l.id === id);
+  if (!lesson) notFound();
+
+  const modules = loadModules();
+  const providers = loadProviders();
+  const glossary = loadGlossary();
+  const mod = modules.find((m) => m.id === lesson.module);
+  const ids = lessons.map((l) => l.id);
+  const pos = chapterPosition(ids, lesson.id);
+  const { prev, next } = lessonNeighbors(ids, lesson.id);
+  const byId = new Map(lessons.map((l) => [l.id, l]));
+  const firstOf = new Map<number, string>();
+  for (const l of lessons) if (!firstOf.has(l.module)) firstOf.set(l.module, l.id);
+  const terms = lesson.terms.map((tid) => glossary.find((g) => g.id === tid)).filter((g): g is Term => Boolean(g));
+
+  const diagram = lesson.diagram ? <Diagram diagram={lesson.diagram} lessonId={lesson.id} /> : null;
+  const summary = (
+    <div className="sum">
+      <h2>{t.summary}</h2>
+      <ol>
+        {lesson.summary.map((s, i) => (
+          <li key={i}>{s}</li>
+        ))}
+      </ol>
+    </div>
+  );
+  const shared = { lesson, providers, diagram, summary };
+  const toc = <Toc lesson={lesson} lessons={lessons} modules={modules} firstOf={firstOf} />;
+
+  return (
+    <PageFrame
+      chapter={{ label: chapterLabel(lesson.module), title: mod?.title ?? '' }}
+      aiPill={
+        <Suspense fallback={<AiPill caret={<PillCaret />} />}>
+          <MyAiPill providers={providers} caret={<PillCaret />} />
+        </Suspense>
+      }
+      toc={toc}
+      rail={
+        terms.length > 0 ? (
+          <>
+            <h2>{t.termsTitle}</h2>
+            <Terms terms={terms} />
+          </>
+        ) : null
+      }
+    >
+      <article className="lesson">
+        <div className="eyeline">
+          <span>{`${t.label} ${lessonNumber(lesson.id)}`}</span>
+          {pos.total > 0 ? (
+            <span className="dots" role="img" aria-label={positionLabel(pos.index, pos.total)}>
+              {pos.ids.map((x, i) => (
+                <i key={x} className={i < pos.index ? 'd' : i === pos.index ? 'n' : undefined} />
+              ))}
+            </span>
+          ) : null}
+        </div>
+
+        <details className="mtoc">
+          <summary>
+            <Icon name="list" />
+            {`${t.tocOpen} · ${chapterLabel(lesson.module)} ${mod?.title ?? ''}`}
+          </summary>
+          <nav aria-label={UI_TEXT.frame.toc} className="mtoc-in">
+            {toc}
+          </nav>
+        </details>
+
+        <h1>{lesson.title}</h1>
+
+        <Suspense fallback={<LessonBody {...shared} level={DEFAULT_LEVEL} profile={null} />}>
+          <LessonFromQuery {...shared} />
+        </Suspense>
+
+        {terms.length > 0 ? (
+          <section className="mterms" aria-labelledby="mterms-title">
+            <div className="sec">
+              <h2 id="mterms-title">{t.termsTitle}</h2>
+            </div>
+            <Terms terms={terms} />
+          </section>
+        ) : null}
+
+        <nav className="next" aria-label={`${t.prev} · ${t.next}`}>
+          {prev ? (
+            <KeepQueryLink className="back" href={`/learn/${prev}`}>
+              <Icon name="arrow-left" />
+              {`${lessonNumber(prev)} ${byId.get(prev)?.title ?? ''}`}
+            </KeepQueryLink>
+          ) : (
+            <span />
+          )}
+          {next ? (
+            <KeepQueryLink className="go" href={`/learn/${next}`}>
+              {`${t.next}: ${lessonNumber(next)} ${byId.get(next)?.title ?? ''}`}
+              <Icon name="arrow-right" />
+            </KeepQueryLink>
+          ) : (
+            <KeepQueryLink className="go" href="/">
+              {t.lastLesson}
+              <Icon name="arrow-right" />
+            </KeepQueryLink>
+          )}
+        </nav>
+      </article>
+    </PageFrame>
+  );
+}

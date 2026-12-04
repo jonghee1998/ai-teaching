@@ -4,11 +4,12 @@ import { BottomTabs, type TabId } from './BottomTabs';
 import { SiteHeader, type Chapter } from './SiteHeader';
 
 // 공통 틀: 상단 머리 + 3단(데스크톱 목차 260 · 본문 · 패널 300) + 모바일 하단 탭.
-// 1023px 이하에서는 목차·패널을 숨기고 본문 한 열로 그립니다(목차 시트는 다음 스텝).
+// 1023px 이하에서는 목차·패널을 숨기고 본문 한 열로 그립니다(레슨 목차는 본문 안 접는 목록으로).
 
 export function PageFrame({
   chapter,
   aiLabel,
+  aiPill,
   toc,
   rail,
   tab = 'learn',
@@ -16,6 +17,7 @@ export function PageFrame({
 }: {
   chapter?: Chapter;
   aiLabel?: string;
+  aiPill?: ReactNode;
   toc?: ReactNode;
   rail?: ReactNode;
   tab?: TabId;
@@ -26,7 +28,7 @@ export function PageFrame({
       <a className="skip" href="#main">
         {UI_TEXT.frame.skip}
       </a>
-      <SiteHeader chapter={chapter} aiLabel={aiLabel} />
+      <SiteHeader chapter={chapter} aiLabel={aiLabel} aiPill={aiPill} />
       <div className="wrap">
         <nav className="toc" aria-label={UI_TEXT.frame.toc}>
           {toc}

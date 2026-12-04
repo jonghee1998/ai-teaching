@@ -1007,3 +1007,442 @@ button {
     transform: rotate(90deg);
   }
 }
+
+/* ── 레슨 화면(app/learn/[lesson]). 시안 docs/design/comp-lesson.html ── */
+.pill-txt {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toc li a,
+.toc li span[aria-current] {
+  color: inherit;
+}
+.eyeline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  font-size: 13.5px;
+  color: var(--sub);
+  margin-bottom: 26px;
+}
+.dots {
+  display: flex;
+  gap: 5px;
+}
+.dots i {
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule);
+}
+.dots i.d {
+  background: var(--spot);
+}
+.dots i.n {
+  background: var(--ink);
+}
+.mtoc,
+.mterms {
+  display: none;
+}
+.lesson section {
+  margin: 0 0 46px;
+}
+.lesson section p {
+  margin: 0 0 14px;
+}
+.sec small {
+  font-size: 13.5px;
+  color: var(--sub);
+}
+.note b {
+  display: block;
+  font: 700 14px/1.4 var(--hf);
+  color: var(--noteink);
+  margin-bottom: 4px;
+}
+.lesson .note {
+  margin: 22px 0 0;
+}
+.stuck {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 18px;
+  font-size: 13.5px;
+  color: var(--sub);
+}
+.ghost {
+  font: 600 14px/1.4 var(--hf);
+  color: var(--sub);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-btn);
+  padding: 7px 14px;
+  cursor: not-allowed;
+}
+
+/* 실습 */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -4px 0 16px;
+}
+.tags span {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.7;
+  color: var(--sub);
+  background: var(--ground);
+  border-radius: var(--r-pill);
+  padding: 2px 10px;
+}
+.tags span.ok {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+.practice h3 {
+  font: 700 17px/1.4 var(--hf);
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  margin: 0 0 10px;
+}
+.practice h3 small {
+  display: block;
+  margin-top: 2px;
+  font: 600 13.5px/1.4 var(--bf);
+  color: var(--sub);
+}
+.pr-ai,
+.pr-material,
+.pr-check {
+  border-top: 1px solid var(--rule);
+  padding-top: 22px;
+  margin-top: 24px;
+}
+.lesson .pr-hint {
+  font-size: 14.5px;
+  color: var(--sub);
+}
+.lesson .note.alt {
+  margin: 0 0 16px;
+}
+.steps {
+  margin: 0 0 18px;
+  padding-left: 24px;
+}
+.steps li {
+  padding-left: 4px;
+  margin: 3px 0;
+}
+.steps li::marker {
+  font: 700 15px var(--hf);
+  color: var(--spot);
+}
+.copy {
+  position: relative;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  padding: 18px 20px;
+  background: #fbfcfd;
+}
+.lesson .copy p.copy-txt {
+  margin: 0;
+  padding-right: 72px;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.copy.material p.copy-txt {
+  font-size: 15px;
+  line-height: 1.75;
+}
+.copy.failed p.copy-txt {
+  user-select: all;
+  -webkit-user-select: all;
+}
+.copy button {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  font: 600 13px/1.4 var(--hf);
+  color: var(--spot);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-btn);
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.copy button:hover {
+  border-color: var(--spot);
+}
+.lesson .copy p.copy-msg {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--noteink);
+}
+.lesson .copy p.copy-msg:not(:empty) {
+  margin-top: 10px;
+}
+.pr-empty {
+  margin-top: 24px;
+  padding: 18px 22px;
+  border-radius: var(--r-box);
+  background: var(--spot-soft);
+}
+.pr-empty b {
+  display: block;
+  font: 700 15px/1.4 var(--hf);
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.lesson .pr-empty p {
+  margin: 0 0 8px;
+}
+.textlink {
+  font: 700 15px/1.4 var(--hf);
+  color: var(--spot);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pr-check ul {
+  margin: 0;
+  padding-left: 22px;
+}
+.pr-check li {
+  margin: 4px 0;
+}
+.pr-check li::marker {
+  color: var(--spot);
+}
+
+/* 확인 문제(채점은 4단계 — 보기는 누르는 버튼이 아니라 목록) */
+.qz {
+  margin: 0 0 30px;
+}
+.lesson .qz p.qz-q {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.qz-q b {
+  font: 700 15px/1.85 var(--hf);
+  color: var(--spot);
+  font-variant-numeric: tabular-nums;
+}
+.qz ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.qz li {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  padding: 14px 18px;
+  line-height: 1.6;
+}
+.qz-l {
+  font: 700 14px var(--hf);
+  color: var(--faint);
+  width: 18px;
+  flex: none;
+}
+.qz details {
+  margin-top: 12px;
+}
+.qz summary {
+  display: inline-flex;
+  font: 600 14px/1.4 var(--hf);
+  color: var(--spot);
+  cursor: pointer;
+  padding: 4px 0;
+}
+.qz summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lesson .qz details p {
+  margin: 8px 0 0;
+  padding: 16px 20px;
+  border-radius: var(--r-box);
+  background: var(--ground);
+  font-size: 15.5px;
+  line-height: 1.75;
+}
+.qz details p b {
+  display: block;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+/* 용어(데스크톱 패널 · 모바일 본문 끝) */
+.analogy {
+  color: var(--text);
+}
+
+/* 이전·다음 */
+.next {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid var(--rule);
+  padding-top: 24px;
+  margin-top: 10px;
+}
+.next a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.next svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.next a.back {
+  font-size: 14px;
+  color: var(--sub);
+}
+.next a.back:hover {
+  color: var(--ink);
+}
+.next a.go {
+  font: 700 15px/1.4 var(--hf);
+  color: #fff;
+  background: var(--ink);
+  border-radius: var(--r-box);
+  padding: 12px 20px;
+  transition: background-color 0.15s;
+}
+.next a.go:hover {
+  background: #000;
+}
+
+@media (max-width: 1023px) {
+  .pill-txt {
+    max-width: 150px;
+  }
+  .eyeline {
+    margin-bottom: 14px;
+  }
+  /* 목차 시트: 본문 위 접는 목록(JS 없이 details) */
+  .mtoc {
+    display: block;
+    margin: 0 0 22px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-box);
+    font-size: 14.5px;
+  }
+  .mtoc summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    font: 600 14px/1.4 var(--hf);
+    color: var(--sub);
+    cursor: pointer;
+    list-style: none;
+  }
+  .mtoc summary::-webkit-details-marker {
+    display: none;
+  }
+  .mtoc summary svg {
+    width: 18px;
+    height: 18px;
+    color: var(--spot);
+    flex: none;
+  }
+  .mtoc[open] summary {
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink);
+  }
+  .mtoc-in {
+    padding: 8px 14px 0 18px;
+  }
+  .mtoc-in .ct {
+    font: 700 12px/1 var(--hf);
+    color: var(--faint);
+    margin: 10px 0 6px;
+  }
+  .mtoc-in ol {
+    list-style: none;
+    margin: 0 0 14px;
+    padding: 0;
+  }
+  .mtoc-in li {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    padding: 6px 0;
+    color: var(--sub);
+    line-height: 1.5;
+  }
+  .mtoc-in li b {
+    font: 600 13px/1 var(--hf);
+    color: var(--faint);
+    min-width: 24px;
+    font-variant-numeric: tabular-nums;
+  }
+  .mtoc-in li.now {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .mtoc-in li.now b {
+    color: var(--spot);
+  }
+  .copy {
+    padding: 14px 16px;
+  }
+  .lesson .copy p.copy-txt {
+    padding-right: 0;
+  }
+  /* 390에서는 복사 버튼을 글 아래에 두어 글을 가리지 않게 해요 */
+  .copy button {
+    position: static;
+    margin-top: 12px;
+    padding: 8px 16px;
+  }
+  .qz li {
+    padding: 12px 14px;
+  }
+  .mterms {
+    display: block;
+  }
+  .mterms dl {
+    margin: 0;
+  }
+  .mterms dt {
+    font: 700 15.5px/1.5 var(--hf);
+    color: var(--ink);
+  }
+  .mterms dd {
+    margin: 2px 0 16px;
+    color: var(--sub);
+    font-size: 15.5px;
+    line-height: 1.7;
+  }
+  .next {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .next a.go {
+    justify-content: center;
+    padding: 14px 18px;
+  }
+  .next a.back {
+    justify-content: center;
+    padding: 6px 0;
+  }
+}
