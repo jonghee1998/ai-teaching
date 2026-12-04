@@ -108,6 +108,20 @@ export function doneStep(state: DoneTracker, event: DoneEvent): { state: DoneTra
   return { state: next, record: false };
 }
 
+/**
+ * done 기록이 실패했을 때(네트워크·서버 오류) 다시 기록할 수 있게 풀어 줘요.
+ * 기록 중에는 done이 true라 중복 요청이 나가지 않고, 실패하면 버튼을 다시 누르거나
+ * 끝 표시가 다시 화면에 들어올 때 재시도해요(endVisible을 내려서 스크롤마다 반복 요청하지 않아요).
+ */
+export function doneFailed(state: DoneTracker): DoneTracker {
+  return { ...state, done: false, endVisible: false };
+}
+
+/** done 기록 결과 중 다시 시도해야 하는 것: 'failed'(일시 오류)만. 'dropped'(409·401로 버림)는 다시 보내지 않아요. */
+export function shouldRetryDone(result: string): boolean {
+  return result === 'failed';
+}
+
 // ---------- 확인 문제 ----------
 
 /** 시도 묶음 열쇠: 레슨이나 수준이 바뀌면 새 시도예요. */
@@ -122,7 +136,10 @@ export function attemptFor(prev: QuizAttemptId | null, key: string, newId: () =>
   return prev && prev.key === key ? prev : { key, clientId: newId() };
 }
 
-/** 고른 답(문제 순서대로, 안 고르면 null). key가 지금 열쇠와 다르면 비어 있는 답으로 봐요(초기화). */
+/**
+ * 고른 답(문제 순서대로, 안 고르면 null). key가 지금 열쇠와 다르면 비어 있는 답으로 봐요(초기화).
+ * 화면에서는 key로 시도의 clientId(attemptFor)를 써요: 수준 A→B→A로 돌아와도 새 시도라 예전 답이 되살아나지 않아요.
+ */
 export type QuizPicks = { key: string; picks: (number | null)[] };
 
 export function picksFor(state: QuizPicks | null, key: string, count: number): (number | null)[] {

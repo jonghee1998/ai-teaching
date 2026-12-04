@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useLearnerProgress } from '../../../components/useLearnerProgress';
-import { doneStep, isLessonDone, startDoneTracker, type DoneEvent, type DoneTracker } from '../../../lib/lesson-progress';
+import { doneFailed, doneStep, isLessonDone, shouldRetryDone, startDoneTracker, type DoneEvent, type DoneTracker } from '../../../lib/lesson-progress';
 import { UI_TEXT } from '../../../lib/ui-text';
 
 // 레슨 끝 표시와 '다 봤어요' 버튼(실제 레슨에서만 그려요).
@@ -16,6 +16,7 @@ export function LessonEnd({ lessonId }: { lessonId: string }) {
   const done = isLessonDone(snapshot.progress, lessonId);
   const endRef = useRef<HTMLDivElement | null>(null);
   const trackerRef = useRef<DoneTracker | null>(null);
+  const mountRef = useRef(0); // 레슨이 바뀐 뒤 늦게 온 실패 결과가 새 tracker를 건드리지 않게
   const feed = useRef<(e: DoneEvent) => void>(() => undefined);
 
   feed.current = (e: DoneEvent) => {
@@ -23,10 +24,21 @@ export function LessonEnd({ lessonId }: { lessonId: string }) {
     if (!cur) return;
     const { state, record } = doneStep(cur, e);
     trackerRef.current = state;
-    if (record && !isLessonDone(store.getSnapshot().progress, lessonId)) void store.markDone(lessonId).catch(() => undefined);
+    if (!record || isLessonDone(store.getSnapshot().progress, lessonId)) return;
+    // 기록 중에는 tracker.done이 true라 중복 요청이 없어요. 일시 오류로 실패하면 풀어서 다시 누를 수 있게 해요.
+    const mount = mountRef.current;
+    void store
+      .markDone(lessonId)
+      .catch(() => 'failed' as const)
+      .then((result) => {
+        if (shouldRetryDone(result) && mountRef.current === mount && trackerRef.current) {
+          trackerRef.current = doneFailed(trackerRef.current);
+        }
+      });
   };
 
   useEffect(() => {
+    mountRef.current += 1;
     trackerRef.current = startDoneTracker(performance.now());
     const onInput = (ev: Event) => {
       if (ev.isTrusted) feed.current({ type: 'input' });

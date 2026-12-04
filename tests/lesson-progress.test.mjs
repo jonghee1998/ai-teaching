@@ -15,8 +15,10 @@ import {
   attemptFor,
   continueTarget,
   createOnceGate,
+  doneFailed,
   doneStep,
   isLessonDone,
+  shouldRetryDone,
   moduleProgress,
   pickAnswer,
   picksFor,
@@ -89,6 +91,26 @@ test('퀴즈 초기화: 레슨이나 수준이 바뀌면 답이 비고 새 clien
   assert.notEqual(attemptFor(b, quizKey('1-2', 'advanced'), seqId).clientId, b.clientId);
 });
 
+test('퀴즈 초기화: 수준 A에서 답하고 B로 갔다가(답 없음) A로 돌아오면 예전 답이 되살아나지 않음(답은 시도 clientId에 묶음)', () => {
+  const kA = quizKey('1-1', 'beginner');
+  const kB = quizKey('1-1', 'advanced');
+  // A에서 세 문제를 다 답함
+  const a1 = attemptFor(null, kA, seqId);
+  let s = null;
+  for (let i = 0; i < 3; i++) s = pickAnswer(s, a1.clientId, QUIZ, i, QUIZ[i].answer);
+  assert.equal(allAnswered(picksFor(s, a1.clientId, 3), QUIZ), true);
+  // B로 바꿈(아무것도 안 고름) → 상태 s는 그대로 남아 있어요
+  const b = attemptFor(a1, kB, seqId);
+  assert.deepEqual(picksFor(s, b.clientId, 3), [null, null, null]);
+  // A로 돌아옴 → 새 시도라 빈 답, 자동 저장 대상 아님
+  const a2 = attemptFor(b, kA, seqId);
+  assert.notEqual(a2.clientId, a1.clientId);
+  const back = picksFor(s, a2.clientId, 3);
+  assert.deepEqual(back, [null, null, null]);
+  assert.equal(allAnswered(back, QUIZ), false, '다시 답하지 않으면 저장 안 함');
+  assert.equal(quizResultOf(a2, '1-1', 'beginner', back, QUIZ, T(4)), null);
+});
+
 test('퀴즈 저장: 세 문제를 다 답했을 때만 결과가 생기고, 같은 clientId는 한 번만 보냄(실패하면 같은 id로 다시)', () => {
   const key = quizKey('1-1', 'beginner');
   const attempt = attemptFor(null, key, seqId);
@@ -151,6 +173,26 @@ test("done 판정: 사용자가 스크롤해 끝 표시까지 오면 기록, '�
   r = doneStep(r.state, { type: 'end', visible: true });
   assert.equal(r.record, true);
   assert.equal(doneStep(startDoneTracker(0), { type: 'button' }).record, true);
+});
+
+test("done 기록 실패: 기록 중에는 중복 요청 없음, 'failed'면 풀려서 버튼·끝 표시 재진입으로 다시 기록, 'dropped'는 다시 안 보냄", () => {
+  let r = doneStep(startDoneTracker(0), { type: 'button' });
+  assert.equal(r.record, true);
+  assert.equal(doneStep(r.state, { type: 'button' }).record, false, '기록 중 두 번째 클릭은 요청 안 함');
+  assert.equal(shouldRetryDone('failed'), true);
+  for (const ok of ['server', 'browser', 'dropped']) assert.equal(shouldRetryDone(ok), false, ok);
+  // 실패 → 풀림 → 버튼으로 다시 기록
+  const released = doneFailed(r.state);
+  assert.equal(doneStep(released, { type: 'button' }).record, true, '다시 누르면 다시 보냄');
+  // 끝 표시 경로: 실패 뒤 스크롤만으로는 반복 요청 안 하고, 끝 표시가 다시 들어오면 기록
+  r = doneStep(startDoneTracker(0), { type: 'input' });
+  r = doneStep(r.state, { type: 'end', visible: true });
+  assert.equal(r.record, true);
+  let s = doneFailed(r.state);
+  r = doneStep(s, { type: 'input' });
+  assert.equal(r.record, false, '실패 뒤 입력마다 다시 보내지 않음');
+  r = doneStep(r.state, { type: 'end', visible: true });
+  assert.equal(r.record, true, '끝 표시가 다시 보이면 다시 기록');
 });
 
 // ---------- 이어서 하기 · 모듈 진도 ----------
@@ -348,6 +390,10 @@ test('퀴즈 화면: clientId는 ref에 고정, 세 문제를 다 답했을 때(
   assert.match(quiz, /if \(!save \|\| !done\) return;/);
   assert.match(quiz, /const done = allAnswered\(picks, quiz\)/);
   assert.match(quiz, /gateRef\.current\.take/);
+  // 답 상태는 시도 clientId에 묶어 A→B→A에도 예전 답이 남지 않아요
+  assert.match(quiz, /const picksKey = attempt\.clientId/);
+  assert.match(quiz, /picksFor\(state, picksKey, quiz\.length\)/);
+  assert.match(quiz, /pickAnswer\(s, picksKey,/);
 });
 
 test("레슨 끝: '다 봤어요' 버튼과 사용자 입력(휠·터치·키·스크롤) 뒤 끝 표시 관찰로만 done", () => {
@@ -357,4 +403,6 @@ test("레슨 끝: '다 봤어요' 버튼과 사용자 입력(휠·터치·키·�
   assert.match(end, /isTrusted/);
   assert.match(end, /doneStep\(/);
   assert.match(end, /type: 'button'/);
+  // 일시 오류로 실패하면 tracker를 풀어 다시 기록할 수 있어요
+  assert.match(end, /shouldRetryDone\(result\)[\s\S]*doneFailed\(trackerRef\.current\)/);
 });

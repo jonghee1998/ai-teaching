@@ -39,7 +39,9 @@ export function Quiz({ lessonId, level, quiz, save }: { lessonId: string; level:
 
   const [state, setState] = useState<QuizPicks | null>(null);
   const [saved, setSaved] = useState<{ clientId: string; status: SaveState } | null>(null);
-  const picks = picksFor(state, key, quiz.length);
+  // 답 상태는 시도(clientId)에 묶어요: 열쇠가 바뀔 때마다 새 시도라 A→B→A로 돌아와도 예전 답이 남지 않아요.
+  const picksKey = attempt.clientId;
+  const picks = picksFor(state, picksKey, quiz.length);
   const done = allAnswered(picks, quiz);
   const score = scoreQuiz(picks, quiz);
   const saveStatus: SaveState = saved && saved.clientId === attempt.clientId ? saved.status : 'idle';
@@ -95,7 +97,7 @@ export function Quiz({ lessonId, level, quiz, save }: { lessonId: string; level:
                       aria-disabled={answered ? 'true' : undefined}
                       onClick={() => {
                         if (answered) return;
-                        setState((s) => pickAnswer(s, key, quiz, qi, ci));
+                        setState((s) => pickAnswer(s, picksKey, quiz, qi, ci));
                       }}
                     >
                       <span className="qz-l" aria-hidden="true">
