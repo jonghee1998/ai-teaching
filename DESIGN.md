@@ -104,6 +104,28 @@ components:
     backgroundColor: "{colors.sheet}"
     textColor: "{colors.faint}"
     height: "62px"
+  button-primary:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.sheet}"
+    rounded: "{rounded.box}"
+    padding: "14px 22px"
+  survey-block:
+    backgroundColor: "{colors.sheet}"
+    rounded: "{rounded.sheet}"
+    padding: "28px 32px"
+  choice:
+    backgroundColor: "{colors.sheet}"
+    rounded: "{rounded.box}"
+    padding: "14px 18px"
+  choice-selected:
+    backgroundColor: "{colors.spot-soft}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.box}"
+  segment-pill-selected:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.sheet}"
+    rounded: "{rounded.pill}"
+    padding: "6px 12px"
 ---
 
 # Design System: AI 전문가 교육자료
@@ -184,6 +206,13 @@ components:
 - **BottomTabs** (`components/BottomTabs.tsx`): 모바일 전용. 현재 탭은 `aria-current`로 먹색, 나머지는 faint. 아직 없는 화면은 링크가 아닌 표시만.
 - **3줄 요약(.sum)**: spot-soft 면, 코발트 제목 14px, 번호 표시도 코발트.
 - **알아두기(.note)**: 미색 면, 황토 제목.
+- **기본 버튼(.btn)**: 먹색 면 + 흰 글자, Wanted Sans 700 16px, 모서리 8px, 여백 14/22px. 못 누를 때는 rule 면 + faint 글자. 390에서는 폭을 꽉 채워요.
+- **홈** (`app/page.tsx`): 종이 안에 사이트 이름(44px) · 한 줄 소개(lede) · '시작하기' 버튼과 옆 설명(390에서는 버튼 아래) · '배울 순서' 목록. 목록은 카드가 아니라 얇은 선으로 나눈 줄이에요(장 번호 52px · 제목+요약 · 오른쪽 '첫 레슨 읽기' 코발트 글자 링크 또는 faint '준비 중이에요'). 390에서는 링크가 요약 아래로 내려가요. 왼쪽 목차에도 같은 장 목록을 두고, 레슨이 있는 장은 링크예요.
+- **첫 설문** (`app/start/page.tsx` + `StartSurvey.tsx`): 목차·패널 없는 한 열 페이지(.page, 최대 760px, 제목 36px / 390에서 28px). 질문 하나가 흰 블록 하나(.block, 28/32px, 종이 그림자 — 390에서는 그림자 대신 1px 선)이고, 제목 앞에 spot-soft 동그라미 번호(24px)를 둬요.
+  - ① 수준: 세로 선택지(.choice, 8px 모서리, 퀴즈 선택지와 같은 크기) — 이름(Wanted Sans 16px) + '이런 사람' 예시(sub 14.5px). 고르면 테두리 코발트 + spot-soft 면 + 동그라미가 코발트 링. '잘 모르겠어요'는 점선 테두리로 살짝 떨어뜨려 둬요.
+  - ② AI·③ 요금제: 알약 묶음(.seg) — 고르면 먹색 면 + 흰 글자. 요금제는 고른 AI마다 한 줄(AI 이름 150px · 알약, 390에서는 위아래). 데이터의 'TODO(확인 필요)' 표시는 화면에서 빼요.
+  - 끝: '이대로 시작해요' 버튼 + 안내 한 줄. 셋을 다 고르기 전에는 버튼이 못 누르는 상태예요.
+  - 실제 입력은 숨긴 라디오·체크박스라 키보드로 고를 수 있고, 포커스 링은 선택지·알약 바깥에 그려요.
 - 화면 고정 문구는 모두 `lib/ui-text.ts`에 모으고, `tests/tone.test.mjs`가 해요체인지 검사해요.
 
 ## Do's and Don'ts
