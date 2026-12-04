@@ -20,6 +20,7 @@ import {
   type KeyValueStorage,
   type LearnerProfile,
   type ServerStore,
+  type SessionOwner,
 } from './learner-store.ts';
 
 export type AuthDeps = { storage?: KeyValueStorage | null; fetch?: FetchLike };
@@ -77,10 +78,13 @@ export async function saveSurveyProfile(
  * 내 정보 '진도 처음부터 다시' 순서: ① 확인(취소면 아무 요청도 보내지 않고 'cancelled') ② 대기 중 쓰기 중지와
  * POST /api/me/progress/reset(store.resetProgress — 세션 티켓을 붙임) ③ 200이면 브라우저 진도·퀴즈·startedAt·방문·
  * import-pending 지움 ④ 새 epoch로 다시 읽기. store는 lib/progress-store.ts의 진도 저장소예요.
+ * owner는 확인 전에 화면에 보인 진도의 주인(meProgressState의 owner)이에요. 확인하는 순간 세션을 새로 읽지 않아요 —
+ * 그사이 다른 탭에서 계정이 바뀌었으면 서버가 409 account_mismatch로 막아요. owner를 모르면 요청 없이 'failed'.
  */
 export async function confirmAndResetProgress(
   confirm: () => boolean | Promise<boolean>,
-  store: { resetProgress(): Promise<ResetResult> },
+  store: { resetProgress(owner: SessionOwner): Promise<ResetResult> },
+  owner: SessionOwner | null,
 ): Promise<ResetResult> {
   let ok = false;
   try {
@@ -89,7 +93,8 @@ export async function confirmAndResetProgress(
     ok = false;
   }
   if (!ok) return 'cancelled';
-  return store.resetProgress();
+  if (!owner) return 'failed';
+  return store.resetProgress(owner);
 }
 
 /** 로그아웃·탈퇴 응답을 받은 뒤 불러요. 200일 때만 브라우저 학습 기록을 지우고 true(실패 응답이면 그대로 남겨요). */

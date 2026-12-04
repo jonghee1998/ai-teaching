@@ -5,12 +5,13 @@ import { createElement as h, type ReactElement } from 'react';
 import { countText, moduleProgress } from '../lib/learning-progress.ts';
 import { ME_TEXT, progressSummary } from '../lib/me-account.ts';
 import type { Progress } from '../lib/learner-validate.ts';
+import type { SessionOwner } from '../lib/learner-store.ts';
 import type { ResetResult } from '../lib/progress-store.ts';
 import { chapterLabel, moduleCountLabel } from '../lib/ui-text.ts';
 
 export type MeProgressState =
   | { status: 'loading' }
-  | { status: 'ready'; progress: Progress }
+  | { status: 'ready'; progress: Progress; owner?: SessionOwner }
   | { status: 'error' }
   | { status: 'logged-out' };
 

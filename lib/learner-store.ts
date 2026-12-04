@@ -413,42 +413,74 @@ export function createServerStore(opts: { fetch?: FetchLike } = {}) {
       return enqueue('POST', '/api/me/quiz', (s) => ({ ...result, epoch: s.progressEpoch }), true);
     },
     /**
-     * 진도 처음부터 다시(POST /api/me/progress/reset). 먼저 세대를 올려 줄 서 있던 쓰기를 모두 버리고(보내지 않음),
-     * 세션 티켓을 붙여 보내요. 200이면 메모리의 epoch를 새 값으로 바꾸고 startedAt을 비워요 — 초기화 전에 줄 선
-     * 진도·퀴즈 쓰기는 epoch가 달라 보내지 않아요. 401·409 account_mismatch면 enqueue 규칙대로 버리고 다시 읽어요.
+     * 진도 처음부터 다시(POST /api/me/progress/reset). owner는 화면이 확인 전에 보여 준 계정(loginId·sessionTicket)이에요 —
+     * 확인하는 순간 세션을 새로 읽어 티켓을 얻지 않아요(그사이 다른 탭에서 계정이 바뀌었으면 그 계정 진도를 지우게 되므로).
+     * 먼저 세대를 올려 줄 서 있던 쓰기를 모두 버리고(보내지 않음), owner의 티켓을 붙여 보내요. 서버 쿠키가 다른 계정이면
+     * 409 account_mismatch로 아무것도 지우지 않아요. 200이면 같은 세션의 메모리 epoch를 새 값으로 바꾸고 startedAt을 비워요.
      */
-    async resetProgress(): Promise<WriteOutcome> {
-      if (!session) await load();
-      if (!session) {
-        if (lastLoadStatus === 401) return { ok: false, reason: 'account', status: 401 };
-        return { ok: false, reason: lastLoadStatus === 'network' ? 'network' : 'error' };
-      }
+    resetProgress(owner: SessionOwner): Promise<WriteOutcome> {
       generation++;
-      const r = await enqueue('POST', '/api/me/progress/reset', () => ({ confirm: true }), false);
-      if (r.ok && session && typeof r.body.progressEpoch === 'number') {
-        session.progressEpoch = r.body.progressEpoch;
-        session.startedAt = null;
-      }
-      return r;
+      const run = async (): Promise<WriteOutcome> => {
+        let r: JsonResult;
+        try {
+          r = await requestJson(fetchImpl, 'POST', '/api/me/progress/reset', { confirm: true, ticket: owner.sessionTicket });
+        } catch {
+          return { ok: false, reason: 'network' };
+        }
+        if (r.status === 401 || (r.status === 409 && r.body?.error === ACCOUNT_MISMATCH)) {
+          generation++;
+          session = null;
+          await load();
+          return { ok: false, reason: 'account', status: r.status };
+        }
+        if (r.status !== 200 || !r.body) return { ok: false, reason: 'error', status: r.status };
+        if (session && session.loginId === owner.loginId && session.sessionTicket === owner.sessionTicket) {
+          if (typeof r.body.progressEpoch === 'number') session.progressEpoch = r.body.progressEpoch;
+          session.startedAt = null;
+        } else if (session) {
+          // 메모리 세션이 화면의 계정과 다르면 믿지 않고 다음 load()에서 다시 읽어요.
+          generation++;
+          session = null;
+        }
+        return { ok: true, body: r.body };
+      };
+      const p = chain.then(run, run);
+      chain = p.catch(() => undefined);
+      return p;
     },
   };
 }
 
 export type ServerStore = ReturnType<typeof createServerStore>;
 
+/** 화면에 보이는 기록의 주인(profile GET의 loginId·sessionTicket). 계정 쓰기를 이 계정에 묶을 때 써요. */
+export type SessionOwner = { loginId: string; sessionTicket: string };
+
+/** GET /api/me/profile 한 번: 200 → 주인(loginId·sessionTicket)과 profile, 401 → logged-out, 그 밖(연결·5xx·형식) → error */
+export async function readSessionOwner(
+  fetchImpl: FetchLike = defaultFetch,
+): Promise<{ kind: 'ok'; owner: SessionOwner; profile: LearnerProfile | null } | { kind: 'logged-out' } | { kind: 'error' }> {
+  try {
+    const r = await requestJson(fetchImpl, 'GET', '/api/me/profile');
+    if (r.status === 401) return { kind: 'logged-out' };
+    const s = parseSession(r);
+    if (!s) return { kind: 'error' };
+    return { kind: 'ok', owner: { loginId: s.loginId, sessionTicket: s.sessionTicket }, profile: s.profile };
+  } catch {
+    return { kind: 'error' };
+  }
+}
+
+export const isSameOwner = (a: SessionOwner, b: SessionOwner): boolean =>
+  a.loginId === b.loginId && a.sessionTicket === b.sessionTicket;
+
 /** 내 정보 '내 AI 구성' 칸이 쓰는 상태: GET /api/me/profile 200 → ready(profile 또는 null), 401 → logged-out, 그 밖 → error */
 export async function meProfileState(
   fetchImpl: FetchLike = defaultFetch,
 ): Promise<{ status: 'ready'; profile: LearnerProfile | null } | { status: 'error' } | { status: 'logged-out' }> {
-  try {
-    const r = await requestJson(fetchImpl, 'GET', '/api/me/profile');
-    if (r.status === 401) return { status: 'logged-out' };
-    const s = parseSession(r);
-    if (!s) return { status: 'error' };
-    return { status: 'ready', profile: s.profile };
-  } catch {
-    return { status: 'error' };
-  }
+  const r = await readSessionOwner(fetchImpl);
+  if (r.kind === 'ok') return { status: 'ready', profile: r.profile };
+  return { status: r.kind };
 }
 
 // ---------- 이관 ----------

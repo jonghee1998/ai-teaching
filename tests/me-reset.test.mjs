@@ -13,7 +13,8 @@ import { STORAGE_KEYS, meProfileState } from '../lib/learner-store.ts';
 import { createProgressStore, meProgressState } from '../lib/progress-store.ts';
 import { confirmAndResetProgress } from '../lib/learner-actions.ts';
 import { MeProgressView, resetMessage } from '../components/MeProgressView.ts';
-import { MeAiConfigView, meAiRows } from '../components/MeAiConfigView.ts';
+import { MeAiConfigView, meAiRows, shouldRefreshAi } from '../components/MeAiConfigView.ts';
+import { createSettingsStore } from '../lib/learner-settings-store.ts';
 import { ME_TEXT } from '../lib/me-account.ts';
 
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
@@ -28,6 +29,8 @@ const MODULES = JSON.parse(src('content/curriculum.json')).map((m) => ({ id: m.i
 
 const T = (d, h = 0) => new Date(Date.UTC(2026, 0, d, h)).toISOString();
 const TICKET_A = 'a'.repeat(64);
+const TICKET_B = 'b'.repeat(64);
+const OWNER_A = { loginId: 'tester1', sessionTicket: TICKET_A };
 
 function memStorage(init = {}) {
   const m = new Map(Object.entries(init).map(([k, v]) => [k, JSON.stringify(v)]));
@@ -112,12 +115,12 @@ test('확인을 취소하면 아무 요청도 보내지 않고 브라우저 기�
   const before = new Map(storage.map);
   const f = loggedInServer();
   const store = createProgressStore({ storage, fetch: f });
-  assert.equal(await confirmAndResetProgress(() => false, store), 'cancelled');
-  assert.equal(await confirmAndResetProgress(async () => false, store), 'cancelled');
+  assert.equal(await confirmAndResetProgress(() => false, store, OWNER_A), 'cancelled');
+  assert.equal(await confirmAndResetProgress(async () => false, store, OWNER_A), 'cancelled');
   assert.equal(
     await confirmAndResetProgress(() => {
       throw new Error('대화상자 오류');
-    }, store),
+    }, store, OWNER_A),
     'cancelled',
   );
   assert.equal(f.calls.length, 0, '요청 없음');
@@ -132,7 +135,7 @@ test('성공: 세션 티켓과 confirm:true로 reset → 브라우저 진도·�
   assert.equal(s0.auth, 'in');
   assert.deepEqual(Object.keys(s0.progress), ['1-1']);
 
-  assert.equal(await confirmAndResetProgress(() => true, store), 'reset');
+  assert.equal(await confirmAndResetProgress(() => true, store, OWNER_A), 'reset');
   const reset = f.calls.filter((c) => c.url === '/api/me/progress/reset');
   assert.equal(reset.length, 1);
   assert.equal(reset[0].method, 'POST');
@@ -167,7 +170,7 @@ test('reset 전에 줄 선 쓰기는 보내지 않고 버림(대기 중 쓰기 �
   await new Promise((r) => setTimeout(r, 0));
   const queued = store.markDone('1-2'); // 첫 쓰기 뒤에 줄 섬
   await new Promise((r) => setTimeout(r, 0));
-  const resetP = confirmAndResetProgress(() => true, store);
+  const resetP = confirmAndResetProgress(() => true, store, OWNER_A);
   gate.resolve();
   assert.equal(await queued, 'dropped', '대기 쓰기는 버려짐');
   await first;
@@ -189,7 +192,7 @@ test('reset이 409 account_mismatch면 대기 중 쓰기를 버리고 브라우�
   });
   const store = createProgressStore({ storage, fetch: f });
   await store.load();
-  const resetP = confirmAndResetProgress(() => true, store);
+  const resetP = confirmAndResetProgress(() => true, store, OWNER_A);
   await new Promise((r) => setTimeout(r, 0));
   const queued = store.markDone('1-2'); // reset 응답을 기다리는 사이 줄 섬
   await new Promise((r) => setTimeout(r, 0));
@@ -208,9 +211,55 @@ test('reset이 409 account_mismatch면 대기 중 쓰기를 버리고 브라우�
     const snap = new Map(st.map);
     const s = createProgressStore({ storage: st, fetch: loggedInServer({ resetOut: () => out }) });
     await s.load();
-    assert.equal(await confirmAndResetProgress(() => true, s), want);
+    assert.equal(await confirmAndResetProgress(() => true, s, OWNER_A), want);
     assert.deepEqual(st.map, snap, `${want}: 브라우저 기록 그대로`);
   }
+});
+
+test('보인 계정에 묶음: A로 진도를 읽은 뒤 다른 탭에서 B로 바뀌면 reset은 A의 티켓으로 가서 409 — B 진도는 그대로', async () => {
+  // 서버: 쿠키 주인이 바뀔 수 있고, reset은 본문 ticket이 지금 쿠키의 티켓과 다르면 409 account_mismatch(아무것도 안 지움)
+  let current = { loginId: 'tester1', ticket: TICKET_A };
+  let bProgressDeleted = false;
+  const f = fakeFetch(async (m, url, body) => {
+    if (url === '/api/auth/me') return meIn;
+    if (url === '/api/me/profile')
+      return [200, { profile: null, progressEpoch: 0, startedAt: null, loginId: current.loginId, sessionTicket: current.ticket }];
+    if (url === '/api/me/progress' && m === 'GET') return [200, { progress: { '1-1': { seenAt: T(1), doneAt: null } }, progressEpoch: 0, startedAt: T(1) }];
+    if (url === '/api/me/progress/reset') {
+      if (body.ticket !== current.ticket) return [409, { error: 'account_mismatch' }];
+      if (current.ticket === TICKET_B) bProgressDeleted = true;
+      return [200, { progressEpoch: 1, startedAt: null }];
+    }
+    return [500, {}];
+  });
+  const shown = await meProgressState(f);
+  assert.equal(shown.status, 'ready');
+  assert.deepEqual(shown.owner, OWNER_A, '화면에 보인 진도의 주인은 A');
+  current = { loginId: 'tester2', ticket: TICKET_B }; // 다른 탭에서 B로 로그인
+  const storage = browserData();
+  const before = new Map(storage.map);
+  const store = createProgressStore({ storage, fetch: f }); // 이 저장소는 아직 세션을 안 읽음(지연 load)
+  assert.equal(await confirmAndResetProgress(() => true, store, shown.owner), 'account-changed');
+  const reset = f.calls.filter((c) => c.url === '/api/me/progress/reset');
+  assert.equal(reset.length, 1);
+  assert.equal(reset[0].body.ticket, TICKET_A, '확인하는 순간 B의 티켓을 새로 얻지 않음');
+  assert.equal(bProgressDeleted, false, 'B의 진도를 지우지 않음');
+  assert.deepEqual(storage.map, before, '브라우저 기록도 그대로');
+});
+
+test('주인을 모르면(읽기 전·실패) 요청 없이 실패 · 진도를 읽는 사이 계정이 바뀌면 error(다시 불러오기)', async () => {
+  const f = loggedInServer();
+  const store = createProgressStore({ storage: memStorage(), fetch: f });
+  assert.equal(await confirmAndResetProgress(() => true, store, null), 'failed');
+  assert.equal(f.calls.length, 0);
+  let n = 0;
+  const g = fakeFetch((m, url) => {
+    if (url === '/api/me/profile')
+      return [200, { profile: null, progressEpoch: 0, startedAt: null, loginId: n++ === 0 ? 'tester1' : 'tester2', sessionTicket: n === 1 ? TICKET_A : TICKET_B }];
+    return [200, { progress: {}, progressEpoch: 0, startedAt: null }];
+  });
+  assert.deepEqual(await meProgressState(g), { status: 'error' });
+  assert.deepEqual(g.calls.map((c) => `${c.method} ${c.url}`), ['GET /api/me/profile', 'GET /api/me/progress', 'GET /api/me/profile']);
 });
 
 test('결과 문구: 성공·실패·계정 바뀜·로그인 풀림(해요체), 취소는 문구 없음', () => {
@@ -223,9 +272,11 @@ test('결과 문구: 성공·실패·계정 바뀜·로그인 풀림(해요체),
 
 // ---------- 컴포넌트 ----------
 test('진도 칸: 초기화 뒤 가짜 응답(빈 진도)을 그대로 — 모든 장 0/전체, 완료 문구와 다시 버튼', async () => {
-  const f = fakeFetch(() => [200, { progress: {}, progressEpoch: 1, startedAt: null }]);
+  const f = fakeFetch((m, url) =>
+    url === '/api/me/profile' ? profileOf(1) : [200, { progress: {}, progressEpoch: 1, startedAt: null }],
+  );
   const state = await meProgressState(f);
-  assert.deepEqual(state, { status: 'ready', progress: {} });
+  assert.deepEqual(state, { status: 'ready', progress: {}, owner: OWNER_A });
   const html = renderToStaticMarkup(
     createElement(MeProgressView, {
       state,
@@ -304,11 +355,45 @@ test('내 AI 구성 칸: 프로필 없음은 고르기 안내, 확인 중 요금
   }
 });
 
+test('내 AI 구성 칸: 상단 시트에서 저장하면 다시 읽음(shouldRefreshAi) — 공유 설정 저장소 알림', async () => {
+  const saved = { level: 'intermediate', ais: [{ ai: 'chatgpt', plan: 'plus' }, { ai: 'claude', plan: 'free' }], updatedAt: T(4) };
+  let serverProfile = PROFILE;
+  const f = fakeFetch((m, url, body) => {
+    if (url === '/api/auth/me') return meIn;
+    if (url === '/api/me/profile' && m === 'GET')
+      return [200, { profile: serverProfile, progressEpoch: 0, startedAt: null, loginId: 'tester1', sessionTicket: TICKET_A }];
+    if (url === '/api/me/profile' && m === 'PUT') {
+      serverProfile = body.profile;
+      return [200, { profile: body.profile }];
+    }
+    return [500, {}];
+  });
+  const store = createSettingsStore({ storage: memStorage(), fetch: f });
+  await store.load();
+  let last = store.getSnapshot();
+  let refreshes = 0;
+  store.subscribe(() => {
+    const next = store.getSnapshot();
+    if (shouldRefreshAi(last, next)) refreshes++;
+    last = next;
+  });
+  assert.equal(await store.save(saved), 'server');
+  assert.equal(refreshes, 1, '저장 알림 한 번에 다시 읽기 한 번');
+  const state = await meProfileState(f);
+  assert.deepEqual(state, { status: 'ready', profile: saved }, '다시 읽으면 새 AI 구성');
+  const html = renderToStaticMarkup(createElement(MeAiConfigView, { state, providers: PROVIDERS }));
+  assert.match(html, /data-me-ai="chatgpt"/);
+  assert.equal(shouldRefreshAi({ status: 'loading', saved }, { status: 'loading', saved: PROFILE }), false, '읽는 중엔 기다림');
+  assert.equal(shouldRefreshAi({ status: 'ready', saved }, { status: 'ready', saved }), false, '같은 값이면 안 읽음');
+  assert.match(src('components/MeAiConfig.tsx'), /sharedSettingsStore\(\)/);
+  assert.match(src('components/MeAiConfig.tsx'), /shouldRefreshAi\(last, next\)/);
+});
+
 test('/me 화면 연결: 두 칸은 클라이언트 컴포넌트, 진도 칸이 확인 흐름(confirmAndResetProgress)을 씀, 탈퇴 API와 별개', () => {
   assert.match(src('components/MeAiConfig.tsx'), /^'use client';/);
   assert.match(src('components/MeAiConfig.tsx'), /meProfileState\(\)/);
   const mp = src('components/MeProgress.tsx');
-  assert.match(mp, /confirmAndResetProgress\(/);
+  assert.match(mp, /confirmAndResetProgress\(\(\) => true, sharedProgressStore\(\), owner\)/);
   assert.match(mp, /read\(\);/);
   assert.doesNotMatch(mp, /\/api\/auth\/me/);
   const route = src('app/api/me/progress/reset/route.ts');

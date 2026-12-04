@@ -15,6 +15,17 @@ export type MeAiState =
   | { status: 'error' }
   | { status: 'logged-out' };
 
+/**
+ * 상단 '내 AI' 시트(공유 설정 저장소)가 바뀐 뒤 이 칸을 다시 읽을지. 저장값(saved)이 다른 값으로 바뀌었고
+ * 저장소가 다 읽은(ready) 상태면 true — 시트에서 저장하면 이 칸도 계정 profile을 새로 읽어요.
+ */
+export function shouldRefreshAi(
+  prev: { status: string; saved: LearnerProfile | null },
+  next: { status: string; saved: LearnerProfile | null },
+): boolean {
+  return next.status === 'ready' && next.saved !== prev.saved;
+}
+
 export type MeAiRow = { ai: string; name: string; plan: string | null; planPending: boolean };
 
 /** 계정 프로필 → 화면 줄(AI 이름·요금제 이름). 'none'은 '아직 안 써 봤어요' 한 줄이에요. */

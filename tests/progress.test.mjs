@@ -264,10 +264,16 @@ test('모듈 진도·홈 단추: 설정 없음 → 시작하기, 설정 있음 �
 
 // ---------- 내 정보 진도 칸 ----------
 test('내 정보 진도 칸: 가짜 /api/me/progress(1-1·1-2 seen, 1-1 done) → 1모듈 2/전체', async () => {
-  const f = fakeFetch((m, url) => (url === '/api/me/progress' ? progressOf(SEEN_TWO) : [404, {}]));
+  const f = fakeFetch((m, url) =>
+    url === '/api/me/progress'
+      ? progressOf(SEEN_TWO)
+      : url === '/api/me/profile'
+        ? [200, { profile: null, progressEpoch: 0, startedAt: null, loginId: 'tester1', sessionTicket: 'a'.repeat(64) }]
+        : [404, {}],
+  );
   const state = await meProgressState(f);
   assert.equal(state.status, 'ready');
-  assert.deepEqual(f.calls.map((c) => `${c.method} ${c.url}`), ['GET /api/me/progress']);
+  assert.deepEqual(f.calls.map((c) => `${c.method} ${c.url}`), ['GET /api/me/profile', 'GET /api/me/progress', 'GET /api/me/profile']);
   const html = renderToStaticMarkup(createElement(MeProgressView, { state, modules: MODULES, lessonIds: LESSON_IDS }));
   assert.match(html, new RegExp(`data-module-progress="1"[^>]*>2/${M1_TOTAL}<`));
   assert.match(html, new RegExp(`1장 레슨 ${M1_TOTAL}개 중 2개를 봤어요`));
