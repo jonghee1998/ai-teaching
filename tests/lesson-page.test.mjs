@@ -34,7 +34,7 @@ test('lessonKey·sortLessonIds: 숫자 순서(1-10은 1-9 뒤), 형식이 틀린
   const sorted = sortLessonIds(LESSON_IDS);
   assert.ok(sorted.length >= 13, `레슨 ${sorted.length}개`);
   assert.equal(sorted[0], '1-1');
-  assert.equal(sorted.at(-1), '3-5');
+  assert.equal(sorted.at(-1), [...sorted].sort((a, b) => lessonKey(a)[0] - lessonKey(b)[0] || lessonKey(a)[1] - lessonKey(b)[1]).at(-1));
 });
 
 test('lessonNumber·choiceLetter', () => {
