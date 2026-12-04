@@ -17,6 +17,10 @@ colors:
   ok: "#126b54"
   ok-soft: "#e6f5f0"
   ai-dot: "#10a37f"
+  diagram-soft: "#f6efe1"
+  diagram-soft-ink: "#8a6a2b"
+  diagram-line: "#9fb2dc"
+  diagram-dash: "#a9bdea"
 typography:
   display:
     fontFamily: "Wanted Sans, system-ui, sans-serif"
@@ -68,6 +72,7 @@ rounded:
   box: "8px"
   sheet: "10px"
   pill: "999px"
+  tile: "14px"
 spacing:
   frame-pad: "32px"
   col-toc: "260px"
@@ -126,6 +131,20 @@ components:
     textColor: "{colors.sheet}"
     rounded: "{rounded.pill}"
     padding: "6px 12px"
+  diagram-box:
+    backgroundColor: "{colors.sheet}"
+    rounded: "{rounded.sheet}"
+    padding: "22px 22px 16px 0"
+  diagram-tile:
+    backgroundColor: "{colors.spot-soft}"
+    textColor: "{colors.spot}"
+    rounded: "{rounded.tile}"
+    size: "54px"
+  diagram-tile-analogy:
+    backgroundColor: "{colors.diagram-soft}"
+    textColor: "{colors.diagram-soft-ink}"
+    rounded: "{rounded.tile}"
+    size: "54px"
 ---
 
 # Design System: AI 전문가 교육자료
@@ -162,6 +181,8 @@ components:
 - **note #fbf6e8 / note-ink #7a5c12** '알아두기' 메모 면과 제목. 본문 글자는 #4a3d1e.
 - **ok #126b54 / ok-soft #e6f5f0** 실습 태그 '무료로 가능'.
 - **ai-dot #10a37f** 내 AI 알약의 점(선택한 AI가 있을 때).
+- **diagram-soft #f6efe1 / diagram-soft-ink #8a6a2b** 도식의 비유 쪽(첫 행) 타일 면과 아이콘.
+- **diagram-line #9fb2dc** 도식 화살표. **diagram-dash #a9bdea** 도식 강조 칸의 점선 테두리.
 
 ## Typography
 
@@ -195,7 +216,7 @@ components:
 
 ## Shapes
 
-- 종이 10px, 상자(요약·메모·프롬프트·퀴즈 선택지) 8px, 작은 버튼 6px, 알약·태그 999px.
+- 종이 10px, 상자(요약·메모·프롬프트·퀴즈 선택지) 8px, 작은 버튼 6px, 알약·태그 999px, 도식 아이콘 타일 14px.
 - 테두리는 1px rule 색 하나. 두꺼운 선이나 한쪽 테두리 강조는 쓰지 않아요.
 - 아이콘은 Phosphor(`@phosphor-icons/core`) 한 벌만. 화면 조작 아이콘은 regular, 설명 도식은 duotone(타일 54px, 모서리 14px). `components/Icon.tsx`가 빌드 때 SVG를 읽어 인라인으로 그려요.
 
@@ -213,6 +234,10 @@ components:
   - ② AI·③ 요금제: 알약 묶음(.seg) — 고르면 먹색 면 + 흰 글자. 요금제는 고른 AI마다 한 줄(AI 이름 150px · 알약, 390에서는 위아래). 데이터의 'TODO(확인 필요)' 표시는 요금제 정보를 확인할 때까지 화면에도 그대로 남겨요(확인 안 된 정보를 단정하지 않기).
   - 끝: '이대로 시작해요' 버튼 + 안내 한 줄. 셋을 다 고르기 전에는 버튼이 못 누르는 상태예요.
   - 실제 입력은 숨긴 라디오·체크박스라 키보드로 고를 수 있고, 포커스 링은 선택지·알약 바깥에 그려요.
+- **Diagram** (`components/Diagram.tsx`, 시안 `docs/design/comp-lesson-diagram.html`): 레슨 `diagram`을 그리는 서버 컴포넌트(JS 없음). `<figure>` 안에 흰 상자(1px rule 테두리, 10px 모서리)와 캡션(.cap, sub 14px, 앞에 먹색 '도식 1.3')을 둬요. 아이콘은 Phosphor duotone 타일(54px, 모서리 14px, 아이콘 34px) + 굵은 이름(Wanted Sans 700 15px) + 작은 설명(12.5px sub). 아이콘은 `aria-hidden`이고 뜻은 글자 라벨로 전해요. 이름 → 파일 경로는 `lib/diagram-icons.ts`, 배치 계산은 `lib/diagram-layout.ts`(둘 다 순수 함수).
+  - **compare**: 데스크톱은 왼쪽 86px 행 이름 칸(faint 12.5px) + 열마다 한 칸(위 비유 = 아래 실제, 사이 '=' faint). 첫 행(비유)은 미색 타일, 나머지 행은 옅은 코발트 타일. 노드 하나라도 `emphasis`인 열은 spot-soft 면 + 1.5px 점선(#a9bdea), 그 안 타일은 흰색. 열 사이에 화살표는 두지 않아요(비교 도식은 순서가 아닌 것도 있어서 — 순서는 flow로). 1023px 이하는 열 하나가 한 줄(비유 = 실제 가로)이 되고, 행 이름은 맨 위 머리줄로 옮겨요. 스크린 리더에는 칸마다 행 이름을 숨은 글자로 붙여요.
+  - **flow**: 데스크톱은 가로 한 줄, 칸 사이 40px에 가는 화살표(Phosphor light `arrow-right`, #9fb2dc). 1023px 이하는 세로 목록(타일 왼쪽 + 글자 오른쪽), 화살표는 아래로 돌려요. `emphasis` 칸은 compare 강조와 같아요. 순서가 있어 `<ol>`이에요.
+  - **layers·cycle**: 전용 배치 전까지 캡션 + 노드 목록(타일 + 글자, 한 줄씩)으로 단순 나열해요.
 - 화면 고정 문구는 모두 `lib/ui-text.ts`에 모으고, `tests/tone.test.mjs`가 해요체인지 검사해요.
 
 ## Do's and Don'ts

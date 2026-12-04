@@ -18,6 +18,11 @@
   --ok: #126b54;
   --ok-soft: #e6f5f0;
   --ai-dot: #10a37f;
+  /* 도식(docs/design/comp-lesson-diagram.html) */
+  --dg-soft: #f6efe1;
+  --dg-soft-ink: #8a6a2b;
+  --dg-line: #9fb2dc;
+  --dg-dash: #a9bdea;
 
   /* 글꼴 (next/font/local이 --font-wanted, --font-pretendard를 채움) */
   --hf: var(--font-wanted), 'Wanted Sans', system-ui, sans-serif;
@@ -37,6 +42,7 @@
   --r-box: 8px;
   --r-btn: 6px;
   --r-pill: 999px;
+  --r-tile: 14px;
   --shadow-sheet: 0 1px 2px rgba(23, 32, 44, 0.05), 0 8px 28px rgba(23, 32, 44, 0.06);
 }
 
@@ -761,5 +767,243 @@ button {
   }
   .tabs [aria-current] {
     color: var(--ink);
+  }
+}
+
+/* ── 아이콘 도식(components/Diagram.tsx). 시안 docs/design/comp-lesson-diagram.html ── */
+.dg-fig {
+  margin: 0 0 40px;
+}
+.dg {
+  margin: 0 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sheet);
+  padding: 22px 22px 16px 0;
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  row-gap: 8px;
+  background: var(--sheet);
+}
+.dg-compare.no-rows,
+.dg-flow,
+.dg-list {
+  grid-template-columns: minmax(0, 1fr);
+  padding-left: 22px;
+}
+.dg-rows {
+  display: grid;
+  grid-template-rows: var(--dg-rows);
+  padding: 10px 0 10px 20px;
+  font: 600 12.5px/1.3 var(--hf);
+  color: var(--faint);
+}
+.dg-rows span {
+  align-self: start;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+}
+.dg-mhead {
+  display: none;
+}
+.dg-grid {
+  display: grid;
+  grid-template-columns: var(--dg-cols);
+  column-gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dg-col {
+  display: grid;
+  grid-template-rows: var(--dg-rows);
+  justify-items: center;
+  text-align: center;
+  border-radius: var(--r-sheet);
+  padding: 10px 4px;
+}
+.dg-col.em,
+.dg-list li.em {
+  background: var(--spot-soft);
+  outline: 1.5px dashed var(--dg-dash);
+  outline-offset: -1px;
+}
+.dg-slot {
+  grid-row: var(--dg-at);
+  align-self: start;
+  width: 100%;
+  display: grid;
+  justify-items: center;
+}
+.dg-eq {
+  grid-row: var(--dg-at);
+  align-self: center;
+  font: 700 16px/1 var(--hf);
+  color: var(--faint);
+}
+.dg-cell {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.dg-txt {
+  display: grid;
+  gap: 4px;
+}
+.dg-cell b {
+  font: 700 15px/1.2 var(--hf);
+  color: var(--ink);
+}
+.dg-cell small {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--sub);
+}
+.dg-ic {
+  width: 54px;
+  height: 54px;
+  border-radius: var(--r-tile);
+  display: grid;
+  place-items: center;
+  color: var(--spot);
+  background: var(--spot-soft);
+}
+.dg-ic svg {
+  width: 34px;
+  height: 34px;
+}
+.dg-col.em .dg-ic,
+.dg-list li.em .dg-ic {
+  background: var(--sheet);
+}
+.dg-ic.soft {
+  color: var(--dg-soft-ink);
+  background: var(--dg-soft);
+}
+.dg-flow .dg-grid {
+  column-gap: 40px;
+}
+.dg-step {
+  position: relative;
+  display: grid;
+}
+.dg-flow .dg-col {
+  grid-template-rows: auto;
+  align-content: start;
+}
+.dg-arr {
+  position: absolute;
+  left: -40px;
+  top: 25px;
+  width: 40px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  color: var(--dg-line);
+}
+.dg-arr svg {
+  width: 24px;
+  height: 24px;
+}
+.dg-list {
+  padding-bottom: 22px;
+}
+.dg-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.dg-list li {
+  border-radius: var(--r-sheet);
+  padding: 8px 10px;
+}
+.dg-list .dg-cell {
+  grid-template-columns: 54px minmax(0, 1fr);
+  justify-items: start;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+}
+.dg-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.cap {
+  margin: 0;
+  font-size: 14px;
+  color: var(--sub);
+}
+.cap b {
+  margin-right: 8px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+@media (max-width: 1023px) {
+  .dg,
+  .dg-compare.no-rows,
+  .dg-flow,
+  .dg-list {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px 12px;
+    margin: 0 0 10px;
+  }
+  .dg-rows {
+    display: none;
+  }
+  .dg-mhead {
+    display: grid;
+    grid-template-columns: var(--dg-mcols);
+    padding: 0 6px 2px;
+    text-align: center;
+    font: 600 12.5px/1.3 var(--hf);
+    color: var(--faint);
+  }
+  .dg-compare .dg-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+  }
+  .dg-compare .dg-col {
+    grid-template-columns: var(--dg-mcols);
+    grid-template-rows: auto;
+    align-items: center;
+    padding: 10px 6px;
+  }
+  .dg-slot,
+  .dg-eq {
+    grid-row: 1;
+    grid-column: var(--dg-at);
+  }
+  .dg-eq {
+    justify-self: center;
+  }
+  .dg-flow .dg-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 28px;
+  }
+  .dg-flow .dg-col {
+    justify-items: stretch;
+    padding: 8px 10px;
+  }
+  .dg-flow .dg-cell {
+    grid-template-columns: 54px minmax(0, 1fr);
+    justify-items: start;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+  }
+  .dg-arr {
+    left: 25px;
+    top: -26px;
+    width: 24px;
+    height: 24px;
+    transform: rotate(90deg);
   }
 }

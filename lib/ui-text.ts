@@ -17,6 +17,10 @@ export const UI_TEXT = {
     progress: '내 진도',
     soon: '곧 열려요',
   },
+  diagram: {
+    /** 도식 캡션 앞 이름. 예: '도식 1.3' */
+    label: '도식',
+  },
   frame: {
     toc: '목차',
     rail: '용어와 실습',
