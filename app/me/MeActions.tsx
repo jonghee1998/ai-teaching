@@ -3,11 +3,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AccountField } from '../../components/AccountField';
 import { ACCOUNT_FLOW_TEXT } from '../../lib/account-flow';
+import { signOutAndClear } from '../../lib/learner-sync';
 import { ME_LOGIN_REDIRECT, ME_TEXT, checkDelete, isSessionGone, meErrorMessage } from '../../lib/me-account';
 import { postJson, sendJson } from '../../lib/post-json';
 
 // 내 정보 화면 아래쪽: 로그아웃 버튼과 회원 탈퇴(비밀번호 다시 확인).
 // 로그아웃·탈퇴가 끝나면 처음 화면으로 가요(쿠키는 API가 지워요).
+// 200을 받은 직후, 이동하기 전에 signOutAndClear가 브라우저의 학습 기록(진도·퀴즈·이관 대기 등)을 지워요.
+// 실패 응답·네트워크 오류면 지우지 않아요.
 
 export function MeActions() {
   const [loggingOut, setLoggingOut] = useState(false);
@@ -19,7 +22,7 @@ export function MeActions() {
     setLoggingOut(true);
     setLogoutError('');
     try {
-      const res = await postJson('/api/auth/logout', {});
+      const res = await signOutAndClear(() => postJson('/api/auth/logout', {}));
       if (res.status === 200) {
         window.location.assign('/');
         return;
@@ -82,7 +85,7 @@ function DeleteForm({ onCancel }: { onCancel: () => void }) {
     }
     setBusy(true);
     try {
-      const res = await sendJson('DELETE', '/api/auth/me', { password });
+      const res = await signOutAndClear(() => sendJson('DELETE', '/api/auth/me', { password }));
       if (res.status === 200) {
         window.location.assign('/');
         return;

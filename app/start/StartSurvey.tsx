@@ -1,15 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import type { AiId, Level, RealAiId } from '../../lib/curriculum';
+import { SAVE_WAIT_MS, saveSurveyProfile, waitThenGo } from '../../lib/learner-sync';
 import { AI_OPTIONS, LEVEL_OPTIONS, UNSURE_LEVEL } from '../../lib/lesson-view';
 import type { Providers } from '../../lib/providers';
 import { aiHasUnverifiedPlan, planDisplayLabel, plansFor, surveyHref, surveyProfile, toggleAi } from '../../lib/survey';
 import { UI_TEXT } from '../../lib/ui-text';
 
 // 첫 설문: ① 내 수준 ② 쓰는 AI(여러 개, 안 써봄은 단독) ③ 고른 AI마다 요금제.
-// 완료 주소는 surveyHref(→ formatAiQuery)로 만들어요. 저장은 4단계.
+// 완료 주소는 surveyHref(→ formatAiQuery)로 만들어요(공유 링크용 쿼리 그대로).
+// 완료를 누르면 saveSurveyProfile이 저장하고(로그인 상태면 계정 — 세션 티켓을 붙여서, 아니면 이 브라우저)
+// SAVE_WAIT_MS까지만 기다린 뒤 첫 레슨(1-1)으로 가요. 로그인 여부는 /api/me/profile 응답으로만 알아요.
 
 type LevelChoice = Level | 'unsure';
 const UNSURE = 'unsure' as const;
@@ -19,11 +22,20 @@ export function StartSurvey({ providers }: { providers: Providers }) {
   const [levelChoice, setLevelChoice] = useState<LevelChoice | null>(null);
   const [ais, setAis] = useState<AiId[]>([]);
   const [plans, setPlans] = useState<Partial<Record<RealAiId, string>>>({});
+  const [saving, setSaving] = useState(false);
 
   const level: Level | null = levelChoice === UNSURE ? UNSURE_LEVEL.value : levelChoice;
   const profile = surveyProfile(ais, plans, providers);
   const href = level && profile ? surveyHref(level, profile) : null;
   const realAis = ais.filter((a): a is RealAiId => a !== 'none');
+
+  function finish(e: MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    if (saving || !level || !profile || !href) return;
+    setSaving(true);
+    const saving$ = saveSurveyProfile({ level, ais: profile.ais, updatedAt: new Date().toISOString() });
+    void waitThenGo(saving$, () => window.location.assign(href), SAVE_WAIT_MS);
+  }
 
   const levelChoices: { key: LevelChoice; label: string; who: string }[] = [
     ...LEVEL_OPTIONS.map((o) => ({ key: o.value as LevelChoice, label: o.label, who: o.who })),
@@ -123,8 +135,8 @@ export function StartSurvey({ providers }: { providers: Providers }) {
 
       <div className="end">
         {href ? (
-          <Link className="btn" href={href}>
-            {t.done}
+          <Link className="btn" href={href} onClick={finish} aria-busy={saving || undefined}>
+            {saving ? t.saving : t.done}
           </Link>
         ) : (
           <button className="btn" type="button" disabled aria-describedby="survey-need">

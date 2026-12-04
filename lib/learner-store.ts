@@ -5,6 +5,7 @@
 //   메모리에 두고 모든 쓰기에 붙여요. 쓰기가 401이나 409 account_mismatch면 그 쓰기와 대기 중 쓰기를 버리고 다시 읽어요.
 // - mergeOnLogin(local, server): 순수 병합 함수(규칙은 아래 주석).
 // - 이관(beginImport → runImport): 로그인·가입·복구 응답을 받은 자리에서 스냅샷을 동기적으로 만들고, 묶음을 차례로 보내요.
+//   소유자 규칙(다른 계정의 기록을 이어받지 않음·지연된 응답이 남의 기록을 지우지 않음)은 각 함수 주석에.
 //   방문 기록(Visits)은 옮기지 않아요(방문 판정은 그 방문이 쓴 저장소 안에서만 써요).
 
 import {
@@ -513,8 +514,10 @@ function withoutPending(data: LearnerData, pending: ImportPending | null): Learn
 
 /**
  * 로그인·가입·복구 응답을 받은 그 자리에서(어떤 await보다 먼저) 부르는 동기 함수.
- * 응답의 user.loginId를 소유자로 고정한 스냅샷 'ait:import-pending'을 만들거나, 같은 소유자의 대기 스냅샷에 새 묶음을 더해요.
- * 다른 소유자의 대기 스냅샷이 있으면 건드리지 않아요(계정 묶기는 다음 단계). ticket·epoch는 runImport가 profile GET 뒤 채워요.
+ * ① 다른 소유자(owner.loginId ≠ loginId)의 대기 스냅샷이 있으면 남은 미이관 기록과 pending을 지우고 끝나요
+ *    (clearLearnerBrowserData — 다른 계정의 기록을 이어받지 않음).
+ * ② 아니면 응답의 user.loginId를 소유자로 고정한 스냅샷 'ait:import-pending'을 만들거나(ticket:null),
+ *    같은 소유자의 대기 스냅샷에 새 묶음을 더해요. ticket·epoch는 runImport가 profile GET 뒤 채워요.
  */
 export function beginImport(
   loginId: string,
@@ -522,7 +525,10 @@ export function beginImport(
 ): ImportPending | null {
   const storage = opts.storage === undefined ? browserStorage() : opts.storage;
   const existing = readImportPending(storage);
-  if (existing && existing.owner.loginId !== loginId) return existing;
+  if (existing && existing.owner.loginId !== loginId) {
+    clearLearnerBrowserData(storage);
+    return null;
+  }
   const data = withoutPending(createBrowserStore(storage).read(), existing);
   const fresh = splitIntoBatches(data, { newId: opts.newId });
   const pending: ImportPending = existing ?? { owner: { loginId, ticket: null }, epoch: null, batches: [] };
@@ -558,6 +564,9 @@ function removeMatching(storage: KeyValueStorage | null, batch: PendingBatch, wi
   }
 }
 
+const sameOwner = (a: ImportPending['owner'] | undefined, b: ImportPending['owner']) =>
+  !!a && a.loginId === b.loginId && a.ticket === b.ticket;
+
 function dropBatch(storage: KeyValueStorage | null, batchId: string): void {
   const now = readImportPending(storage);
   if (!now) return;
@@ -569,14 +578,21 @@ function dropBatch(storage: KeyValueStorage | null, batchId: string): void {
 export type ImportStatus =
   | 'done' // 옮길 것이 없거나 모두 옮김
   | 'logged-out' // 로그인 상태가 아님(그대로 남김)
-  | 'owner-mismatch' // 스냅샷 소유자와 지금 로그인한 계정이 다름(그대로 남김, 다음 단계에서 처리)
+  | 'owner-mismatch' // 스냅샷 소유자와 지금 로그인한 계정이 다름: 남은 미이관 기록과 pending을 지우고 보내지 않음
+  | 'owner-changed' // 보내는 사이 pending의 소유자(loginId·ticket)가 바뀜: 아무것도 지우지 않고 멈춤
   | 'account-mismatch' // 409 account_mismatch(아무것도 지우지 않고 멈춤)
   | 'epoch-reset' // 409 epoch 불일치: 초기화 전 기록이라 대기 묶음과 그 진도·퀴즈 항목을 버림
   | 'retry-later'; // 실패·응답 유실: 지우지 않고 다음에 같은 batchId·같은 내용으로 다시
 
 export type ImportDeps = { storage?: KeyValueStorage | null; fetch?: FetchLike; server?: ServerStore };
 
-/** 대기 중인 이관 묶음을 차례로 보내요. */
+/**
+ * 대기 중인 이관 묶음을 차례로 보내요.
+ * profile GET의 loginId가 pending owner.loginId와 같을 때만 그 sessionTicket으로 owner.ticket을 갈아 끼우고
+ * (epoch·batchId·내용은 그대로, epoch는 비어 있을 때만 채움) 보내요. 다르면 남은 미이관 기록과 pending을 지워요.
+ * 응답을 받아 지우기 직전에는 pending의 owner(loginId·ticket)가 보낸 owner와 아직 같은지 다시 봐요
+ * (지연된 성공 응답이 다른 계정의 새 기록을 지우지 않게).
+ */
 export async function runImport(deps: ImportDeps = {}): Promise<ImportStatus> {
   const storage = deps.storage === undefined ? browserStorage() : deps.storage;
   const fetchImpl = deps.fetch ?? defaultFetch;
@@ -591,33 +607,40 @@ export async function runImport(deps: ImportDeps = {}): Promise<ImportStatus> {
 
   const pending = readImportPending(storage);
   if (!pending || pending.batches.length === 0) return 'done';
-  if (s.loginId !== pending.owner.loginId) return 'owner-mismatch';
-  if (pending.owner.ticket === null) pending.owner.ticket = s.sessionTicket;
+  if (s.loginId !== pending.owner.loginId) {
+    clearLearnerBrowserData(storage);
+    return 'owner-mismatch';
+  }
+  pending.owner.ticket = s.sessionTicket;
   if (pending.epoch === null) pending.epoch = s.progressEpoch;
   writeJson(storage, STORAGE_KEYS.importPending, pending);
-  const { ticket } = pending.owner;
+  const owner = { ...pending.owner };
   const epoch = pending.epoch;
 
   for (const batch of pending.batches) {
+    const before = readImportPending(storage);
+    if (!before) return 'done';
+    if (!sameOwner(before.owner, owner)) return 'owner-changed';
+    if (!before.batches.some((b) => b.batchId === batch.batchId)) continue; // 다른 곳에서 이미 끝낸 묶음
     let r: JsonResult;
     try {
-      r = await requestJson(fetchImpl, 'POST', '/api/me/import', { ...batch, ticket, epoch });
+      r = await requestJson(fetchImpl, 'POST', '/api/me/import', { ...batch, ticket: owner.ticket, epoch });
     } catch {
       return 'retry-later';
     }
+    if (r.status === 409 && r.body?.error === ACCOUNT_MISMATCH) return 'account-mismatch';
+    if (r.status !== 200 && !(r.status === 409 && r.body?.error === EPOCH_MISMATCH)) return 'retry-later';
+    // 지우기 직전: 그사이 다른 계정의 스냅샷으로 바뀌었으면 아무것도 지우지 않아요.
+    const now = readImportPending(storage);
+    if (!now || !sameOwner(now.owner, owner)) return 'owner-changed';
     if (r.status === 200) {
       removeMatching(storage, batch, true);
       dropBatch(storage, batch.batchId);
       continue;
     }
-    if (r.status === 409 && r.body?.error === ACCOUNT_MISMATCH) return 'account-mismatch';
-    if (r.status === 409 && r.body?.error === EPOCH_MISMATCH) {
-      const left = readImportPending(storage);
-      for (const b of left?.batches ?? []) removeMatching(storage, b, false);
-      removeKey(storage, STORAGE_KEYS.importPending);
-      return 'epoch-reset';
-    }
-    return 'retry-later';
+    for (const b of now.batches) removeMatching(storage, b, false);
+    removeKey(storage, STORAGE_KEYS.importPending);
+    return 'epoch-reset';
   }
   return 'done';
 }

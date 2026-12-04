@@ -369,7 +369,7 @@ test('이관 409 epoch 불일치: pending과 해당 진도·퀴즈 항목을 버
   assert.deepEqual(left.quiz, []);
 });
 
-test('이관 409 account_mismatch·소유자 다름: 아무것도 지우지 않고 멈춤', async () => {
+test('이관 409 account_mismatch: 아무것도 지우지 않고 멈춤, 로그인 전(401)도 그대로 남김', async () => {
   const { s } = seeded();
   beginImport('tester1', { storage: s });
   const snap = s.getItem(STORAGE_KEYS.importPending);
@@ -379,17 +379,30 @@ test('이관 409 account_mismatch·소유자 다름: 아무것도 지우지 않�
   assert.equal(JSON.stringify(createBrowserStore(s).read()), data);
   assert.equal(readImportPending(s).batches.length, JSON.parse(snap).batches.length);
 
-  const f2 = fakeFetch((method, url) => (url === '/api/me/profile' ? profileGet('someone2') : [200, {}]));
-  assert.equal(await runImport({ storage: s, fetch: f2 }), 'owner-mismatch');
-  assert.equal(f2.calls.length, 1, '다른 계정이면 import를 보내지 않음');
-  // 다른 소유자의 대기 스냅샷은 덮어쓰지 않음
-  beginImport('someone2', { storage: s });
-  assert.equal(readImportPending(s).owner.loginId, 'tester1');
-  assert.equal(JSON.stringify(createBrowserStore(s).read()), data);
-
   const f3 = fakeFetch(() => [401, { error: 'x' }]);
   assert.equal(await runImport({ storage: s, fetch: f3 }), 'logged-out');
   assert.equal(JSON.stringify(createBrowserStore(s).read()), data);
+  assert.ok(readImportPending(s));
+});
+
+test('이관 소유자 다름: profile GET loginId가 다르면 보내지 않고 남은 미이관 기록·pending을 지움', async () => {
+  const { s } = seeded();
+  beginImport('tester1', { storage: s });
+  const f2 = fakeFetch((method, url) => (url === '/api/me/profile' ? profileGet('someone2') : [200, {}]));
+  assert.equal(await runImport({ storage: s, fetch: f2 }), 'owner-mismatch');
+  assert.equal(f2.calls.length, 1, '다른 계정이면 import를 보내지 않음');
+  assert.equal(readImportPending(s), null);
+  const left = createBrowserStore(s).read();
+  assert.deepEqual([left.progress, left.quiz, left.startedAt], [{}, [], null]);
+});
+
+test('beginImport: 다른 소유자의 대기 스냅샷이 있으면 이어받지 않고 지움(새 스냅샷도 만들지 않음)', () => {
+  const { s } = seeded();
+  beginImport('tester1', { storage: s });
+  assert.equal(beginImport('someone2', { storage: s }), null);
+  assert.equal(readImportPending(s), null);
+  const left = createBrowserStore(s).read();
+  assert.deepEqual([left.progress, left.quiz, left.startedAt], [{}, [], null]);
 });
 
 // ---------- 서버 저장 ----------

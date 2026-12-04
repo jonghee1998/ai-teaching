@@ -15,6 +15,7 @@ import {
   type CodeFlow,
   type SignupField,
 } from '../../lib/account-flow';
+import { IMPORT_WAIT_MS, startAuthImport, waitThenGo, type ImportResult } from '../../lib/learner-sync';
 import { postJson } from '../../lib/post-json';
 import { withNext } from '../../lib/safe-next';
 import { UI_TEXT } from '../../lib/ui-text';
@@ -31,9 +32,12 @@ export function SignupForm({ next }: { next: string }) {
   const formErrorRef = useRef<HTMLParagraphElement>(null);
   const [values, setValues] = useState({ displayName: '', loginId: '', password: '', passwordConfirm: '', agree: false });
 
+  // 응답을 받은 자리에서 시작한 이관(복구 코드 화면을 보는 동안 뒤에서 진행). '확인했어요' 뒤 이동은
+  // 이관을 IMPORT_WAIT_MS까지만 기다리고 그대로 해요.
+  const importing = useRef<Promise<ImportResult> | null>(null);
   const target = redirectTarget(flow);
   useEffect(() => {
-    if (target) window.location.assign(target);
+    if (target) void waitThenGo(importing.current, () => window.location.assign(target), IMPORT_WAIT_MS);
   }, [target]);
 
   function set<K extends keyof typeof values>(key: K, value: (typeof values)[K]) {
@@ -61,6 +65,7 @@ export function SignupForm({ next }: { next: string }) {
         agreeTerms: values.agree,
       });
       if (res.status === 201) {
+        importing.current = startAuthImport(res.body);
         setValues((v) => ({ ...v, password: '', passwordConfirm: '' }));
         setFlow((f) => onSuccess(f, res.body?.recoveryCode, next));
         return;

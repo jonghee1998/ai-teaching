@@ -157,6 +157,16 @@ async function checkStart(page, label) {
 
 const PENDING = '확인 중';
 
+/** 브라우저가 남기는 'Failed to load resource … 401'이 /api/me/* 요청에서 온 것인지 */
+function isLoggedOutSignal(text, url) {
+  if (!/Failed to load resource/.test(text) || !/\b401\b/.test(text) || !url) return false;
+  try {
+    return new URL(url).pathname.startsWith('/api/me/');
+  } catch {
+    return false;
+  }
+}
+
 // 설문 요금제 표시·독립 선택·완료 링크와, 이동한 레슨의 제목·안내·알약을 검사해요.
 // 다른 페이지로 이동하므로 start 스크린샷을 찍은 뒤에 불러요.
 async function checkStartFlow(page, base, label) {
@@ -193,6 +203,16 @@ async function checkStartFlow(page, base, label) {
   const url = new URL(page.url());
   const aiQ = url.searchParams.get('ai') ?? '';
   check(url.searchParams.get('level') === 'beginner' && aiQ.includes('chatgpt:go'), `${label}: 이동 주소 level=beginner, ai에 chatgpt:go (${url.search})`);
+  // 로그인 전(DB 없는 CI에서 /api/me/profile은 401)이라 설문 값은 이 브라우저에 저장돼요.
+  const saved = await page.evaluate(() => {
+    try {
+      return JSON.parse(localStorage.getItem('ait:profile') ?? 'null');
+    } catch {
+      return null;
+    }
+  });
+  const savedAis = (saved?.ais ?? []).map((e) => `${e.ai}:${e.plan ?? ''}`).join(',');
+  check(saved?.level === 'beginner' && savedAis === 'chatgpt:go,gemini:free', `${label}: 설문 값이 브라우저(ait:profile)에 저장됨 (${saved?.level}, ${savedAis})`);
 
   // 이동한 레슨: ChatGPT(Go)·Gemini(무료) 블록
   const blockOf = (name) => page.locator('section.practice .pr-ai', { has: page.locator('h3', { hasText: name }) });
@@ -469,7 +489,10 @@ async function main() {
       // 페이지 콘솔 오류·예외를 모아 페이지마다 '없음'을 확인해요.
       let consoleErrors = [];
       page.on('console', (msg) => {
-        if (msg.type() === 'error') consoleErrors.push(msg.text());
+        if (msg.type() !== 'error') return;
+        // /api/me/*의 401은 '로그인 전'이라는 정해진 신호예요(설문 저장이 이걸 보고 브라우저에 저장). 이것만 오류로 세지 않아요.
+        if (isLoggedOutSignal(msg.text(), msg.location()?.url)) return;
+        consoleErrors.push(msg.text());
       });
       page.on('pageerror', (err) => consoleErrors.push(`pageerror: ${err?.message ?? err}`));
       console.log(`\n${size.name} 넘침 판정 시험`);

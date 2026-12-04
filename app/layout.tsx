@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
+import { ImportRetry } from '../components/ImportRetry';
 import { SITE_NAME } from '../lib/site';
 import './globals.css';
 
@@ -35,7 +36,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko" className={`${wanted.variable} ${pretendard.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <ImportRetry />
+      </body>
     </html>
   );
 }

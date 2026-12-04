@@ -8,7 +8,7 @@ import { UI_TEXT } from '../../lib/ui-text';
 import { StartSurvey } from './StartSurvey';
 
 // 첫 설문(정적). 요금제 목록은 빌드 때 읽어 클라이언트 설문에 넘겨요.
-// 이 페이지는 쿼리를 읽지 않아요. 저장·로그인은 4단계.
+// 이 페이지는 쿼리를 읽지 않아요. 설문 저장은 클라이언트(StartSurvey → lib/learner-sync)가 해요(정적 생성 유지).
 
 export const metadata: Metadata = {
   title: `${UI_TEXT.home.start} · ${SITE_NAME}`,
