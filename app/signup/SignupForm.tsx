@@ -15,6 +15,7 @@ import {
   type CodeFlow,
   type SignupField,
 } from '../../lib/account-flow';
+import { finishAuth } from '../../lib/learner-actions';
 import { postJson } from '../../lib/post-json';
 import { withNext } from '../../lib/safe-next';
 import { UI_TEXT } from '../../lib/ui-text';
@@ -31,9 +32,12 @@ export function SignupForm({ next }: { next: string }) {
   const formErrorRef = useRef<HTMLParagraphElement>(null);
   const [values, setValues] = useState({ displayName: '', loginId: '', password: '', passwordConfirm: '', agree: false });
 
+  // 이관은 응답을 받자마자 뒤에서 시작하고(복구 코드 화면은 그대로), '확인했어요' 뒤 이동할 때 남은 시간만큼만 기다려요.
+  const importing = useRef<Promise<unknown>>(Promise.resolve());
   const target = redirectTarget(flow);
   useEffect(() => {
-    if (target) window.location.assign(target);
+    if (!target) return;
+    void importing.current.then(() => window.location.assign(target));
   }, [target]);
 
   function set<K extends keyof typeof values>(key: K, value: (typeof values)[K]) {
@@ -61,6 +65,7 @@ export function SignupForm({ next }: { next: string }) {
         agreeTerms: values.agree,
       });
       if (res.status === 201) {
+        importing.current = finishAuth(res.body);
         setValues((v) => ({ ...v, password: '', passwordConfirm: '' }));
         setFlow((f) => onSuccess(f, res.body?.recoveryCode, next));
         return;

@@ -8,7 +8,7 @@ import { UI_TEXT } from '../../lib/ui-text';
 import { StartSurvey } from './StartSurvey';
 
 // 첫 설문(정적). 요금제 목록은 빌드 때 읽어 클라이언트 설문에 넘겨요.
-// 이 페이지는 쿼리를 읽지 않아요. 저장·로그인은 4단계.
+// 이 페이지는 쿼리를 읽지 않아요. 설문 저장은 클라이언트(StartSurvey)가 /api/me/profile 응답으로 로그인 여부를 알아서 해요.
 
 export const metadata: Metadata = {
   title: `${UI_TEXT.home.start} · ${SITE_NAME}`,
