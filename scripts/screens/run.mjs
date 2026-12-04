@@ -1,6 +1,6 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 12장. 검사가 하나라도 어긋나면 종료 코드 1.
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 12장 + 시트 2장 + 홈 진도 10장. 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -9,6 +9,8 @@ import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import {
+  HOME_PROGRESS,
+  LESSON_PROGRESS_FLOW,
   LEVEL_KEYS,
   LOGIN_REDIRECTS,
   LONG_NAME_ME,
@@ -29,6 +31,7 @@ import {
   isLoginRedirect,
   layoutDirection,
   levelPath,
+  moduleProgressText,
   normalizeText,
   shotName,
 } from './checks.mjs';
@@ -177,6 +180,21 @@ async function fakeLoggedInProfile(page) {
       contentType: 'application/json',
       body: JSON.stringify({ profile: null, progressEpoch: 0, startedAt: null, loginId: 'sample01', sessionTicket: FAKE_TICKET }),
     });
+  });
+  // 4단계: 로그인 상태의 레슨은 진도를 계정에서 읽고(GET) seen·done·퀴즈를 계정에 써요(POST) — 같은 가짜 로그인으로 200.
+  await page.route((url) => url.pathname === '/api/me/progress' || url.pathname === '/api/me/quiz', (route) => {
+    const req = route.request();
+    const quiz = new URL(req.url()).pathname === '/api/me/quiz';
+    let body;
+    if (req.method() === 'GET') body = quiz ? { quiz: [], progressEpoch: 0 } : { progress: {}, progressEpoch: 0, startedAt: null };
+    else {
+      const sent = JSON.parse(req.postData() || '{}');
+      const now = new Date().toISOString();
+      body = quiz
+        ? { ok: true, added: true, clientId: sent.clientId }
+        : { lessonId: sent.lessonId, previousSeenAt: null, progress: { seenAt: sent.seen ? now : null, doneAt: sent.done ? now : null } };
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
   return puts;
 }
@@ -527,6 +545,192 @@ async function checkSheetFlow(context, base, size, sheetShots) {
   }
 }
 
+const contextOptions = (size) => ({
+  viewport: { width: size.width, height: size.height },
+  isMobile: size.name === 'mobile',
+  hasTouch: size.name === 'mobile',
+});
+
+function collectErrors(page) {
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err?.message ?? err}`));
+  return errors;
+}
+
+const lessonsInModule = (mod) => readdirSync(join(ROOT, 'content/lessons', String(mod))).filter((f) => f.endsWith('.json')).length;
+
+// 홈 '이어서 하기'·모듈 진도(4단계): 경우마다 새 브라우저 컨텍스트(localStorage 따로)에서 열어 확인하고 한 장씩 찍어요.
+// 로그인 경우는 /api/auth/me·/api/me/profile·/api/me/progress를 page.route 가짜 200으로 돌려줘요(DB 없음).
+async function checkHomeProgress(browser, base, size, homeShots) {
+  const H = HOME_PROGRESS;
+  const total1 = lessonsInModule(1);
+  for (const c of H.cases) {
+    const label = `${size.name} 홈 진도: ${c.label}`;
+    console.log(`\n${label}`);
+    const context = await browser.newContext(contextOptions(size));
+    const page = await context.newPage();
+    const errors = collectErrors(page);
+    try {
+      if (c.blocked) {
+        await page.addInitScript(() => {
+          Object.defineProperty(window, 'localStorage', {
+            configurable: true,
+            get() {
+              throw new DOMException('막힌 저장소', 'SecurityError');
+            },
+          });
+        });
+      } else {
+        const seed = {};
+        if (c.local.includes('profile')) seed['ait:profile'] = JSON.stringify(H.saved);
+        if (c.local.includes('progress')) seed['ait:progress'] = JSON.stringify(H.progress);
+        await page.addInitScript((items) => {
+          for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
+        }, seed);
+      }
+      let progressGets = 0;
+      if (c.account) {
+        await page.route((url) => url.pathname === ME_PATH, (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LONG_NAME_ME) }),
+        );
+        await page.route((url) => url.pathname === '/api/me/profile', (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ profile: H.saved, progressEpoch: 0, startedAt: H.progress['1-1'].seenAt, loginId: 'sample01', sessionTicket: FAKE_TICKET }),
+          }),
+        );
+        await page.route((url) => url.pathname === '/api/me/progress', (route) => {
+          progressGets += 1;
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ progress: H.progress, progressEpoch: 0, startedAt: H.progress['1-1'].seenAt }),
+          });
+        });
+      }
+      await page.goto(base + '/', { waitUntil: 'networkidle' });
+      const want = c.want;
+      let matched = true;
+      try {
+        await page.waitForFunction(
+          (w) => {
+            const box = document.querySelector('[data-home-action]');
+            const a = box?.querySelector('a.btn');
+            return box?.getAttribute('data-home-action') === w.action && a?.getAttribute('href') === w.href;
+          },
+          want,
+          { timeout: WAIT_MS },
+        );
+      } catch {
+        matched = false;
+      }
+      await page.waitForTimeout(300); // 늦게 오는 읽기로 바뀌지 않는지 잠깐 더 봐요
+      const got = await page.evaluate(() => {
+        const box = document.querySelector('[data-home-action]');
+        const a = box?.querySelector('a.btn');
+        const m1 = document.querySelector('[data-module-progress="1"] .mprog-n');
+        return {
+          action: box?.getAttribute('data-home-action') ?? null,
+          href: a?.getAttribute('href') ?? null,
+          text: (a?.textContent ?? '').trim(),
+          m1: m1 ? m1.textContent.trim() : null,
+          lines: document.querySelectorAll('[data-module-progress]').length,
+        };
+      });
+      const btnText = want.action === 'start' ? '시작하기' : '이어서 하기';
+      check(
+        matched && got.action === want.action && got.href === want.href && got.text === btnText,
+        `${label}: '${btnText}' → ${want.href} (${got.text} → ${got.href})`,
+      );
+      if (want.m1 === null) {
+        check(got.lines === 0, `${label}: 모듈 진도 줄 없음 (${got.lines}줄)`);
+      } else {
+        const text = moduleProgressText(want.m1, total1);
+        check(got.m1 === text, `${label}: 1모듈 진도 '${text}' (${got.m1})`);
+      }
+      if (c.account) check(progressGets >= 1, `${label}: GET /api/me/progress로 계정 진도를 읽음 (${progressGets}번)`);
+      await noHorizontalScroll(page, size, label);
+      const file = join(OUT, shotName(size.name, c.slug));
+      await page.screenshot({ path: file, fullPage: true });
+      homeShots.push(file);
+      check(errors.length === 0, `${label}: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
+    } catch (err) {
+      fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+// 레슨 진도 흐름(로그인 전, 4단계): 실제 레슨이 뜨면 seen 기록 → 퀴즈 세 문제를 고르면 바로 해설, 세 답일 때 한 번 저장
+// → '다 봤어요'로 done, 목차 완료 표시. 다른 레슨은 첫 렌더만으로 done이 아니고, 키(End)로 끝까지 가면 done.
+async function checkLessonProgress(browser, base, size) {
+  const f = LESSON_PROGRESS_FLOW;
+  const label = `${size.name} 레슨 진도`;
+  console.log(`\n${label}`);
+  const context = await browser.newContext(contextOptions(size));
+  const page = await context.newPage();
+  const errors = collectErrors(page);
+  const stored = (key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), key);
+  const waitStored = async (fn, arg) => {
+    try {
+      await page.waitForFunction(fn, arg, { timeout: WAIT_MS });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  try {
+    await page.goto(base + f.path, { waitUntil: 'networkidle' });
+    const seen = await waitStored((id) => !!JSON.parse(localStorage.getItem('ait:progress') || '{}')[id]?.seenAt, f.lesson);
+    check(seen, `${label}: 실제 레슨이 뜨면 seen 기록 (ait:progress ${f.lesson})`);
+    const visits = await stored('ait:visits');
+    check(Object.keys(visits?.[f.lesson] ?? {}).length === 1, `${label}: 방문(visitId) 하나로 기록`);
+    check(!(await stored('ait:progress'))?.[f.lesson]?.doneAt, `${label}: 첫 렌더만으로는 done 아님`);
+
+    const quiz = readLesson(f.lesson).byLevel.beginner0.quiz;
+    const qs = page.locator('section.quiz .qz');
+    for (let i = 0; i < quiz.length; i++) {
+      await qs.nth(i).locator('button.qz-c').nth(quiz[i].answer).click();
+      const why = await qs.nth(i).locator('.qz-why').count();
+      check(why === 1, `${label}: ${i + 1}번을 고르면 바로 정답·해설`);
+      if (i < quiz.length - 1) check((await stored('ait:quiz')) === null, `${label}: ${i + 1}문제만 답하면 저장 안 함`);
+    }
+    const saved = await waitStored(() => (JSON.parse(localStorage.getItem('ait:quiz') || '[]')).length === 1, null);
+    const q = (await stored('ait:quiz'))?.[0];
+    check(saved && q?.lessonId === f.lesson && q?.correct === quiz.length && q?.total === quiz.length, `${label}: 세 문제를 다 답하면 한 번 저장 (${JSON.stringify(q)})`);
+    const score = await page.locator('.qz-score').innerText();
+    check(score.includes(`${quiz.length}문제 중 ${quiz.length}문제를 맞혔어요`), `${label}: 점수 안내 (${score.trim().slice(0, 40)})`);
+
+    await page.locator('.lesson-end button').click();
+    const done = await waitStored((id) => !!JSON.parse(localStorage.getItem('ait:progress') || '{}')[id]?.doneAt, f.lesson);
+    check(done, `${label}: '다 봤어요'로 done 기록`);
+    const tocDone = await page.locator(`nav.toc li.done[data-lesson="${f.lesson}"], .mtoc-in li.done[data-lesson="${f.lesson}"]`).count();
+    check(tocDone >= 1, `${label}: 목차에 완료 표시 (${tocDone}곳)`);
+    check((await stored('ait:quiz')).length === 1, `${label}: 재렌더로 퀴즈가 다시 저장되지 않음`);
+
+    // 다른 레슨: 첫 렌더만으로는 done이 아니고, 키(End)로 끝까지 가면 done
+    await page.goto(base + '/learn/1-2', { waitUntil: 'networkidle' });
+    await waitStored((id) => !!JSON.parse(localStorage.getItem('ait:progress') || '{}')[id]?.seenAt, '1-2');
+    await page.waitForTimeout(500);
+    check(!(await stored('ait:progress'))?.['1-2']?.doneAt, `${label}: 1-2 첫 렌더만으로는 done 아님`);
+    await page.locator('h1').first().click();
+    await page.keyboard.press('End');
+    const doneByKey = await waitStored((id) => !!JSON.parse(localStorage.getItem('ait:progress') || '{}')[id]?.doneAt, '1-2');
+    check(doneByKey, `${label}: 키로 끝까지 가서 끝 표시가 보이면 done`);
+    await noHorizontalScroll(page, size, label);
+    check(errors.length === 0, `${label}: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
+  } catch (err) {
+    fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+  } finally {
+    await context.close();
+  }
+}
+
 // 로그인이 필요한 화면(/me)에 비로그인으로 가면 로그인 화면으로 옮겨지는지 확인해요.
 // 캡처는 하지 않아요(스크린샷 장수 SIZES.length × PAGES.length에 들어가지 않음).
 async function checkLoginRedirects(context, base, size) {
@@ -638,6 +842,7 @@ async function main() {
   let browser;
   const saved = [];
   const sheetShots = [];
+  const homeShots = [];
   try {
     await waitReady(base, server);
     browser = await chromium.launch();
@@ -683,6 +888,8 @@ async function main() {
       }
       await checkLongName(context, base, size);
       await checkSheetFlow(context, base, size, sheetShots);
+      await checkHomeProgress(browser, base, size, homeShots);
+      await checkLessonProgress(browser, base, size);
       await checkLoginRedirects(context, base, size);
       console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
       await checkAllLessons(page, base, size.name);
@@ -699,6 +906,9 @@ async function main() {
   if (saved.length !== SIZES.length * PAGES.length) fail(`스크린샷 ${SIZES.length * PAGES.length}장이어야 해요(${saved.length}장)`);
   console.log(`'내 AI' 시트 스크린샷 ${sheetShots.length}장`);
   if (sheetShots.length !== SIZES.length) fail(`시트 스크린샷 ${SIZES.length}장이어야 해요(${sheetShots.length}장)`);
+  const homeWant = SIZES.length * HOME_PROGRESS.cases.length;
+  console.log(`홈 진도 스크린샷 ${homeShots.length}장`);
+  if (homeShots.length !== homeWant) fail(`홈 진도 스크린샷 ${homeWant}장이어야 해요(${homeShots.length}장)`);
   if (failures.length > 0) {
     console.log(`\n실패 ${failures.length}개:`);
     for (const f of failures) console.log(`  - ${f}`);

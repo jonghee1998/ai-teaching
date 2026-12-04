@@ -2,12 +2,13 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CopyBlock } from '../../../components/CopyBlock';
 import type { Lesson, Level, Practice } from '../../../lib/curriculum';
-import { aiName, aiPlanUnverified, aiWithPlan, choiceLetter, practiceTags } from '../../../lib/lesson-page';
+import { aiName, aiPlanUnverified, aiWithPlan, practiceTags } from '../../../lib/lesson-page';
 import { levelView, practiceView, type PracticeItem } from '../../../lib/lesson-view';
 import type { Profile, Providers } from '../../../lib/providers';
 import { practiceNoteReasons } from '../../../lib/practice-note';
 import { UI_TEXT } from '../../../lib/ui-text';
 import { displayUnverified } from '../../../lib/unverified';
+import { Quiz } from './Quiz';
 
 // 레슨 본문 중 수준·내 AI에 따라 바뀌는 부분(훅 없음).
 // LessonFromQuery(클라이언트, ?level·?ai)와 page의 Suspense fallback(beginner0·AI 미선택)이 같이 써요.
@@ -20,6 +21,10 @@ export type LessonBodyProps = {
   providers: Providers;
   diagram?: ReactNode;
   summary?: ReactNode;
+  /** 실제 레슨(LessonFromQuery)이면 true: 퀴즈 결과를 저장해요. Suspense 대체 본문은 false(저장 안 함). */
+  live?: boolean;
+  /** 레슨 끝 표시('다 봤어요', 실제 레슨에서만) */
+  end?: ReactNode;
 };
 
 const t = UI_TEXT.lesson;
@@ -114,7 +119,7 @@ function PracticeSection({ practice, profile, providers }: { practice: Practice;
   );
 }
 
-export function LessonBody({ lesson, level, profile, providers, diagram, summary }: LessonBodyProps) {
+export function LessonBody({ lesson, level, profile, providers, diagram, summary, live = false, end }: LessonBodyProps) {
   const v = levelView(lesson, level);
   return (
     <>
@@ -148,33 +153,14 @@ export function LessonBody({ lesson, level, profile, providers, diagram, summary
           <h2 id="quiz-title">{t.quiz}</h2>
           <small>{t.quizCount}</small>
         </div>
-        <p className="pr-hint">{t.quizLater}</p>
-        {v.quiz.map((q, qi) => (
-          <div key={qi} className="qz">
-            <p className="qz-q">
-              <b>{qi + 1}</b>
-              {u(q.q)}
-            </p>
-            <ol>
-              {q.choices.map((c, ci) => (
-                <li key={ci}>
-                  <span className="qz-l" aria-hidden="true">
-                    {choiceLetter(ci)}
-                  </span>
-                  {u(c)}
-                </li>
-              ))}
-            </ol>
-            <details>
-              <summary>{t.quizReveal}</summary>
-              <p>
-                <b>{`${t.quizAnswer} ${choiceLetter(q.answer)}. ${u(q.choices[q.answer] ?? '')}`}</b>
-                {u(q.why)}
-              </p>
-            </details>
-          </div>
-        ))}
+        <Quiz
+          lessonId={lesson.id}
+          level={level}
+          save={live}
+          quiz={v.quiz.map((q) => ({ ...q, q: u(q.q), choices: q.choices.map(u), why: u(q.why) }))}
+        />
       </section>
+      {end}
     </>
   );
 }

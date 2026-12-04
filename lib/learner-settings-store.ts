@@ -100,6 +100,8 @@ export function createSettingsStore(deps: SettingsStoreDeps = {}) {
   }
 
   return {
+    /** 같은 계정 세션(loginId·세션 티켓·epoch)을 진도 저장소(lib/learner-progress-store.ts)도 같이 써요. */
+    server,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
       return () => listeners.delete(listener);

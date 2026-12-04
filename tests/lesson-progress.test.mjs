@@ -1,0 +1,360 @@
+// 4단계: 레슨 진도·퀴즈 채점과 홈·목차·내 정보 진도 연결.
+// - 순수 판단(lib/lesson-progress.ts): 퀴즈 채점·초기화·세 답일 때만 한 번 저장, seen/done 판정, 이어서 하기 대상, 모듈 진도
+// - 진도 저장소(lib/learner-progress-store.ts): 가짜 저장소·가짜 fetch로 로그인 전/뒤 쓰기, 409·401 뒤 다시 읽기
+// - 내 정보 진도 칸(components/MeProgressView.ts): 가짜 /api/me/progress 응답으로 렌더
+// - 화면 파일 소스 검사: seen은 실제 레슨에서만, 퀴즈 clientId는 ref에 고정, 대체 본문은 저장 안 함
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  RESTORE_GRACE_MS,
+  allAnswered,
+  attemptFor,
+  continueTarget,
+  createOnceGate,
+  doneStep,
+  isLessonDone,
+  moduleProgress,
+  pickAnswer,
+  picksFor,
+  progressText,
+  quizKey,
+  quizResultOf,
+  scoreQuiz,
+  startDoneTracker,
+  visitFor,
+} from '../lib/lesson-progress.ts';
+import { createProgressStore, fetchProgress, INITIAL_PROGRESS } from '../lib/learner-progress-store.ts';
+import { createSettingsStore } from '../lib/learner-settings-store.ts';
+import { STORAGE_KEYS } from '../lib/learner-store.ts';
+import { MeProgressView } from '../components/MeProgressView.ts';
+
+const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
+const src = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const T = (d, h = 0) => new Date(Date.UTC(2026, 0, d, h)).toISOString();
+
+function lessonRefs() {
+  const out = [];
+  for (const d of fs.readdirSync(path.join(ROOT, 'content/lessons')).sort()) {
+    for (const f of fs.readdirSync(path.join(ROOT, 'content/lessons', d)).sort()) {
+      if (f.endsWith('.json')) out.push({ id: f.slice(0, -5), module: Number(d) });
+    }
+  }
+  return out.sort((a, b) => a.module - b.module || Number(a.id.split('-')[1]) - Number(b.id.split('-')[1]));
+}
+const LESSONS = lessonRefs();
+const IDS = LESSONS.map((l) => l.id);
+const M1_TOTAL = LESSONS.filter((l) => l.module === 1).length;
+
+// 실제 레슨의 퀴즈(정답 위치가 문제마다 달라요)
+const lesson11 = JSON.parse(src('content/lessons/1/1-1.json'));
+const QUIZ = lesson11.byLevel.beginner.quiz;
+const wrongOf = (q) => (q.answer + 1) % q.choices.length;
+
+let n = 0;
+const seqId = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
+
+// ---------- 퀴즈 ----------
+test('퀴즈 채점: 고르면 바로 맞음/틀림이 정해지고, 한 번 고른 답은 바뀌지 않음', () => {
+  const key = quizKey('1-1', 'beginner');
+  let s = pickAnswer(null, key, QUIZ, 0, QUIZ[0].answer);
+  s = pickAnswer(s, key, QUIZ, 1, wrongOf(QUIZ[1]));
+  assert.deepEqual(scoreQuiz(s.picks, QUIZ), { correct: 1, answered: 2, total: 3 });
+  // 이미 답한 문제를 다시 골라도 그대로
+  const again = pickAnswer(s, key, QUIZ, 1, QUIZ[1].answer);
+  assert.deepEqual(again.picks, s.picks);
+  // 없는 문제·없는 보기는 무시
+  assert.deepEqual(pickAnswer(s, key, QUIZ, 9, 0).picks, s.picks);
+  assert.deepEqual(pickAnswer(s, key, QUIZ, 2, 99).picks, s.picks);
+  assert.deepEqual(pickAnswer(s, key, QUIZ, 2, -1).picks, s.picks);
+});
+
+test('퀴즈 초기화: 레슨이나 수준이 바뀌면 답이 비고 새 clientId, 같은 열쇠면 같은 clientId', () => {
+  const k1 = quizKey('1-1', 'beginner');
+  const s = pickAnswer(null, k1, QUIZ, 0, 0);
+  assert.notEqual(picksFor(s, k1, 3)[0], null);
+  assert.deepEqual(picksFor(s, quizKey('1-1', 'advanced'), 3), [null, null, null], '수준 바뀜');
+  assert.deepEqual(picksFor(s, quizKey('1-2', 'beginner'), 3), [null, null, null], '레슨 바뀜');
+  // 바뀐 열쇠에서 고르면 새 열쇠로 시작
+  const s2 = pickAnswer(s, quizKey('1-1', 'advanced'), QUIZ, 1, 0);
+  assert.deepEqual(s2.picks, [null, 0, null]);
+
+  const a = attemptFor(null, k1, seqId);
+  assert.equal(attemptFor(a, k1, seqId), a, '재렌더에도 같은 시도');
+  const b = attemptFor(a, quizKey('1-1', 'advanced'), seqId);
+  assert.notEqual(b.clientId, a.clientId);
+  assert.notEqual(attemptFor(b, quizKey('1-2', 'advanced'), seqId).clientId, b.clientId);
+});
+
+test('퀴즈 저장: 세 문제를 다 답했을 때만 결과가 생기고, 같은 clientId는 한 번만 보냄(실패하면 같은 id로 다시)', () => {
+  const key = quizKey('1-1', 'beginner');
+  const attempt = attemptFor(null, key, seqId);
+  let s = null;
+  for (let i = 0; i < 2; i++) {
+    s = pickAnswer(s, key, QUIZ, i, QUIZ[i].answer);
+    assert.equal(allAnswered(s.picks, QUIZ), false);
+    assert.equal(quizResultOf(attempt, '1-1', 'beginner', s.picks, QUIZ, T(3)), null, `${i + 1}문제만 답하면 저장 안 함`);
+  }
+  s = pickAnswer(s, key, QUIZ, 2, wrongOf(QUIZ[2]));
+  assert.equal(allAnswered(s.picks, QUIZ), true);
+  const r = quizResultOf(attempt, '1-1', 'beginner', s.picks, QUIZ, T(3));
+  assert.deepEqual(r, { clientId: attempt.clientId, lessonId: '1-1', level: 'beginner', correct: 2, total: 3, at: T(3) });
+  assert.equal(allAnswered([], []), false, '문제가 없으면 저장 안 함');
+
+  const gate = createOnceGate();
+  assert.equal(gate.take(r.clientId), true);
+  assert.equal(gate.take(r.clientId), false, '재렌더로 다시 불러도 한 번');
+  gate.release(r.clientId);
+  assert.equal(gate.take(r.clientId), true, '실패 뒤 다시 기록하기는 같은 clientId로');
+});
+
+// ---------- seen · done ----------
+test('seen 방문: 같은 레슨이면 같은 visitId(재렌더·이중 실행), 레슨이 바뀌면 새 visitId', () => {
+  const v1 = visitFor(null, '1-1', seqId);
+  assert.equal(visitFor(v1, '1-1', seqId), v1);
+  const v2 = visitFor(v1, '1-2', seqId);
+  assert.equal(v2.lessonId, '1-2');
+  assert.notEqual(v2.visitId, v1.visitId);
+});
+
+test('done 판정: 첫 렌더에 끝 표시가 보여도(짧은 화면) 기록 안 함, 그 뒤 사용자 입력이 있으면 한 번 기록', () => {
+  let s = startDoneTracker(0);
+  let r = doneStep(s, { type: 'end', visible: true });
+  assert.equal(r.record, false, '첫 렌더·짧은 화면');
+  r = doneStep(r.state, { type: 'input' });
+  assert.equal(r.record, true, '입력 뒤 끝 표시가 보이는 상태');
+  r = doneStep(r.state, { type: 'end', visible: true });
+  assert.equal(r.record, false, '한 번만');
+  s = r.state;
+  assert.equal(doneStep(s, { type: 'button' }).record, false, '이미 기록했으면 버튼도 다시 안 보냄');
+});
+
+test('done 판정: 뒤로 가기 스크롤 복원(마운트 직후 scroll)으로 끝 표시가 보여도 기록 안 함', () => {
+  let r = doneStep(startDoneTracker(1000), { type: 'scroll', at: 1000 + 50 });
+  r = doneStep(r.state, { type: 'end', visible: true });
+  assert.equal(r.record, false);
+  r = doneStep(r.state, { type: 'scroll', at: 1000 + RESTORE_GRACE_MS - 1 });
+  assert.equal(r.record, false, '복원 시간 안의 scroll은 입력이 아님');
+  // 사용자가 나중에 직접 스크롤하면 그때 기록
+  r = doneStep(r.state, { type: 'scroll', at: 1000 + RESTORE_GRACE_MS + 500 });
+  assert.equal(r.record, true);
+});
+
+test("done 판정: 사용자가 스크롤해 끝 표시까지 오면 기록, '다 봤어요' 버튼은 바로 기록", () => {
+  let r = doneStep(startDoneTracker(0), { type: 'input' });
+  assert.equal(r.record, false, '입력만으로는 기록 안 함');
+  r = doneStep(r.state, { type: 'end', visible: false });
+  assert.equal(r.record, false);
+  r = doneStep(r.state, { type: 'end', visible: true });
+  assert.equal(r.record, true);
+  assert.equal(doneStep(startDoneTracker(0), { type: 'button' }).record, true);
+});
+
+// ---------- 이어서 하기 · 모듈 진도 ----------
+test('이어서 하기: 설정이 없으면 시작하기, 안 봤으면 첫 레슨, 봤으면 가장 최근 seenAt 레슨', () => {
+  assert.deepEqual(continueTarget(false, { '1-2': { seenAt: T(2), doneAt: null } }, IDS), { kind: 'start', href: '/start' });
+  assert.deepEqual(continueTarget(true, {}, IDS), { kind: 'continue', href: '/learn/1-1', lessonId: '1-1' });
+  const p = {
+    '1-1': { seenAt: T(1), doneAt: T(1, 1) },
+    '1-2': { seenAt: T(2), doneAt: null },
+    '1-3': { seenAt: null, doneAt: T(5) },
+  };
+  assert.equal(continueTarget(true, p, IDS).href, '/learn/1-2');
+  // 레슨 목록에 없는 레슨은 고르지 않아요
+  assert.equal(continueTarget(true, { ...p, '9-9': { seenAt: T(9), doneAt: null } }, IDS).href, '/learn/1-2');
+  // 레슨이 하나도 없으면 시작하기
+  assert.equal(continueTarget(true, p, []).kind, 'start');
+});
+
+test("모듈 진도: 본 레슨 수 'n/전체'와 끝낸 레슨 수, 목차 완료 표시는 doneAt", () => {
+  const p = { '1-1': { seenAt: T(1), doneAt: T(1, 1) }, '1-2': { seenAt: T(2), doneAt: null } };
+  const rows = moduleProgress(p, LESSONS);
+  const m1 = rows.find((r) => r.module === 1);
+  assert.deepEqual(m1, { module: 1, seen: 2, done: 1, total: M1_TOTAL });
+  assert.equal(progressText(m1.seen, m1.total), `2/${M1_TOTAL}`);
+  assert.equal(rows.find((r) => r.module === 2).seen, 0);
+  assert.equal(isLessonDone(p, '1-1'), true);
+  assert.equal(isLessonDone(p, '1-2'), false);
+});
+
+// ---------- 진도 저장소 ----------
+function memStorage(init = {}) {
+  const m = new Map(Object.entries(init));
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => void m.set(k, String(v)),
+    removeItem: (k) => void m.delete(k),
+    get: (k) => (m.has(k) ? JSON.parse(m.get(k)) : null),
+  };
+}
+const jsonRes = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+function fakeFetch(route) {
+  const calls = [];
+  const fn = async (url, init) => {
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ url, method: init.method ?? 'GET', body });
+    const [status, out] = await route(init.method ?? 'GET', url, body);
+    return jsonRes(status, out);
+  };
+  fn.calls = calls;
+  return fn;
+}
+const TICKET = 'a'.repeat(64);
+const loggedOut = (method, url) => {
+  if (url === '/api/auth/me') return [200, { user: null }];
+  return [401, { error: '로그인이 필요해요.' }];
+};
+function makeStores(route, storage = memStorage()) {
+  const f = fakeFetch(route);
+  const settings = createSettingsStore({ storage, fetch: f });
+  const store = createProgressStore({ settings, storage, fetch: f });
+  return { f, settings, store, storage };
+}
+
+test('진도 저장소: 로그인 전이면 /api/me/* 없이 브라우저에 seen·done·퀴즈를 쓰고 바로 반영', async () => {
+  const { f, store, storage } = makeStores(loggedOut);
+  assert.deepEqual(store.getServerSnapshot(), INITIAL_PROGRESS);
+  assert.equal(await store.markSeen('1-1', seqId()), 'browser');
+  assert.equal(await store.markDone('1-1'), 'browser');
+  const quiz = { clientId: seqId(), lessonId: '1-1', level: 'beginner', correct: 2, total: 3, at: T(3) };
+  assert.equal(await store.addQuiz(quiz), 'browser');
+  assert.equal(await store.addQuiz(quiz), 'browser');
+  assert.ok(storage.get(STORAGE_KEYS.progress)['1-1'].seenAt);
+  assert.ok(storage.get(STORAGE_KEYS.progress)['1-1'].doneAt);
+  assert.equal(storage.get(STORAGE_KEYS.quiz).length, 1, '같은 clientId는 한 번');
+  assert.ok(store.getSnapshot().progress['1-1'].doneAt);
+  assert.deepEqual([...new Set(f.calls.map((c) => c.url))], ['/api/auth/me']);
+});
+
+test('진도 저장소: localStorage가 막혀도(null) 오류 없이 빈 진도', async () => {
+  const { store } = makeStores(loggedOut, null);
+  const snap = await store.load();
+  assert.equal(snap.status, 'ready');
+  assert.deepEqual(snap.progress, {});
+  assert.equal(await store.markSeen('1-1', seqId()), 'browser');
+});
+
+function loggedInRoute(state) {
+  return (method, url, body) => {
+    if (url === '/api/auth/me') return [200, { user: { loginId: 'tester1', displayName: '테스트' } }];
+    if (url === '/api/me/profile') {
+      return [200, { profile: null, progressEpoch: state.epoch, startedAt: null, loginId: 'tester1', sessionTicket: state.ticket }];
+    }
+    if (url === '/api/me/progress' && method === 'GET') return [200, { progress: state.progress, progressEpoch: state.epoch, startedAt: null }];
+    if (method === 'POST') {
+      if (state.unauth) return [401, { error: '로그인이 필요해요.' }];
+      if (body.ticket !== state.ticket) return [409, { error: 'account_mismatch' }];
+      if (body.epoch !== state.epoch) return [409, { error: 'epoch_mismatch', progressEpoch: state.epoch }];
+      if (url === '/api/me/progress') {
+        const cur = state.progress[body.lessonId] ?? { seenAt: null, doneAt: null };
+        const next = body.seen ? { ...cur, seenAt: T(7) } : { ...cur, doneAt: cur.doneAt ?? T(8) };
+        state.progress[body.lessonId] = next;
+        return [200, { lessonId: body.lessonId, previousSeenAt: cur.seenAt, progress: next }];
+      }
+      if (url === '/api/me/quiz') return [200, { ok: true, added: true, clientId: body.clientId }];
+    }
+    return [404, {}];
+  };
+}
+
+test('진도 저장소: 로그인 상태면 epoch와 세션 티켓을 붙여 POST하고 브라우저에는 쓰지 않음', async () => {
+  const state = { ticket: TICKET, epoch: 3, progress: { '1-1': { seenAt: T(1), doneAt: null } } };
+  const { f, store, storage } = makeStores(loggedInRoute(state));
+  const snap = await store.load();
+  assert.equal(snap.loggedIn, true);
+  assert.equal(snap.progress['1-1'].seenAt, T(1));
+  const visitId = seqId();
+  assert.equal(await store.markSeen('1-2', visitId), 'server');
+  assert.equal(await store.markDone('1-2'), 'server');
+  assert.equal(await store.addQuiz({ clientId: seqId(), lessonId: '1-2', level: 'beginner', correct: 3, total: 3, at: T(3) }), 'server');
+  const posts = f.calls.filter((c) => c.method === 'POST');
+  assert.deepEqual(posts.map((p) => p.url), ['/api/me/progress', '/api/me/progress', '/api/me/quiz']);
+  for (const p of posts) {
+    assert.equal(p.body.ticket, TICKET);
+    assert.equal(p.body.epoch, 3);
+  }
+  assert.equal(posts[0].body.visitId, visitId);
+  assert.equal(posts[0].body.seen, true);
+  assert.equal(posts[1].body.done, true);
+  assert.equal(storage.getItem(STORAGE_KEYS.progress), null);
+  assert.equal(store.getSnapshot().progress['1-2'].doneAt, T(8));
+});
+
+test('진도 저장소: 409 epoch 불일치·account_mismatch·401이면 쓰기를 버리고(브라우저에도 안 씀) 다시 읽음', async () => {
+  for (const change of ['epoch', 'account', 'unauth']) {
+    const state = { ticket: TICKET, epoch: 0, progress: {} };
+    const { f, store, storage } = makeStores(loggedInRoute(state));
+    await store.load();
+    if (change === 'epoch') state.epoch = 1; // 다른 탭에서 초기화
+    if (change === 'account') state.ticket = 'b'.repeat(64); // 다른 계정으로 바뀜
+    if (change === 'unauth') state.unauth = true;
+    const before = f.calls.length;
+    assert.equal(await store.markSeen('1-1', seqId()), 'dropped', change);
+    await store.load();
+    await new Promise((r) => setTimeout(r, 0));
+    const after = f.calls.slice(before);
+    assert.ok(after.some((c) => c.url === '/api/me/progress' && c.method === 'GET'), `${change}: 다시 읽음`);
+    assert.equal(after.filter((c) => c.method === 'POST').length, 1, `${change}: 다시 보내지 않음`);
+    assert.equal(storage.getItem(STORAGE_KEYS.progress), null, `${change}: 브라우저에 안 씀`);
+  }
+});
+
+// ---------- 내 정보 진도 칸 ----------
+test('내 정보 진도 칸: 가짜 /api/me/progress(1-1·1-2 seen, 1-1 done)로 1모듈 진도를 보여 줌', async () => {
+  const f = fakeFetch(() => [
+    200,
+    { progress: { '1-1': { seenAt: T(1), doneAt: T(1, 1) }, '1-2': { seenAt: T(2), doneAt: null } }, progressEpoch: 0, startedAt: T(1) },
+  ]);
+  const r = await fetchProgress(f);
+  assert.equal(r.status, 200);
+  assert.deepEqual(f.calls.map((c) => [c.method, c.url]), [['GET', '/api/me/progress']]);
+  const modules = JSON.parse(src('content/curriculum.json')).map((m) => ({ id: m.id, title: m.title }));
+  const html = renderToStaticMarkup(createElement(MeProgressView, { status: 'ready', progress: r.progress, lessons: LESSONS, modules }));
+  const m1 = /<li data-module-progress="1">(.*?)<\/li>/.exec(html)?.[1] ?? '';
+  assert.ok(m1.includes(`<span class="mprog-n">2/${M1_TOTAL}</span>`), m1);
+  assert.ok(m1.includes('다 본 레슨 1개'), m1);
+  assert.ok(m1.includes(`1장 ${modules[0].title}`), m1);
+  assert.ok(html.includes(`전체 레슨 ${LESSONS.length}개 중 2개를 봤어요. 그중 1개는 끝까지 봤어요.`), html);
+  const m2 = /<li data-module-progress="2">(.*?)<\/li>/.exec(html)?.[1] ?? '';
+  assert.ok(m2.includes('>0/'), m2);
+  // 불러오는 중·실패·빈 진도
+  assert.ok(renderToStaticMarkup(createElement(MeProgressView, { status: 'loading', progress: {}, lessons: LESSONS, modules })).includes('불러오고 있어요'));
+  assert.ok(renderToStaticMarkup(createElement(MeProgressView, { status: 'failed', progress: {}, lessons: LESSONS, modules })).includes('role="alert"'));
+  assert.ok(renderToStaticMarkup(createElement(MeProgressView, { status: 'ready', progress: {}, lessons: LESSONS, modules })).includes('아직 본 레슨이 없어요'));
+});
+
+// ---------- 화면 파일 소스 검사 ----------
+test('레슨: seen은 실제 레슨(LessonFromQuery) 마운트 뒤 visitId(ref)와 함께, 대체 본문은 기록·퀴즈 저장 안 함', () => {
+  const fromQuery = src('app/learn/[lesson]/LessonFromQuery.tsx');
+  assert.match(fromQuery, /useRef<Visit \| null>/);
+  assert.match(fromQuery, /useEffect\(\(\) => \{[\s\S]*markSeen\(visit\.lessonId, visit\.visitId\)/);
+  assert.match(fromQuery, /live end=\{<LessonEnd/);
+  const page = src('app/learn/[lesson]/page.tsx');
+  const fallback = /fallback=\{(<LessonBody[^\n]*?\/>)\}>/.exec(page)?.[1] ?? '';
+  assert.ok(fallback && !fallback.includes('live'), '대체 본문은 live 없음');
+  const body = src('app/learn/[lesson]/LessonBody.tsx');
+  assert.match(body, /save=\{live\}/);
+  assert.match(body, /live = false/);
+});
+
+test('퀴즈 화면: clientId는 ref에 고정, 세 문제를 다 답했을 때(allAnswered)만 저장, 레슨·수준 열쇠로 초기화', () => {
+  const quiz = src('app/learn/[lesson]/Quiz.tsx');
+  assert.match(quiz, /useRef<QuizAttemptId \| null>/);
+  assert.match(quiz, /attemptFor\(attemptRef\.current, key, newUuid\)/);
+  assert.match(quiz, /quizKey\(lessonId, level\)/);
+  assert.match(quiz, /if \(!save \|\| !done\) return;/);
+  assert.match(quiz, /const done = allAnswered\(picks, quiz\)/);
+  assert.match(quiz, /gateRef\.current\.take/);
+});
+
+test("레슨 끝: '다 봤어요' 버튼과 사용자 입력(휠·터치·키·스크롤) 뒤 끝 표시 관찰로만 done", () => {
+  const end = src('app/learn/[lesson]/LessonEnd.tsx');
+  assert.match(end, /IntersectionObserver/);
+  for (const ev of ['wheel', 'touchstart', 'keydown', 'scroll']) assert.ok(end.includes(`'${ev}'`), ev);
+  assert.match(end, /isTrusted/);
+  assert.match(end, /doneStep\(/);
+  assert.match(end, /type: 'button'/);
+});

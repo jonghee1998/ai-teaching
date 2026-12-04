@@ -5,6 +5,7 @@ import { Diagram } from '../../../components/Diagram';
 import { Icon } from '../../../components/Icon';
 import { KeepQueryLink } from '../../../components/KeepQueryLink';
 import { PageFrame } from '../../../components/PageFrame';
+import { TocLesson } from '../../../components/TocLesson';
 import type { Lesson, Module } from '../../../lib/curriculum';
 import type { Term } from '../../../lib/glossary';
 import { loadGlossary, loadLessons, loadModules, loadProviders } from '../../../lib/lesson-files';
@@ -46,14 +47,14 @@ function Toc({ lesson, lessons, modules, firstOf }: { lesson: Lesson; lessons: L
       <p className="ct">{`${chapterLabel(lesson.module)} · ${mod?.title ?? ''}`}</p>
       <ol>
         {inChapter.map((l) => (
-          <li key={l.id} className={l.id === lesson.id ? 'now' : undefined}>
+          <TocLesson key={l.id} lessonId={l.id} now={l.id === lesson.id} mark={<Icon name="check-circle" weight="duotone" />}>
             <b>{lessonNumber(l.id)}</b>
             {l.id === lesson.id ? (
               <span aria-current="page">{l.title}</span>
             ) : (
               <KeepQueryLink href={`/learn/${l.id}`}>{l.title}</KeepQueryLink>
             )}
-          </li>
+          </TocLesson>
         ))}
       </ol>
       {others.length > 0 ? (
