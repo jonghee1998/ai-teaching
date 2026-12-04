@@ -46,7 +46,7 @@
   - `via`는 `none` 블록에서만 쓴다. 다른 블록에 있으면 오류.
 
 ## 실제 레슨의 필수 요소
-실제 레슨 초안(`content/lessons/**`)은 형식상 선택인 것도 갖춰야 한다: **`diagram`**, 그리고 수준마다 네 AI 블록 모두의 **`steps`(비어 있지 않음)·`prompt`**. 이 규칙은 `validateLesson`이 아니라 `tests/lessons.test.mjs`(레슨 파일 테스트)가 검사한다. 이 테스트는 `content/lessons/**/*.json` 전부에 대해 `validateLesson` 오류 0건(용어사전·Phosphor 아이콘 포함), id 전체 유일, 폴더 번호 = `module`, 파일명 = `<id>.json`, 필수 레슨(`REQUIRED_LESSON_IDS`) 존재, 도식 노드 2개 이상, 네 수준 × 네 AI의 `steps`·`prompt` 공백 아님을 확인한다. 또 2-3(환각) 레슨은 네 수준 모두 `practice.material`(지어낸 기준 자료)이 비어 있지 않아야 하고, 3-1·3-2 레슨은 네 수준 × 네 AI의 `prompt`에 나쁜 예와 좋은 예가 함께 있어야 하며 `minPlan:'free'`·`paidOnly` 없음·`none.via`가 있어야 한다. 2·3모듈 레슨의 문장은 해요체여야 한다('합니다·습니다·입니다·됩니다'로 끝나는 문장 금지).
+실제 레슨 초안(`content/lessons/**`)은 형식상 선택인 것도 갖춰야 한다: **`diagram`**, 그리고 수준마다 네 AI 블록 모두의 **`steps`(비어 있지 않음)·`prompt`**. 이 규칙은 `validateLesson`이 아니라 `tests/lessons.test.mjs`(레슨 파일 테스트)가 검사한다. 이 테스트는 `content/lessons/**/*.json` 전부에 대해 `validateLesson` 오류 0건(용어사전·Phosphor 아이콘 포함), id 전체 유일, 폴더 번호 = `module`, 파일명 = `<id>.json`, 필수 레슨(`REQUIRED_LESSON_IDS`) 존재, 도식 노드 2개 이상, 네 수준 × 네 AI의 `steps`·`prompt` 공백 아님을 확인한다. 또 2-3(환각) 레슨은 네 수준 모두 `practice.material`(지어낸 기준 자료)이 비어 있지 않아야 하고, 3모듈 레슨(3-1~3-5)은 네 수준 × 네 AI의 `prompt`에 나쁜 예와 좋은 예가 함께 있어야 한다. 3-1·3-2·3-5는 일반 대화만 쓰므로 `minPlan:'free'`·`paidOnly` 없음이어야 한다(3-1·3-2는 `none.via`도 확인). 3-3(긴 자료)은 네 수준 모두 '지어낸' 표시가 있는 `practice.material`과, `common`에 '예시 자료'를 쓰라는 안내가 있어야 한다. 3-3~3-5에서 `paidOnly` 블록(파일 첨부·메모리·프로젝트처럼 무료 제공이 확실하지 않은 기능)은 `steps`에 `TODO(확인 필요)`가 있어야 하고, 그 수준에는 `freeAlt`와 `none.via`가 있어야 한다. 2·3모듈 레슨의 문장은 해요체여야 한다('합니다·습니다·입니다·됩니다'로 끝나는 문장 금지).
 
 ## 검사가 보장하는 것
 `validateLesson(x, glossaryIds, iconNames?)`는 어떤 입력에도 예외 없이 오류 문장 배열을 돌려준다(빈 배열 = 통과).
