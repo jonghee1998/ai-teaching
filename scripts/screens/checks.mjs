@@ -222,6 +222,39 @@ export function homeFlows(module1Total) {
   ];
 }
 
+/**
+ * 내용 변경 표시 검사(6단계). 크기마다 두 상태를 새 컨텍스트에서 열고 한 장씩 찍어요(로그인 전, localStorage만).
+ * 실제 레슨의 updates 날짜(2026-12-04)보다 이른 진도·startedAt을 넣어요:
+ * - updates-news: 홈 '새 소식' — 1-1만 봤고 시작이 12월 1일 → 그 뒤 추가(added)된 안 본 레슨이 카드로 보여요.
+ * - updates-review: 끝낸 레슨 1-1 — 12월 1일에 보고 끝냄 → 그 뒤 중요 변경(major)이라 '다시 보기 권장'.
+ */
+export const UPDATES_STARTED_AT = '2026-12-01T03:00:00.000Z';
+export const UPDATES_PROGRESS = { '1-1': { seenAt: '2026-12-01T03:00:00.000Z', doneAt: '2026-12-01T03:20:00.000Z' } };
+
+/** 한국 날짜(YYYY-MM-DD) */
+function kstDay(iso) {
+  return new Date(Date.parse(iso) + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/** 실제 레슨 목록에서 홈 '새 소식'에 나와야 할 레슨 id(lib/lesson-updates.ts homeNews와 같은 규칙, 순서 무시) */
+export function expectedNewsIds(lessons, progress, startedAt) {
+  if (!startedAt) return [];
+  const since = kstDay(startedAt);
+  return lessons
+    .filter((l) => !(progress[l.id]?.seenAt || progress[l.id]?.doneAt))
+    .filter((l) => (l.updates ?? []).some((u) => u.level === 'added' && u.date > since))
+    .map((l) => l.id)
+    .sort();
+}
+
+export function updateFlows() {
+  const storage = { 'ait:profile': HOME_SURVEY, 'ait:progress': UPDATES_PROGRESS, 'ait:started-at': UPDATES_STARTED_AT };
+  return [
+    { slug: 'updates-news', label: "홈 '새 소식'", path: '/', storage, expect: { news: true } },
+    { slug: 'updates-review', label: "끝낸 레슨 1-1 '다시 보기 권장'", path: '/learn/1-1', storage, expect: { notice: 'review' } },
+  ];
+}
+
 /** 화면에서 읽은 홈 단추·진도({action, href, module1})가 기대와 같은지 */
 export function homeMatches(got, expect) {
   if (!got || got.action !== expect.action || got.href !== expect.href) return false;

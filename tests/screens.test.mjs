@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import {
   LEVEL_KEYS,
   LOGIN_REDIRECTS,
@@ -14,6 +14,9 @@ import {
   boxInside,
   homeFlows,
   homeMatches,
+  expectedNewsIds,
+  updateFlows,
+  UPDATES_STARTED_AT,
   sheetPlacement,
   documentWidth,
   expectedDirection,
@@ -27,6 +30,7 @@ import {
   shotName,
 } from '../scripts/screens/checks.mjs';
 import { LEVELS } from '../lib/curriculum.ts';
+import { homeNews, lessonNotice } from '../lib/lesson-updates.ts';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -199,6 +203,29 @@ test("'내 AI' 시트 검사: 자리 판정(데스크톱 오른쪽·모바일 �
   const run = read('scripts/screens/run.mjs');
   assert.match(run, /await checkSheetFlow\(context, base, size, sheetShots\)/);
   assert.match(run, /sheetShots\.length !== SIZES\.length/);
+});
+
+test('내용 변경 표시 검사: 두 상태 × 두 크기 = 4장, 실제 콘텐츠로 새 소식·다시 보기 권장이 보이는 값', () => {
+  const flows = updateFlows();
+  assert.deepEqual(flows.map((f) => [f.slug, f.path]), [['updates-news', '/'], ['updates-review', '/learn/1-1']]);
+  assert.equal(new Set(SIZES.flatMap((s) => flows.map((f) => shotName(s.name, f.slug)))).size, 4);
+  const lessons = ['1', '2', '3'].flatMap((m) =>
+    readdirSync(new URL(`../content/lessons/${m}/`, import.meta.url))
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => JSON.parse(read(`content/lessons/${m}/${f}`))),
+  );
+  const { storage } = flows[0];
+  assert.equal(storage['ait:started-at'], UPDATES_STARTED_AT);
+  const want = expectedNewsIds(lessons, storage['ait:progress'], storage['ait:started-at']);
+  assert.deepEqual(want, ['3-3', '3-4', '3-5']);
+  // 화면 검사의 기대값과 lib 판정이 같아요.
+  assert.deepEqual(homeNews(lessons, storage['ait:progress'], storage['ait:started-at']).map((n) => n.lessonId).sort(), want);
+  const l11 = lessons.find((l) => l.id === '1-1');
+  const p = storage['ait:progress']['1-1'];
+  assert.equal(lessonNotice(l11.updates, p.seenAt, !!p.doneAt).kind, 'review');
+  const run = read('scripts/screens/run.mjs');
+  assert.match(run, /await checkUpdateFlows\(browser, base, size, updateShots\)/);
+  assert.match(run, /updateShots\.length !== updateWant/);
 });
 
 test('홈 진도 검사: 다섯 상태(로컬 기록·계정 기록·설정만·설정 없음·저장소 막힘)와 기대 값', () => {

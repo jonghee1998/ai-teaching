@@ -9,6 +9,7 @@ import { SESSION_COOKIE, createSession } from '../../lib/auth/session.ts';
 import { sessionTicket } from '../../lib/auth/ticket.ts';
 import { lessonCatalog } from '../../lib/lesson-catalog.ts';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_QUIZ } from '../../lib/learner-validate.ts';
+import { kstDate, lessonNotice } from '../../lib/lesson-updates.ts';
 import * as profileRoute from '../../app/api/me/profile/route.ts';
 import * as progressRoute from '../../app/api/me/progress/route.ts';
 import * as quizRoute from '../../app/api/me/quiz/route.ts';
@@ -409,6 +410,39 @@ test('방문: 같은 visitId 재시도는 첫 previousSeenAt 그대로, a 커밋
   assert.equal(b.data.previousSeenAt, aSeen, 'b는 a의 seen 시각');
   const a2 = await seen(u, L1, a);
   assert.equal(a2.data.previousSeenAt, a1.data.previousSeenAt, 'b가 끼어도 a는 첫 값 그대로');
+});
+
+test('방문 판정값 회귀(6단계 내용 변경 표시): 같은 visitId 두 번(첫 응답 유실)·새 visitId·A → B → A 재전송', async () => {
+  const u = await makeUser();
+  // 처음 보는 레슨: 같은 visitId로 두 번 보내도(첫 응답 유실 가정) 두 응답 모두 첫 방문 기준(null)
+  const v0 = randomUUID();
+  const f1 = await seen(u, L1, v0);
+  await wait(10);
+  const f2 = await seen(u, L1, v0);
+  assert.equal(f1.status, 200, f1.text);
+  assert.equal(f1.data.previousSeenAt, null);
+  assert.equal(f2.data.previousSeenAt, f1.data.previousSeenAt, '재전송도 첫 방문 기준(null) 유지');
+  const lastSeen = f2.data.progress.seenAt;
+  // 새 visitId: 직전 seen 시각으로 바뀜
+  await wait(10);
+  const a = randomUUID();
+  const a1 = await seen(u, L1, a);
+  assert.equal(a1.data.previousSeenAt, lastSeen, '새 visitId면 바뀜');
+  await wait(10);
+  const a1Lost = await seen(u, L1, a);
+  assert.equal(a1Lost.data.previousSeenAt, a1.data.previousSeenAt, '같은 visitId 두 번 → 이전 값 유지');
+  // A → B → A
+  await wait(10);
+  const b = await seen(u, L1, randomUUID());
+  assert.notEqual(b.data.previousSeenAt, a1.data.previousSeenAt);
+  const a2 = await seen(u, L1, a);
+  assert.equal(a2.data.previousSeenAt, a1.data.previousSeenAt, 'B가 끼어도 A는 첫 값');
+  // 같은 판정값이면 표시 판정도 같아요(레슨 화면은 첫 값을 ref에 고정).
+  const tomorrow = kstDate(new Date(Date.parse(a1.data.previousSeenAt) + 86400000).toISOString());
+  const updates = [{ date: tomorrow, level: 'major', note: '가짜 중요 변경', summary: ['가짜 요약'] }];
+  assert.deepEqual(lessonNotice(updates, a2.data.previousSeenAt, true), lessonNotice(updates, a1.data.previousSeenAt, true));
+  assert.equal(lessonNotice(updates, a1.data.previousSeenAt, true).kind, 'review');
+  assert.deepEqual(lessonNotice(updates, f2.data.previousSeenAt, true), { kind: 'none' }, '처음 본 레슨은 표시 없음');
 });
 
 test('방문: 레슨당 progress_visits 20개 유지(가장 오래된 것부터 지움)', async () => {

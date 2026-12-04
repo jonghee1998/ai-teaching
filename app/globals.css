@@ -1521,6 +1521,139 @@ button {
   background: var(--spot);
 }
 
+/* 내용 변경 표시(6단계): 레슨 '업데이트됨' 작은 표시 · '다시 보기 권장' · 홈 '새 소식' */
+.upd-tag {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  margin: 0 0 22px;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  background: var(--ground);
+  font: 600 13px/1.45 var(--hf);
+  color: var(--sub);
+}
+.upd-tag b {
+  font-weight: 700;
+  color: var(--ink);
+}
+.lesson section.upd-review {
+  margin: 0 0 32px;
+  padding: 20px 24px;
+  border-radius: var(--r-box);
+  background: var(--note);
+  color: #4a3d1e;
+}
+.sheet .upd-review h2 {
+  font: 700 16px/1.4 var(--hf);
+  letter-spacing: 0;
+  color: var(--noteink);
+  margin: 0 0 4px;
+}
+.lesson section .upd-review-lede {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.upd-change + .upd-change {
+  margin-top: 12px;
+}
+.upd-change time {
+  display: block;
+  font: 600 13px/1.4 var(--hf);
+  color: var(--noteink);
+}
+.upd-change ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.upd-change li {
+  margin: 2px 0;
+}
+.news {
+  margin: 0 0 52px;
+  padding: 20px 24px;
+  border-radius: var(--r-box);
+  background: var(--spot-soft);
+}
+.sheet .news h2 {
+  font: 700 14px/1 var(--hf);
+  letter-spacing: 0.01em;
+  color: var(--spot);
+  margin: 0 0 8px;
+}
+.news-lede {
+  margin: 0 0 6px;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+.news ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.news li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 12px 0;
+}
+.news li + li {
+  border-top: 1px solid var(--select);
+}
+.news-what {
+  min-width: 0;
+}
+.news-what b {
+  display: block;
+  font: 700 15.5px/1.45 var(--hf);
+  color: var(--ink);
+}
+.news-what p {
+  margin: 2px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+.news-what time {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.news-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font: 650 14.5px/1.4 var(--hf);
+  color: var(--spot);
+}
+.news-go:hover {
+  text-decoration: underline;
+}
+.news-go svg {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 1023px) {
+  .news {
+    padding: 18px 18px;
+  }
+  .news li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .lesson section.upd-review {
+    padding: 18px 18px;
+  }
+}
+
 /* 용어(데스크톱 패널 · 모바일 본문 끝) */
 .analogy {
   color: var(--text);

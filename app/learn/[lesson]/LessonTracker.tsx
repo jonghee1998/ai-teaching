@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useProgress } from '../../../components/useProgress';
-import { USER_INPUT_EVENTS, createDoneWatcher, createVisitTracker, isDone } from '../../../lib/learning-progress';
-import { newUuid } from '../../../lib/learner-store';
+import { USER_INPUT_EVENTS, createDoneWatcher, isDone } from '../../../lib/learning-progress';
 import type { RecordResult } from '../../../lib/progress-store';
 import { UI_TEXT } from '../../../lib/ui-text';
 
 // 레슨 진도 기록(실제 레슨 = LessonFromQuery 안에서만 그려요. Suspense fallback에는 없어요).
-// - seen: 마운트 뒤 레슨당 한 번. 마운트 때 만든 visitId(ref의 방문 추적기에 고정)와 함께 보내요.
+// - seen: LessonFromQuery의 useLessonVisit이 마운트 뒤 레슨당 한 번, 마운트 때 만든 visitId와 함께 보내요.
 // - done: '다 봤어요' 버튼, 또는 마운트 뒤 사용자 입력(휠·터치·키·스크롤바 누르기)이 있은 다음에
 //   끝 표시(이 칸)가 화면에 새로 들어올 때(첫 렌더·뒤로 가기 스크롤 복원·짧은 화면만으로는 기록 안 함).
 // 저장 실패('failed')·버려짐('dropped')이면 버튼을 다시 누를 수 있어요.
@@ -20,16 +19,6 @@ export function LessonTracker({ lessonId }: { lessonId: string }) {
   const done = isDone(snapshot.progress[lessonId]);
   const doneRef = useRef(done);
   doneRef.current = done;
-
-  const visits = useRef<ReturnType<typeof createVisitTracker> | null>(null);
-  if (!visits.current) visits.current = createVisitTracker(newUuid);
-
-  // seen: 레슨당 한 번(재렌더·Strict 모드 재실행에도 한 번)
-  useEffect(() => {
-    const v = visits.current!;
-    if (!v.takeSeen(lessonId)) return;
-    void store.markSeen(lessonId, v.visitFor(lessonId)).catch(() => undefined);
-  }, [lessonId, store]);
 
   const [state, setState] = useState<{ lessonId: string; value: 'idle' | 'saving' | 'failed' }>({ lessonId, value: 'idle' });
   const status = state.lessonId === lessonId ? state.value : 'idle';

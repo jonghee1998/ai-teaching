@@ -16,7 +16,7 @@
 | `diagram` | 객체(선택) | 공통 아이콘 도식. 아래 '도식' |
 | `byLevel` | 네 수준 모두 | `beginner0`(왕초보)·`beginner`(초보)·`intermediate`(보통)·`advanced`(숙련자) |
 | `terms` | 문자열 배열 | 용어사전 id. 용어사전에 있어야 함 |
-| `updates` | 배열(선택) | `{ date:'YYYY-MM-DD', level:'minor'\|'added'\|'major', note }` — 사소·추가·중요 |
+| `updates` | 배열(선택) | `{ date:'YYYY-MM-DD', level:'minor'\|'added'\|'major', note, summary? }` — 사소·추가·중요. `summary`는 **major일 때 필수**(비어 있지 않은 문자열 1~3줄, 해요체, 바뀐 점 요약), 다른 등급에는 쓰지 않음. 아래 'updates 표시 규칙' |
 
 ### 수준별 내용 `byLevel.<수준>`
 - `explain`: 문단 배열. 수준 차이는 말투가 아니라 내용 깊이로.
@@ -48,9 +48,18 @@
 ## 실제 레슨의 필수 요소
 실제 레슨 초안(`content/lessons/**`)은 형식상 선택인 것도 갖춰야 한다: **`diagram`**, 그리고 수준마다 네 AI 블록 모두의 **`steps`(비어 있지 않음)·`prompt`**. 이 규칙은 `validateLesson`이 아니라 `tests/lessons.test.mjs`(레슨 파일 테스트)가 검사한다. 이 테스트는 `content/lessons/**/*.json` 전부에 대해 `validateLesson` 오류 0건(용어사전·Phosphor 아이콘 포함), id 전체 유일, 폴더 번호 = `module`, 파일명 = `<id>.json`, 필수 레슨(`REQUIRED_LESSON_IDS`) 존재, 도식 노드 2개 이상, 네 수준 × 네 AI의 `steps`·`prompt` 공백 아님을 확인한다. 또 2-3(환각) 레슨은 네 수준 모두 `practice.material`(지어낸 기준 자료)이 비어 있지 않아야 하고, 3모듈 레슨(3-1~3-5)은 네 수준 × 네 AI의 `prompt`에 나쁜 예와 좋은 예가 함께 있어야 한다. 3-1·3-2·3-5는 일반 대화만 쓰므로 `minPlan:'free'`·`paidOnly` 없음이어야 한다(3-1·3-2는 `none.via`도 확인). 3-3(긴 자료)은 네 수준 모두 '지어낸' 표시가 있는 `practice.material`과, `common`에 '예시 자료'를 쓰라는 안내가 있어야 한다. 3-3~3-5에서 `paidOnly` 블록(파일 첨부·메모리·프로젝트처럼 무료 제공이 확실하지 않은 기능)은 `steps`에 `TODO(확인 필요)`가 있어야 하고, 그 수준에는 `freeAlt`와 `none.via`가 있어야 한다. 2·3모듈 레슨의 문장은 해요체여야 한다('합니다·습니다·입니다·됩니다'로 끝나는 문장 금지).
 
+## updates 표시 규칙 (판정: `lib/lesson-updates.ts`)
+- **날짜**: `date`는 한국 시간(Asia/Seoul) 그날 0시로 본다. 비교는 한국 날짜끼리만 하고, 기준 날짜와 **같은 날** 변경은 보이지 않는다.
+- **레슨 화면**: 기준은 이 방문 직전의 방문 시각(서버 progress POST의 `previousSeenAt` 또는 브라우저 방문 기록의 값 — 방문 id별 첫 값). 처음 보는 레슨은 표시 없음. 기준보다 늦은 변경이 여러 개면 가장 높은 등급 하나(minor < added < major)만 표시한다.
+  - major + 이 방문 전에 끝낸(doneAt 있는) 레슨 → **'다시 보기 권장'**과 major들의 `summary`(최신순).
+  - 그 밖(minor·added, 끝내지 않은 레슨의 major) → 작은 **'업데이트됨'** 표시.
+- **홈 '새 소식'**: 기준은 학습 시작 시각 `startedAt`(처음 seen 때 한 번 정함, 재방문으로 밀리지 않음). `startedAt`이 있고, added 날짜가 그 한국 날짜보다 늦고, 그 레슨을 아직 안 본 경우에만 카드로 보인다(최신순). 이미 본 레슨은 레슨 화면 규칙만 따른다.
+- **쓰는 법**: added는 실제로 나중에 추가된 레슨에 git 기록상 추가 날짜로만 넣는다. 사실이 확실하지 않으면 지어내지 말고 `note`·`summary`에 `TODO(확인 필요)`를 남긴다(화면에서는 표시가 지워짐).
+- **지금 들어 있는 값(2026-12-04)**: 1-1 minor(1모듈 말투 통일, 실제 변경)·major(화면 확인용 예시 — 실제 내용 변경 없음을 문구에 밝히고 `TODO(확인 필요)`; 날짜가 레슨 공개일이라 실제 학습자에게는 보이지 않음 — 실제 중요 변경이 생기면 바꿈), 3-3·3-4·3-5 added(git 기록상 마지막에 추가된 레슨, 2026-12-04).
+
 ## 검사가 보장하는 것
 `validateLesson(x, glossaryIds, iconNames?)`는 어떤 입력에도 예외 없이 오류 문장 배열을 돌려준다(빈 배열 = 통과).
-- 보장: 위 필드의 존재·타입, summary 3줄, 네 수준, byAi 네 키, quiz 3개·kind 하나씩·answer 범위·보기 수·중복·금지 보기·why 길이, `misconception`·`practice.check` 공백 금지, 숙련자 `selfCheck` 2개 이상, 유료 실습의 `freeAlt`, `none.via` 값과 via AI가 `paidOnly`일 때 `none.paidOnly`, `terms`가 용어사전에 있음, id와 module 일치, diagram 형식.
+- 보장: 위 필드의 존재·타입, summary 3줄, 네 수준, byAi 네 키, quiz 3개·kind 하나씩·answer 범위·보기 수·중복·금지 보기·why 길이, `misconception`·`practice.check` 공백 금지, 숙련자 `selfCheck` 2개 이상, 유료 실습의 `freeAlt`, `none.via` 값과 via AI가 `paidOnly`일 때 `none.paidOnly`, `terms`가 용어사전에 있음, id와 module 일치, diagram 형식, updates의 date 형식·level·note, major의 summary 1~3줄(없음·빈 배열·4줄 이상·빈 줄이면 오류)과 major가 아닌 항목의 summary 금지.
 - **아이콘 존재 검사는 `iconNames`를 넘겼을 때만** 한다. `lib/`는 `node_modules`를 읽지 않으므로, `npm test`(CI)에서 `tests/helpers/icons.mjs`가 설치된 `@phosphor-icons/core`로 이름 집합을 만들어 넘긴다.
 - 보장하지 않음: 내용의 정확성·퀴즈 품질(정의 암기 금지, 그럴듯한 오답) — 사람 검토와 CONTENT_GUIDE로 본다.
 
