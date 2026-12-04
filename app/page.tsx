@@ -73,6 +73,11 @@ export default function Home() {
     >
       <h1>{SITE_NAME}</h1>
       <p className="lede">{t.lede}</p>
+      <p className="about-link">
+        <Link className="textlink" href="/about">
+          {t.aboutLink}
+        </Link>
+      </p>
       <HomeStart lessonIds={lessonIds} titles={titles} arrow={<Icon name="arrow-right" />} />
       <HomeNews lessons={newsLessons} titles={titles} arrow={<Icon name="caret-right" />} />
 

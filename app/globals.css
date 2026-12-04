@@ -526,6 +526,37 @@ button {
 .block .hint:last-child {
   margin-bottom: 0;
 }
+/* 소개 페이지(app/about): 한 열 .page·.block을 그대로 쓰고 제목 크기만 맞춰요. */
+.about .block h2,
+.about .block h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 750 19px/1.4 var(--hf);
+  color: var(--ink);
+  margin: 0 0 10px;
+}
+.about .block .hint {
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+.about .block .hint:last-child {
+  margin-bottom: 0;
+}
+.about-sec {
+  font: 750 24px/1.35 var(--hf);
+  color: var(--ink);
+  margin: 40px 0 14px;
+}
+.about .start {
+  margin: 0;
+}
+/* 홈 한 줄 소개 아래 '소개' 링크 */
+.about-link {
+  margin: -18px 0 28px;
+}
 .choices {
   display: grid;
   gap: 10px;
@@ -816,6 +847,10 @@ button {
   }
   .page h1 {
     font-size: 28px;
+  }
+  .about-sec {
+    font-size: 21px;
+    margin-top: 32px;
   }
   .block {
     padding: 22px 18px;

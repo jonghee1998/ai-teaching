@@ -40,6 +40,7 @@ export const PAGES = [
   // 계정 화면은 DB 없이 보이는 '입력 폼 상태'만 찍어요(복구 코드 표시 상태는 API·DB가 필요).
   { slug: 'signup', path: '/signup', account: 'signup' },
   { slug: 'login', path: '/login', account: 'login' },
+  { slug: 'about', path: '/about' },
 ];
 
 /**

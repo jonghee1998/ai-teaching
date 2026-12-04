@@ -1,6 +1,6 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 12장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*).
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 14장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*).
 // 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
@@ -152,6 +152,16 @@ async function ledeShows(page, text) {
 async function checkHome(page, label) {
   const n = await page.locator('section.modules > ol > li').count();
   check(n === 10, `${label}: 홈 모듈 항목 10개 (${n}개)`);
+  const about = await page.locator('main a[href="/about"]').count();
+  check(about === 1, `${label}: 소개 페이지 링크 (${about}개)`);
+}
+
+async function checkAbout(page, label) {
+  // 앞 페이지(설문)에서 저장한 설정이 남아 있을 수 있어 '시작하기'·'이어서 하기' 둘 다 받아요.
+  const start = await page.locator('main a.btn[data-home-action]').count();
+  const blocks = await page.locator('main.about section.block').count();
+  check(start === 1, `${label}: 소개 페이지 '시작하기'·'이어서 하기' (${start}개)`);
+  check(blocks === 6, `${label}: 소개 페이지 블록 6개 (${blocks}개)`);
 }
 
 async function checkStart(page, label) {
@@ -907,6 +917,7 @@ async function main() {
         await noHorizontalScroll(page, size, label);
         if (p.slug === 'home') await checkHome(page, label);
         if (p.slug === 'start') await checkStart(page, label);
+        if (p.slug === 'about') await checkAbout(page, label);
         if (p.account) await checkAccountForm(page, label, p.account);
         if (p.lesson === '3-1') await checkLesson31(page, label, size.name);
         if (p.lesson === '1-3') {
