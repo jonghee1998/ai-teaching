@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { FeedbackButton } from '../../components/FeedbackButton';
 import { HomeStart } from '../../components/HomeProgress';
 import { Icon } from '../../components/Icon';
 import { SiteHeader } from '../../components/SiteHeader';
@@ -68,9 +69,9 @@ export default function AboutPage() {
           <h2 id="about-contact">{ABOUT.contact.heading}</h2>
           <p className="hint">
             {ABOUT.contact.before}
-            <a className="textlink" href="#feedback">
+            <FeedbackButton entry="inline" className="textlink linkbtn">
               {ABOUT.contact.link}
-            </a>
+            </FeedbackButton>
             {ABOUT.contact.after}
           </p>
         </section>
