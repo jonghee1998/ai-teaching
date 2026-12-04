@@ -9,6 +9,8 @@ import { ME_LOGIN_REDIRECT, ME_TEXT } from '../../lib/me-account';
 import { currentUser } from '../../lib/server-session';
 import { UI_TEXT } from '../../lib/ui-text';
 import { MeActions } from './MeActions';
+import { SaveUnavailable } from '../../components/SaveUnavailable';
+import { isSaveAvailable } from '../../lib/save-availability';
 
 // 내 정보 화면(시안 docs/design/comp-account-me-d.png). 로그인이 필요해요.
 // 쿠키가 없으면 DB에 닿지 않고 바로 /login?next=/me로 보내요(lib/server-session.ts).
@@ -23,6 +25,8 @@ export const metadata: Metadata = {
 };
 
 export default async function MePage() {
+  // DB가 없으면(DATABASE_URL 없음) 폼 대신 '저장 기능 준비 중' 안내만 보여요(세션도 읽지 않음).
+  if (!isSaveAvailable()) return <SaveUnavailable />;
   const user = await currentUser();
   if (!user) redirect(ME_LOGIN_REDIRECT);
   const modules = loadModules().map((m) => ({ id: m.id, title: m.title }));
