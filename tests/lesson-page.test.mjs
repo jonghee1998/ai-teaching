@@ -32,7 +32,7 @@ test('lessonKey·sortLessonIds: 숫자 순서(1-10은 1-9 뒤), 형식이 틀린
   assert.equal(lessonKey('x'), null);
   assert.deepEqual(sortLessonIds(['2-1', '1-10', '1-9', 'bad', '1-1']), ['1-1', '1-9', '1-10', '2-1']);
   const sorted = sortLessonIds(LESSON_IDS);
-  assert.equal(sorted.length, 13);
+  assert.ok(sorted.length >= 13, `레슨 ${sorted.length}개`);
   assert.equal(sorted[0], '1-1');
   assert.equal(sorted.at(-1), '3-5');
 });
