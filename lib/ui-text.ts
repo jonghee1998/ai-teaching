@@ -169,9 +169,11 @@ export const UI_TEXT = {
     newsOpen: '읽어 보기',
   },
   home: {
-    lede: '코딩을 몰라도 AI를 자유자재로 쓰는 법을 배우는 곳이에요.',
+    /** 한 줄 소개. 소개 페이지(lib/about-text.ts ABOUT.lede)도 같은 문장을 써요. */
+    lede: '코딩을 몰라도 괜찮아요. 내가 쓰는 AI와 요금제에 맞춰, AI를 쓰는 법을 원리부터 차근차근 배워요.',
     start: '시작하기',
-    startNote: '내 수준과 쓰는 AI를 고르면, 거기에 맞춰 설명과 실습을 보여 드려요. 1분이면 돼요.',
+    startNote: '내 수준과 쓰는 AI·요금제를 고르면, 거기에 맞춰 설명과 실습을 보여 드려요.',
+    aboutLink: '이 사이트가 어떤 곳인지 알아봐요',
     continue: '이어서 하기',
     seenSuffix: '봤어요',
     modulesTitle: '배울 순서',

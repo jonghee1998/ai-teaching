@@ -21,9 +21,9 @@ test('app/page.tsx는 lib/site의 SITE_NAME을 <h1>에 쓰고 하드코딩이 �
   assert.ok(!src.includes(NAME));
 });
 
-test('app/layout.tsx는 lib/site의 SITE_NAME을 metadata.title에 쓰고 하드코딩이 없다', () => {
+test('app/layout.tsx는 lib/site의 SITE_NAME을 metadata.title(기본값·틀)에 쓰고 하드코딩이 없다', () => {
   const src = read('app/layout.tsx');
   assert.ok(importsSiteName(src));
-  assert.match(src, /title:\s*SITE_NAME/);
+  assert.match(src, /title:\s*\{\s*default:\s*SITE_NAME,\s*template:\s*TITLE_TEMPLATE\s*\}/);
   assert.ok(!src.includes(NAME));
 });

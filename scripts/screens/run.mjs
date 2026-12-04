@@ -1,6 +1,6 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 12장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*).
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 14장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*).
 // 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
@@ -35,10 +35,25 @@ import {
   layoutDirection,
   levelPath,
   normalizeText,
+  screensDatabaseUrl,
   shotName,
 } from './checks.mjs';
+import {
+  A11Y_EXTRA_PAGES,
+  BUDGET,
+  FOCUS_TABS,
+  collectA11y,
+  contrastFailures,
+  focusState,
+  focusVisible,
+  headingProblems,
+  kb,
+} from './a11y.mjs';
+import { gzipSync } from 'node:zlib';
 
 const ROOT = process.cwd();
+// --quality: 접근성·성능 점검만 돌려요(개발 중 빠르게 보기). CI는 플래그 없이 전부 돌려요.
+const QUALITY_ONLY = process.argv.includes('--quality');
 const OUT = resolve(ROOT, process.env.SCREENS_DIR || '.screens');
 const WAIT_MS = 15000;
 
@@ -71,6 +86,9 @@ function startServer(port) {
   const bin = join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next');
   const child = spawn(process.execPath, [bin, 'start', '-p', String(port), '-H', '127.0.0.1'], {
     cwd: ROOT,
+    // 계정 화면은 DATABASE_URL이 없으면 '저장 기능 준비 중' 안내로 바뀌어요(lib/save-availability.ts).
+    // 입력 폼 상태를 찍으려고 연결되지 않는 자리 표시 주소를 넘겨요 — 화면 검사는 세션 쿠키를 쓰지 않아 DB에 닿지 않아요.
+    env: { ...process.env, DATABASE_URL: screensDatabaseUrl(process.env) },
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: process.platform !== 'win32',
   });
@@ -152,6 +170,16 @@ async function ledeShows(page, text) {
 async function checkHome(page, label) {
   const n = await page.locator('section.modules > ol > li').count();
   check(n === 10, `${label}: 홈 모듈 항목 10개 (${n}개)`);
+  const about = await page.locator('main a[href="/about"]').count();
+  check(about === 1, `${label}: 소개 페이지 링크 (${about}개)`);
+}
+
+async function checkAbout(page, label) {
+  // 앞 페이지(설문)에서 저장한 설정이 남아 있을 수 있어 '시작하기'·'이어서 하기' 둘 다 받아요.
+  const start = await page.locator('main a.btn[data-home-action]').count();
+  const blocks = await page.locator('main.about section.block').count();
+  check(start === 1, `${label}: 소개 페이지 '시작하기'·'이어서 하기' (${start}개)`);
+  check(blocks === 6, `${label}: 소개 페이지 블록 6개 (${blocks}개)`);
 }
 
 async function checkStart(page, label) {
@@ -786,6 +814,91 @@ async function checkLoginRedirects(context, base, size) {
   await page.close();
 }
 
+// ── 접근성(4단계 공개 전 마무리) ──
+// 페이지마다 lang·제목 순서·그림 대체 텍스트·컨트롤 이름·글자 대비를 재고, Tab으로 옮겨 다니며 포커스 표시를 봐요.
+// 새 페이지(깨끗한 상태)로 열어 다른 검사와 섞이지 않게 해요. 캡처는 하지 않아요.
+async function checkA11y(context, base, size) {
+  const paths = [...PAGES.map((p) => p.path), ...A11Y_EXTRA_PAGES];
+  for (const path of paths) {
+    const label = `${size.name} ${path} (접근성)`;
+    console.log(`\n${label}`);
+    const page = await context.newPage();
+    try {
+      await page.goto(base + path, { waitUntil: 'networkidle' });
+      const r = await page.evaluate(collectA11y);
+      check(r.lang === 'ko', `${label}: html lang="ko" (${r.lang || '없음'})`);
+      check(r.title.trim().length > 0, `${label}: 문서 제목 있음`);
+      const hp = headingProblems(r.headings.map((h) => h.level));
+      check(hp.length === 0, `${label}: 제목 순서 (${r.headings.map((h) => 'h' + h.level).join(' ')})${hp.length ? ' — ' + hp.join(', ') : ''}`);
+      check(r.images.length === 0, `${label}: 그림·아이콘 대체 텍스트${r.images.length ? ' — ' + r.images.slice(0, 3).join(' | ') : ''}`);
+      check(r.unnamed.length === 0, `${label}: 버튼·링크·입력 이름${r.unnamed.length ? ' — 이름 없음: ' + r.unnamed.slice(0, 5).join(', ') : ''}`);
+      const low = contrastFailures(r.samples);
+      check(
+        low.length === 0,
+        `${label}: 글자 대비 ${r.samples.length}곳${low.length ? ' — 미달: ' + low.slice(0, 6).map((f) => `${f.where} '${f.text}' ${f.ratio}:1<${f.need}`).join(' | ') : ''}`,
+      );
+      // 포커스 표시: 맨 위부터 Tab을 눌러 포커스가 간 요소마다 바깥선·그림자가 보이는지
+      const misses = [];
+      let moved = 0;
+      for (let i = 0; i < FOCUS_TABS; i++) {
+        await page.keyboard.press('Tab');
+        const st = await page.evaluate(focusState);
+        if (!st) continue;
+        moved++;
+        if (!st.candidates.some(focusVisible)) misses.push(`${st.where} '${st.label}'`);
+      }
+      check(moved > 0 && misses.length === 0, `${label}: 키보드 포커스 보임 (Tab ${moved}번)${misses.length ? ' — 안 보임: ' + [...new Set(misses)].slice(0, 5).join(', ') : ''}`);
+    } catch (err) {
+      fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+    }
+    await page.close();
+  }
+}
+
+// ── 성능 ──
+// 첫 화면 요청 수: 크기마다 새 컨텍스트(캐시 없음)로 PAGES를 열고 networkidle까지 요청을 세요.
+async function checkFirstLoad(browser, base, size) {
+  const rows = [];
+  for (const p of PAGES) {
+    const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.name === 'mobile', hasTouch: size.name === 'mobile' });
+    const page = await context.newPage();
+    let count = 0;
+    page.on('request', () => count++);
+    try {
+      await page.goto(base + p.path, { waitUntil: 'networkidle' });
+      check(count <= BUDGET.firstLoadRequests, `${size.name} ${p.path}: 첫 화면 요청 ${count}개 (예산 ${BUDGET.firstLoadRequests}개)`);
+      rows.push(`${p.slug} ${count}개`);
+    } catch (err) {
+      fail(`${size.name} ${p.path}: 첫 화면 요청 확인 실패 (${err?.message ?? err})`);
+    }
+    await context.close();
+  }
+  console.log(`  ${size.name} 첫 화면 요청: ${rows.join(', ')}`);
+}
+
+// 레슨 HTML 크기: 레슨 전부를 쿼리 없이 받아 압축 전·gzip 크기를 재요(브라우저 없이 한 번만).
+async function checkLessonHtml(base) {
+  let maxRaw = { id: '', bytes: 0 };
+  let maxGz = { id: '', bytes: 0 };
+  let over = 0;
+  const lessons = allLessons();
+  for (const l of lessons) {
+    const res = await fetch(`${base}/learn/${l.id}`, { headers: { 'accept-encoding': 'identity' } });
+    const body = Buffer.from(await res.arrayBuffer());
+    const gz = gzipSync(body).length;
+    if (body.length > maxRaw.bytes) maxRaw = { id: l.id, bytes: body.length };
+    if (gz > maxGz.bytes) maxGz = { id: l.id, bytes: gz };
+    if (!res.ok || kb(body.length) > BUDGET.lessonHtmlKb || kb(gz) > BUDGET.lessonGzipKb) {
+      over++;
+      fail(`레슨 ${l.id} HTML: ${res.status}, ${kb(body.length)}KB (gzip ${kb(gz)}KB) — 예산 ${BUDGET.lessonHtmlKb}KB (gzip ${BUDGET.lessonGzipKb}KB)`);
+    }
+  }
+  check(
+    over === 0,
+    `레슨 HTML ${lessons.length}개 크기 예산 안 — 가장 큰 것 ${maxRaw.id} ${kb(maxRaw.bytes)}KB, gzip 가장 큰 것 ${maxGz.id} ${kb(maxGz.bytes)}KB`,
+  );
+}
+
 function allLessons() {
   const dir = join(ROOT, 'content/lessons');
   const out = [];
@@ -881,7 +994,20 @@ async function main() {
   try {
     await waitReady(base, server);
     browser = await chromium.launch();
+    console.log('\n레슨 HTML 크기');
+    await checkLessonHtml(base);
     for (const size of SIZES) {
+      console.log(`\n${size.name} 첫 화면 요청 수`);
+      await checkFirstLoad(browser, base, size);
+      const a11yContext = await browser.newContext({
+        viewport: { width: size.width, height: size.height },
+        isMobile: size.name === 'mobile',
+        hasTouch: size.name === 'mobile',
+      });
+      await checkA11y(a11yContext, base, size);
+      await a11yContext.close();
+    }
+    for (const size of QUALITY_ONLY ? [] : SIZES) {
       const context = await browser.newContext({
         viewport: { width: size.width, height: size.height },
         isMobile: size.name === 'mobile',
@@ -907,6 +1033,7 @@ async function main() {
         await noHorizontalScroll(page, size, label);
         if (p.slug === 'home') await checkHome(page, label);
         if (p.slug === 'start') await checkStart(page, label);
+        if (p.slug === 'about') await checkAbout(page, label);
         if (p.account) await checkAccountForm(page, label, p.account);
         if (p.lesson === '3-1') await checkLesson31(page, label, size.name);
         if (p.lesson === '1-3') {
@@ -938,6 +1065,12 @@ async function main() {
     cleanup();
   }
 
+  if (QUALITY_ONLY) {
+    // 접근성·성능만 돌렸으니 스크린샷 장수는 보지 않아요.
+    if (failures.length > 0) process.exitCode = 1;
+    console.log(failures.length ? `\n실패 ${failures.length}개` : '\n접근성·성능 점검 통과');
+    return;
+  }
   console.log(`\n저장한 스크린샷 ${saved.length}장 → ${OUT}`);
   if (saved.length !== SIZES.length * PAGES.length) fail(`스크린샷 ${SIZES.length * PAGES.length}장이어야 해요(${saved.length}장)`);
   console.log(`'내 AI' 시트 스크린샷 ${sheetShots.length}장`);

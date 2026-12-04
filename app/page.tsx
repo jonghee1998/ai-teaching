@@ -55,7 +55,14 @@ export default function Home() {
               return (
                 <li key={m.id}>
                   <b>{m.id}</b>
-                  {lesson ? <Link href={`/learn/${lesson}`}>{m.title}</Link> : m.title}
+                  {lesson ? (
+                    // 목차·모듈 목록 링크는 미리 받지 않아요(레슨 하나가 64KB쯤이라 10개를 미리 받으면 첫 화면이 무거워요 — docs/QUALITY.md).
+                    <Link href={`/learn/${lesson}`} prefetch={false}>
+                      {m.title}
+                    </Link>
+                  ) : (
+                    m.title
+                  )}
                 </li>
               );
             })}
@@ -73,6 +80,11 @@ export default function Home() {
     >
       <h1>{SITE_NAME}</h1>
       <p className="lede">{t.lede}</p>
+      <p className="about-link">
+        <Link className="textlink" href="/about">
+          {t.aboutLink}
+        </Link>
+      </p>
       <HomeStart lessonIds={lessonIds} titles={titles} arrow={<Icon name="arrow-right" />} />
       <HomeNews lessons={newsLessons} titles={titles} arrow={<Icon name="caret-right" />} />
 
@@ -93,7 +105,7 @@ export default function Home() {
                   {lesson ? <ModuleCount module={m.id} lessonIds={lessonIds} /> : null}
                 </div>
                 {lesson ? (
-                  <Link className="go" href={`/learn/${lesson}`} aria-label={`${chapterLabel(m.id)} ${m.title} — ${t.openLesson}`}>
+                  <Link className="go" href={`/learn/${lesson}`} prefetch={false} aria-label={`${chapterLabel(m.id)} ${m.title} — ${t.openLesson}`}>
                     {t.openLesson}
                     <Icon name="caret-right" />
                   </Link>

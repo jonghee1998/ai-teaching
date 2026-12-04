@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import { ImportResume } from '../components/ImportResume';
+import { SITE_DESCRIPTION, TITLE_TEMPLATE, siteOrigin } from '../lib/seo';
 import { SITE_NAME } from '../lib/site';
 import './globals.css';
 
@@ -22,9 +23,20 @@ const pretendard = localFont({
   preload: false,
 });
 
+// 하위 페이지는 제목만 주면 '제목 · 사이트 이름'이 돼요(TITLE_TEMPLATE). 공유 미리보기 그림은 app/opengraph-image.tsx.
 export const metadata: Metadata = {
-  title: SITE_NAME,
-  description: '코딩을 몰라도 AI를 자유자재로 쓰는 법을 배우는 곳',
+  metadataBase: new URL(siteOrigin()),
+  title: { default: SITE_NAME, template: TITLE_TEMPLATE },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: {
+    type: 'website',
+    locale: 'ko_KR',
+    siteName: SITE_NAME,
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: { card: 'summary_large_image', title: SITE_NAME, description: SITE_DESCRIPTION },
 };
 
 export const viewport: Viewport = {
