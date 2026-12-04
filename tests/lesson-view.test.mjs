@@ -27,12 +27,12 @@ for (const dir of readdirSync(new URL('lessons/', root))) {
   }
 }
 
-test('content: 레슨 13개, 커리큘럼 모듈 10개', () => {
-  assert.ok(LESSONS.length >= 13, `레슨 ${LESSONS.length}개`);
+test('content: 1~3모듈 레슨 13개, 커리큘럼 모듈 10개', () => {
+  assert.equal(LESSONS.filter((l) => /^[123]-/.test(l.id)).length, 13);
   assert.equal(CURRICULUM.length, 10);
 });
 
-test('levelView: 13개 레슨 × 4수준에서 lede·body가 수준끼리 서로 다르다', () => {
+test('levelView: 모든 레슨 × 4수준에서 lede·body가 수준끼리 서로 다르다', () => {
   const problems = [];
   for (const lesson of LESSONS) {
     const views = LEVELS.map((lv) => [lv, levelView(lesson, lv)]);
