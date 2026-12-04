@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { AccountLink } from './AccountLink';
 import { AiPill } from './AiPill';
 import { SITE_NAME } from '../lib/site';
 import { UI_TEXT } from '../lib/ui-text';
@@ -8,6 +9,7 @@ import { Icon } from './Icon';
 // 상단 고정 머리(docs/design/comp-account-topbar.png).
 // 루트 layout은 지금 보는 레슨을 모르므로 페이지가 chapter를 넘겨 그립니다.
 // '내 AI' 알약·바꾸기·의견 보내기는 이번 단계에서 자리만 둡니다(동작은 4단계).
+// 로그인 표시(AccountLink)는 클라이언트에서 /api/auth/me로 그려요 — 여기서는 세션을 읽지 않아요(정적 생성 유지).
 
 export type Chapter = { label: string; title: string };
 
@@ -49,6 +51,8 @@ export function SiteHeader({
           <a className="feedback" href="#feedback">
             {t.feedback}
           </a>
+          <span className="sep" aria-hidden="true" />
+          <AccountLink />
         </div>
       </div>
     </header>
