@@ -34,7 +34,7 @@ import {
   fetchProgress,
   INITIAL_PROGRESS,
   needsRetry,
-  readMeProgress,
+  meProgressState,
   resumeImportAndRefresh,
 } from '../lib/learner-progress-store.ts';
 import { createSettingsStore } from '../lib/learner-settings-store.ts';
@@ -543,10 +543,13 @@ for (const [name, url] of [
       assert.equal(again.progress['1-1'].doneAt, T(1, 1));
       assert.equal(again.progress['1-3'], undefined, '브라우저 기록이 계정 진도에 섞이지 않음');
       assert.equal(needsRetry(again), false);
-      // 확정된 뒤의 화면 이동은 다시 읽지 않아요
-      const gets = f.calls.length;
-      await store.refresh();
-      assert.equal(f.calls.length, gets);
+      // 확정된 뒤의 화면 이동은 같은 인증 판정으로 진도만 뒤에서 다시 읽어요(인증 확인은 다시 안 함, 값은 그대로)
+      const authGets = f.calls.filter((c) => c.url === '/api/auth/me').length;
+      const gets = f.calls.filter((c) => c.url === '/api/me/progress').length;
+      const third = await store.refresh();
+      assert.equal(f.calls.filter((c) => c.url === '/api/me/progress').length, gets + 1);
+      assert.equal(f.calls.filter((c) => c.url === '/api/auth/me').length, authGets);
+      assert.equal(third.progress['1-1'].doneAt, T(1, 1));
     });
   }
 }
@@ -664,18 +667,22 @@ test("레슨 끝: 기록이 'failed'면 안내를 바꾸고 같은 버튼으로 
   assert.match(end, /t\.endFailed/);
 });
 
-test('내 정보 진도 칸: 읽기 실패(5xx·연결·401)는 빈 진도가 아니라 failed이고 다시 불러오기 버튼', async () => {
-  for (const d of [503, 401, 'net']) {
-    const f = fakeFetch(() => {
-      if (d === 'net') throw new TypeError('Failed to fetch');
-      return [d, {}];
-    });
-    assert.deepEqual(await readMeProgress(f), { status: 'failed', progress: {} }, String(d));
+test('내 정보 진도 칸: 공유 진도 저장소의 읽기 실패(5xx·연결·401·인증 미확인)는 빈 진도·브라우저 기록이 아니라 failed이고 다시 불러오기 버튼', async () => {
+  // 이 브라우저에 로그인 전 기록이 있어도 계정 진도 칸에는 보여 주지 않아요
+  const local = () => memStorage({ [STORAGE_KEYS.progress]: JSON.stringify({ '1-3': { seenAt: T(5), doneAt: null } }) });
+  for (const [url, d] of [['/api/me/progress', 503], ['/api/me/progress', 'net'], ['/api/me/progress', 401], ['/api/auth/me', 503], ['/api/me/profile', 'net']]) {
+    const state = { ticket: TICKET, epoch: 0, progress: { '1-1': { seenAt: T(1), doneAt: null } }, down: { [url]: d } };
+    const { store } = makeStores(flakyRoute(state), local());
+    assert.deepEqual(meProgressState(store.getSnapshot()), { status: 'loading', progress: {} }, '읽기 전');
+    assert.deepEqual(meProgressState(await store.refresh()), { status: 'failed', progress: {} }, `${url} ${d}`);
   }
-  const ok = fakeFetch(() => [200, { progress: { '1-1': { seenAt: T(1), doneAt: null } }, progressEpoch: 0, startedAt: T(1) }]);
-  const r = await readMeProgress(ok);
+  const { store } = makeStores(loggedOut, local());
+  assert.deepEqual(meProgressState(await store.refresh()), { status: 'failed', progress: {} }, '로그아웃이면 브라우저 기록을 대신 보여 주지 않음');
+  const ok = makeStores(loggedInRoute({ ticket: TICKET, epoch: 0, progress: { '1-1': { seenAt: T(1), doneAt: null } } }), local()).store;
+  const r = meProgressState(await ok.refresh());
   assert.equal(r.status, 'ready');
   assert.equal(r.progress['1-1'].seenAt, T(1));
+  assert.equal(r.progress['1-3'], undefined);
   const modules = [{ id: 1, title: '처음' }];
   const html = renderToStaticMarkup(createElement(MeProgressView, { status: 'failed', progress: {}, lessons: LESSONS, modules, onRetry: () => {} }));
   assert.ok(html.includes('다시 불러오기'), html);
@@ -766,35 +773,88 @@ function importingRoute(state) {
   };
 }
 
-test('이관이 도착 화면의 첫 진도 읽기보다 늦게 끝나면, 끝난 뒤 진도를 다시 읽어 이어서 하기·모듈 진도가 바뀜', async () => {
+// 홈(HomeContinue·ModuleProgressLine)·내 정보(MeProgress)가 공유 진도 저장소를 구독하는 것처럼(useSyncExternalStore):
+// 알림이 올 때마다 지금 스냅숏으로 다시 그려 마지막 그림을 들고 있어요. 그림은 실제 컴포넌트가 쓰는 같은 함수예요.
+const MODULES = JSON.parse(src('content/curriculum.json')).map((m) => ({ id: m.id, title: m.title }));
+function mountScreens(store) {
+  const screens = {};
+  const render = () => {
+    const snap = store.getSnapshot();
+    const t = continueTarget(true, snap.progress, IDS);
+    screens.homeHref = t.href;
+    screens.homeModule1 = snap.readFailed ? null : progressText(moduleProgress(snap.progress, LESSONS)[0].seen, M1_TOTAL);
+    const me = meProgressState(snap);
+    screens.meHtml = renderToStaticMarkup(createElement(MeProgressView, { status: me.status, progress: me.progress, lessons: LESSONS, modules: MODULES }));
+  };
+  render();
+  store.subscribe(render);
+  return screens;
+}
+const meModule1 = (html) => /<li data-module-progress="1">.*?<span class="mprog-n">(.*?)<\/span>/.exec(html)?.[1] ?? null;
+
+test('MeProgress·홈은 같은 공유 진도 저장소를 구독함(독립 스냅숏 없음)', () => {
+  const me = src('components/MeProgress.tsx');
+  assert.match(me, /useLearnerProgress\(\)/);
+  assert.match(me, /meProgressState\(snapshot\)/);
+  assert.doesNotMatch(me, /useState|fetchProgress|fetch\(/, '자체 상태·자체 GET 없음');
+  assert.match(me, /onRetry=\{\(\) => void store\.load\(\{ fresh: true \}\)\}/);
+  const hook = src('components/useLearnerProgress.ts');
+  assert.match(hook, /useSyncExternalStore\(store\.subscribe, store\.getSnapshot, store\.getServerSnapshot\)/);
+});
+
+test('이관 전 GET → 이관 성공 → 새로고침 없이 홈 링크·모듈 수와 /me 진도 칸이 바뀜', async () => {
   const browserProgress = { '1-1': { seenAt: T(1), doneAt: null }, '1-2': { seenAt: T(2), doneAt: null } };
   const storage = memStorage({ [STORAGE_KEYS.progress]: JSON.stringify(browserProgress) });
   beginImport('tester1', { storage, newId: seqId }); // finishAuth가 남긴 대기 스냅샷(3초 대기를 넘김)
   const state = { ticket: TICKET, epoch: 0, progress: {} };
   const { f, store } = makeStores(importingRoute(state), storage);
+  const screens = mountScreens(store);
   const gets = () => f.calls.filter((c) => c.url === '/api/me/progress' && c.method === 'GET').length;
 
-  // 도착 화면이 이관 전에 계정 진도를 먼저 읽음(빈 진도로 확정)
-  const first = await store.load();
+  // 도착 화면이 이관 전에 계정 진도를 먼저 읽음(빈 계정 진도)
+  const first = await store.refresh();
   assert.equal(first.loggedIn, true);
   assert.deepEqual(first.progress, {});
-  // 화면 이동 refresh만으로는 다시 읽지 않아요(그래서 이관 완료가 직접 다시 읽게 해요)
-  const before = gets();
-  await store.refresh();
-  assert.equal(gets(), before);
+  assert.equal(screens.homeHref, '/learn/1-1');
+  assert.equal(screens.homeModule1, `0/${M1_TOTAL}`);
+  assert.ok(screens.meHtml.includes('아직 본 레슨이 없어요'), screens.meHtml);
 
+  // ImportResume: 남은 이관 성공 → 진도 다시 읽기. 구독 알림만으로 화면이 바뀌어요(전체 새로고침 없음).
+  const before = gets();
   const status = await resumeImportAndRefresh({ storage, progress: store, resume: () => resumePendingImport({ storage, fetch: f }) });
   assert.equal(status, 'done');
   assert.equal(readImportPending(storage), null);
   assert.equal(gets(), before + 1, '이관이 끝나면 진도를 한 번 다시 읽음');
-  const snap = store.getSnapshot();
-  assert.equal(snap.loggedIn, true);
-  assert.equal(snap.progress['1-2'].seenAt, T(2));
-  assert.equal(continueTarget(true, snap.progress, IDS).href, '/learn/1-2');
-  assert.equal(moduleProgress(snap.progress, LESSONS)[0].seen, 2);
+  assert.equal(screens.homeHref, '/learn/1-2', '홈 이어서 하기');
+  assert.equal(screens.homeModule1, `2/${M1_TOTAL}`, '홈 1모듈 진도');
+  assert.equal(meModule1(screens.meHtml), `2/${M1_TOTAL}`, '/me 진도 칸도 갱신');
+  assert.ok(!screens.meHtml.includes('아직 본 레슨이 없어요'));
 });
 
-test('이관 재시도: 대기 스냅샷이 없으면 요청·다시 읽기 없음, 안 끝났으면(retry-later) 다시 읽지 않음, 초기화로 버렸으면 다시 읽음', async () => {
+test('이관 완료 신호를 놓쳐도(다른 탭이 마지막 묶음을 먼저 처리) 다음 화면 이동(refresh)의 재검증으로 홈·/me가 맞춰짐', async () => {
+  const state = { ticket: TICKET, epoch: 0, progress: {} };
+  const { f, store } = makeStores(loggedInRoute(state));
+  const screens = mountScreens(store);
+  await store.refresh();
+  assert.equal(screens.homeHref, '/learn/1-1');
+  // 다른 탭의 이관이 계정 진도를 채움 — 이 탭은 완료 신호를 못 받음
+  state.progress = { '1-1': { seenAt: T(1), doneAt: T(1, 1) }, '1-2': { seenAt: T(2), doneAt: null } };
+  const n = f.calls.length;
+  const p = store.refresh(); // 화면 이동(여러 컴포넌트가 동시에 불러도 한 번)
+  const q = store.refresh();
+  assert.equal(p, q);
+  // 다시 읽는 동안에도 보여 주던 값은 그대로(빈 '불러오는 중'으로 깜빡이지 않음)
+  assert.equal(meProgressState(store.getSnapshot()).status, 'ready');
+  await p;
+  const after = f.calls.slice(n);
+  assert.deepEqual(after.map((c) => [c.method, c.url]), [['GET', '/api/me/progress']], '진도 GET 한 번(인증 재확인 없음)');
+  assert.equal(screens.homeHref, '/learn/1-2');
+  assert.equal(screens.homeModule1, `2/${M1_TOTAL}`);
+  assert.equal(meModule1(screens.meHtml), `2/${M1_TOTAL}`);
+  assert.ok(screens.meHtml.includes('다 본 레슨 1개'), screens.meHtml);
+});
+
+test('이관 재시도: 대기 스냅샷이 없으면 요청·다시 읽기 없음, 있으면 결과(retry-later·owner-changed·epoch-reset·오류)와 상관없이 다시 읽음', async () => {
   let invalidated = 0;
   const progress = { invalidate: async () => void invalidated++ };
   let resumed = 0;
@@ -810,9 +870,16 @@ test('이관 재시도: 대기 스냅샷이 없으면 요청·다시 읽기 없�
   beginImport('tester1', { storage, newId: seqId });
   assert.equal(await resumeImportAndRefresh({ storage, progress, resume }), 'retry-later');
   assert.equal(resumed, 1);
-  assert.equal(invalidated, 0, '이관이 안 끝났으면 다시 읽지 않음');
+  assert.equal(invalidated, 1, '일부 묶음만 옮겼을 수 있어 다시 읽음');
+  assert.equal(await resumeImportAndRefresh({ storage, progress, resume: async () => 'owner-changed' }), 'owner-changed');
+  assert.equal(invalidated, 2, '다른 탭이 마지막 묶음을 처리했어도 다시 읽음');
   assert.equal(await resumeImportAndRefresh({ storage, progress, resume: async () => 'epoch-reset' }), 'epoch-reset');
-  assert.equal(invalidated, 1, '대기 기록을 버렸으면(초기화) 다시 읽음');
+  assert.equal(invalidated, 3);
+  const boom = async () => {
+    throw new Error('boom');
+  };
+  assert.equal(await resumeImportAndRefresh({ storage, progress, resume: boom }), 'retry-later');
+  assert.equal(invalidated, 4);
   assert.equal(await resumeImportAndRefresh({ storage: null, progress, resume }), 'done', 'localStorage가 막혀도 오류 없음');
 });
 
@@ -890,9 +957,10 @@ for (const kind of ['seen', 'done']) {
       assert.equal(p['1-1']?.seenAt, T(1));
     };
     check(store.getSnapshot().progress);
+    // 다음 화면 이동의 재검증 GET 뒤에도 그대로
     const n = gets();
     await store.refresh();
-    assert.equal(gets(), n);
+    assert.equal(gets(), n + 1);
     check(store.getSnapshot().progress);
   });
 }
@@ -943,4 +1011,91 @@ test('늦게 도착한 진도 GET: 계정(세션 티켓)이 바뀌었으면 이�
   await reread;
   assert.deepEqual(store.getSnapshot().progress, {});
   assert.equal(settings.server.session.sessionTicket, 'b'.repeat(64));
+});
+
+// ---------- 읽는 도중 인증이 바뀜(다른 탭의 로그아웃·계정 전환): settings.load()만으로 관측 ----------
+for (const change of ['logout', 'ticket']) {
+  const label = change === 'logout' ? '로그아웃' : '세션 티켓 변경';
+  test(`이전 진도 GET 보류 → 설정 저장소 load()만으로 ${label} 관측 → 이전 200 해제: 옛 진도·인증 상태·epoch 미반영`, async () => {
+    const state = { ticket: TICKET, epoch: 0, progress: { '1-1': { seenAt: T(1), doneAt: T(1, 1) }, '1-2': { seenAt: T(2), doneAt: null } } };
+    const inner = gatedRoute(state);
+    let out = false;
+    const route = async (method, url, body) => {
+      if (out && url === '/api/auth/me') return [200, { user: null }];
+      return inner(method, url, body);
+    };
+    const storage = memStorage({ [STORAGE_KEYS.progress]: JSON.stringify({ '1-3': { seenAt: T(5), doneAt: null } }) });
+    const { settings, store } = makeStores(route, storage);
+    const screens = mountScreens(store);
+    await store.refresh();
+    assert.equal(screens.homeHref, '/learn/1-2');
+    const session0 = settings.server.session;
+    const wantLoggedIn = change !== 'logout';
+
+    // 화면 이동: 재검증 GET이 옛 계정 기준(epoch 3)으로 응답을 만들어 두고 보류돼요
+    state.epoch = 3;
+    const get = inner.holdGet();
+    const pending = store.refresh();
+    await until(() => inner.getArrived);
+    state.epoch = 0;
+    // 다른 탭에서 로그아웃 / 다른 계정으로 로그인 — 이 탭은 헤더가 설정 저장소를 다시 읽어서만 알아요(invalidate 직접 호출 없음)
+    if (change === 'logout') {
+      out = true;
+    } else {
+      state.ticket = 'b'.repeat(64);
+      state.progress = { '2-1': { seenAt: T(9), doneAt: null } };
+      state.epoch = 7;
+    }
+    const s = await settings.load();
+    assert.equal(s.loggedIn, wantLoggedIn);
+    await until(() => store.getSnapshot().loggedIn === wantLoggedIn && !store.getSnapshot().progress['1-2']);
+
+    // 이제 옛 계정의 200이 도착해도 아무것도 되살리지 않아요
+    get.release();
+    const done = await pending;
+    await new Promise((r) => setImmediate(r));
+    const snap = store.getSnapshot();
+    assert.equal(done, snap, '보류됐던 호출자도 새 기준의 결과를 받음');
+    assert.equal(snap.progress['1-1'], undefined, '옛 계정 진도 미반영');
+    assert.equal(snap.progress['1-2'], undefined);
+    if (change === 'logout') {
+      assert.equal(snap.loggedIn, false, '로그인 상태로 되돌아가지 않음');
+      assert.deepEqual(Object.keys(snap.progress), ['1-3'], '로그아웃이면 브라우저 기록');
+      assert.equal(session0.progressEpoch, 0, '옛 응답의 epoch(3)를 세션에 반영하지 않음');
+      assert.equal(meProgressState(snap).status, 'failed', '/me는 브라우저 기록을 계정 진도로 보여 주지 않음');
+    } else {
+      assert.equal(snap.loggedIn, true);
+      assert.deepEqual(Object.keys(snap.progress), ['2-1'], '새 계정 진도');
+      assert.equal(settings.server.session.sessionTicket, 'b'.repeat(64));
+      assert.equal(settings.server.session.progressEpoch, 7, '옛 응답의 epoch(3)로 덮지 않음');
+      assert.equal(meModule1(screens.meHtml), `0/${M1_TOTAL}`);
+      assert.equal(screens.homeHref, '/learn/2-1');
+    }
+    // 다음 화면 이동도 옛 계정 진도를 꺼내지 않아요
+    const again = await store.refresh();
+    assert.equal(again.progress['1-1'], undefined);
+    assert.equal(again.loggedIn, wantLoggedIn);
+  });
+}
+
+test('진도 GET 보류 중 인증 확인이 일시 실패(미확인)로 바뀌면 옛 200을 반영하지 않고 미확인으로 다시 맞춤', async () => {
+  const state = { ticket: TICKET, epoch: 0, progress: { '1-1': { seenAt: T(1), doneAt: null } } };
+  const inner = gatedRoute(state);
+  let authDown = false;
+  const route = async (method, url, body) => {
+    if (authDown && url === '/api/auth/me') return [503, {}];
+    return inner(method, url, body);
+  };
+  const { settings, store } = makeStores(route);
+  await store.refresh();
+  const get = inner.holdGet();
+  const pending = store.refresh();
+  await until(() => inner.getArrived);
+  authDown = true;
+  assert.equal((await settings.load()).loggedIn, null);
+  get.release();
+  const snap = await pending;
+  assert.equal(snap.loggedIn, null);
+  assert.equal(snap.progress['1-1'], undefined);
+  assert.equal(needsRetry(snap), true, '다음 화면 이동 때 다시 확인');
 });

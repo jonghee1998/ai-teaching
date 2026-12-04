@@ -7,6 +7,10 @@
 // - 일시 실패(연결·5xx)는 '로그아웃'도 '빈 진도'도 아니에요:
 //   인증 확인이 실패하면 loggedIn: null(모름), 진도 GET이 실패하면 readFailed: true로 두고(빈 진도를 확정하지 않음)
 //   다음 화면 이동 때(useLearnerProgress가 마운트마다 refresh) 다시 읽어요. 나중에 로그인이 확인되면 그 뒤 쓰기는 계정으로 가요.
+// - 성공한 진도도 화면 이동마다 다시 읽어요(보여 주던 값은 그대로 두고 뒤에서 확인). 로그인 뒤 이관이 늦게 끝나
+//   이관 완료 신호(resumeImportAndRefresh)를 놓쳐도 다음 화면에서 계정 진도가 맞춰져요.
+// - 읽는 도중 설정 저장소가 로그아웃·미확인·다른 계정(세션 티켓)을 보면 그 읽기는 버리고 새 기준으로 다시 읽어요.
+//   늦게 온 이전 계정의 200이 화면·로그인 여부·세션 epoch를 바꾸지 않아요.
 // - 브라우저 저장이 실패하면(접근 차단·용량 초과) 'failed'를 돌려줘서 '다 봤어요'를 다시 누를 수 있어요.
 // 홈(이어서 하기·모듈 진도)·레슨 목차(완료 표시)·레슨 본문(seen·done·퀴즈)이 같은 저장소를 구독해요.
 
@@ -93,10 +97,17 @@ export async function fetchProgress(fetchImpl: FetchLike = defaultFetch): Promis
 /** 내 정보 진도 칸의 상태(components/MeProgress.tsx). */
 export type MeProgressState = { status: 'loading' | 'ready' | 'failed'; progress: Progress };
 
-/** 내 정보 진도 칸 한 번 읽기. 200만 'ready', 그 밖(연결 실패·5xx·401)은 'failed'(빈 진도를 확정하지 않아요 — 다시 불러오기). */
-export async function readMeProgress(fetchImpl: FetchLike = defaultFetch): Promise<MeProgressState> {
-  const r = await fetchProgress(fetchImpl);
-  return r.status === 200 ? { status: 'ready', progress: r.progress } : { status: 'failed', progress: {} };
+const NO_PROGRESS: Progress = Object.freeze({}) as Progress;
+
+/**
+ * 공유 진도 저장소의 스냅숏을 내 정보 진도 칸 상태로 바꿔요(홈·목차와 같은 저장소를 구독해요).
+ * 계정 진도를 확정해 읽었을 때만 'ready'예요. 로그인 여부를 모르거나(일시 실패)·진도 GET이 실패했거나·
+ * 로그아웃이면 'failed'(다시 불러오기) — 브라우저 기록을 계정 진도 대신 보여 주지 않아요.
+ */
+export function meProgressState(s: ProgressSnapshot): MeProgressState {
+  if (s.status !== 'ready') return { status: 'loading', progress: NO_PROGRESS };
+  if (s.loggedIn === true && !s.readFailed) return { status: 'ready', progress: s.progress };
+  return { status: 'failed', progress: NO_PROGRESS };
 }
 
 export function createProgressStore(deps: ProgressStoreDeps = {}) {
@@ -107,13 +118,23 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
   const listeners = new Set<() => void>();
   let snap: ProgressSnapshot = { ...INITIAL_PROGRESS, progress: browser().readProgress() };
   let inflight: Promise<ProgressSnapshot> | null = null;
+  // 읽기를 시작할 때마다 올려요. 끝난 읽기의 번호가 지금 번호와 다르면 그 결과는 버려요.
   let generation = 0;
-  // 지금 진도를 읽을 때 기준이 된 설정 저장소의 인증 판정(로그인 여부·계정 세션 객체).
-  // 설정 저장소가 나중에 세션을 다시 읽어 이 값과 달라지면(예: 첫 인증 확인 실패 → 다음 화면에서 로그인 확인) 진도를 다시 맞춰요.
-  let basis: { loggedIn: boolean | null; account: string | null } | null = null;
+  // 지금(가장 최근에 시작한) 읽기의 기준이 된 설정 저장소의 인증 판정(로그인 여부·계정 loginId+세션 티켓)과 그 읽기 번호.
+  // 설정 저장소가 세션을 다시 읽어 이 값과 달라지면(로그아웃·미확인·다른 계정·첫 확인 실패 뒤 로그인 확인) 진도를 다시 맞춰요.
+  type Basis = { loggedIn: boolean | null; account: string | null };
+  let basis: Basis | null = null;
+  let basisGen = -1;
   const accountOf = () => {
     const s = settings.server.session;
     return s ? `${s.loginId}\n${s.sessionTicket}` : null;
+  };
+  const basisOf = (loggedIn: boolean | null): Basis => ({ loggedIn, account: loggedIn === true ? accountOf() : null });
+  const sameBasis = (a: Basis, b: Basis) => a.loggedIn === b.loggedIn && a.account === b.account;
+  /** 설정 저장소의 지금 인증 판정(아직 한 번도 못 읽었으면 null). */
+  const currentBasis = (): Basis | null => {
+    const s = settings.getSnapshot();
+    return s.status === 'ready' ? basisOf(s.loggedIn) : null;
   };
   // 읽는 도중 성공한 계정 쓰기(seen·done) 기록. 진도 GET이 POST 커밋 전 값을 읽고 POST 성공보다 늦게 도착하면,
   // 그 GET 결과가 이미 반영한 쓰기를 덮지 않게 같은 계정·같은 epoch의 쓰기만 다시 합쳐요.
@@ -127,14 +148,15 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
 
   /** 설정 저장소의 인증 판정이 진도를 읽을 때와 달라졌는지 */
   function stale(): boolean {
-    const s = settings.getSnapshot();
-    if (s.status !== 'ready' || !basis) return false;
-    return s.loggedIn !== basis.loggedIn || accountOf() !== basis.account;
+    const now = currentBasis();
+    return !!now && !!basis && !sameBasis(now, basis);
   }
 
-  // 설정이 바뀌면(헤더·시트가 세션을 다시 읽음) 홈·목차의 진도도 같은 계정 기준으로 맞춰요.
+  // 설정이 바뀌면(헤더·시트가 세션을 다시 읽음) 홈·목차·내 정보의 진도도 같은 계정 기준으로 맞춰요.
+  // 읽는 중이어도(그 읽기가 이미 기준을 정했으면) 기준이 달라졌을 때 그 읽기를 버리고 새로 읽어요 —
+  // 늦게 온 이전 계정의 응답이 화면에 다시 올라오지 않게. 아직 인증 확인 중인 읽기는 최신 판정을 그대로 써요.
   settings.subscribe(() => {
-    if (snap.status === 'ready' && !inflight && stale()) void load({ restart: true });
+    if (inflight ? basisGen === generation && stale() : snap.status === 'ready' && stale()) void load({ restart: true });
   });
 
   async function doLoad(gen: number, fresh: boolean): Promise<ProgressSnapshot> {
@@ -147,7 +169,11 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     const s = !fresh && s0.status === 'ready' ? s0 : await settings.load();
     const session = settings.server.session;
     const prevBasis = basis;
-    if (gen === generation) basis = { loggedIn: s.loggedIn, account: accountOf() };
+    const readBasis = basisOf(s.loggedIn);
+    if (gen === generation) {
+      basis = readBasis;
+      basisGen = gen;
+    }
     if (s.loggedIn !== true || !session) {
       // 모름(null)이면 화면에는 브라우저 기록을 보여 주되 확정하지 않아요(needsRetry → 다음 화면에서 다시 확인).
       return apply({
@@ -161,14 +187,18 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     const sinceSeq = writeSeq;
     const readAccount = accountOf();
     const r = await fetchProgress(fetchImpl);
+    // 그사이 더 새 읽기가 시작됐으면(설정이 바뀜·무효화) 이 응답은 화면에도 로그인 여부에도 세션 epoch에도 반영하지 않고,
+    // 그 새 읽기 결과를 같이 기다려요.
+    if (gen !== generation) return inflight ?? snap;
+    // 반영 직전에 인증 기준을 다시 봐요: 설정 저장소가 그사이 로그아웃·미확인·다른 계정을 봤으면 이 응답은 버리고 새로 읽어요.
+    const now = currentBasis();
+    if (now && !sameBasis(now, readBasis)) return load({ restart: true });
     if (r.status === 401) return apply({ status: 'ready', loggedIn: false, progress: browser().readProgress(), readFailed: false });
     if (r.status !== 200) {
       // 일시 실패: 같은 계정으로 이미 읽은 진도가 있으면 그대로 두고, 없으면 빈 값이지만 readFailed로 표시해요(확정 아님).
       const same = snap.loggedIn === true && prevBasis?.account === accountOf();
       return apply({ status: 'ready', loggedIn: true, progress: same ? snap.progress : {}, readFailed: true });
     }
-    // 그사이 더 새 읽기가 시작됐으면(무효화) 이 응답은 화면에도 세션 epoch에도 반영하지 않아요.
-    if (gen !== generation) return snap;
     // 그사이 초기화로 epoch가 바뀌었으면 세션의 epoch도 맞춰요(그전에 줄 선 진도·퀴즈 쓰기는 버려져요).
     if (r.epoch !== null && settings.server.session === session) session.progressEpoch = r.epoch;
     const progress = mergeWritesSince(r.progress, sinceSeq, readAccount, r.epoch ?? session.progressEpoch);
@@ -209,8 +239,7 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
   function load(opts: { fresh?: boolean; restart?: boolean } = {}): Promise<ProgressSnapshot> {
     const restart = !!(opts.fresh || opts.restart);
     if (!inflight || restart) {
-      if (restart) generation++;
-      const gen = generation;
+      const gen = ++generation;
       const p: Promise<ProgressSnapshot> = doLoad(gen, !!opts.fresh)
         .catch(() => {
           if (gen === generation) set({ status: 'ready', loggedIn: null, progress: browser().readProgress(), readFailed: false });
@@ -278,14 +307,14 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     /** 진도를 읽어요. 이미 읽는 중이면 같이 기다려요. */
     load,
     /**
-     * 화면이 마운트될 때(화면 이동마다) 불러요. 처음이면 읽고, 지난번이 일시 실패(needsRetry)면 인증부터 다시 확인해요.
-     * 이미 읽는 중이면 그 결과를 같이 기다려요(여러 컴포넌트가 불러도 요청은 한 번). 확정된 상태면 다시 읽지 않아요.
+     * 화면이 마운트될 때(화면 이동마다) 불러요. 지난번이 일시 실패(needsRetry)면 인증부터 다시 확인하고,
+     * 확정된 진도도 다시 읽어요(보여 주던 값은 그대로 두고 뒤에서 확인 — 이관 완료 신호를 놓쳐도 화면 이동으로 맞춰져요).
+     * 이미 읽는 중이면 그 결과를 같이 기다려요(여러 컴포넌트가 불러도 요청은 한 번).
      */
     refresh(): Promise<ProgressSnapshot> {
       if (inflight) return inflight;
-      if (snap.status === 'idle') return load();
       if (needsRetry(snap)) return load({ fresh: true });
-      return Promise.resolve(snap);
+      return load();
     },
     /**
      * 확정된 진도라도 버리고 인증부터 다시 읽어요(그전에 시작한 읽기 결과는 버려요).
@@ -361,17 +390,22 @@ export type ResumeRefreshDeps = {
 };
 
 /**
- * 페이지를 열 때(components/ImportResume.tsx) 남은 이관을 다시 보내고, 이 호출로 서버 기록이 바뀌었으면
- * ('done' 모두 옮김·'epoch-reset' 대기 기록 버림) 진도를 다시 읽어요.
- * 로그인 뒤 이관이 3초 대기(finishAuth)를 넘기면 도착 화면이 이관 전 계정 진도를 먼저 읽을 수 있어서예요.
+ * 페이지를 열 때(components/ImportResume.tsx) 남은 이관을 다시 보내고, 끝나면 결과와 상관없이 진도를 다시 읽어요.
+ * 로그인 뒤 이관이 3초 대기(finishAuth)를 넘기면 도착 화면(홈·목차·내 정보)이 이관 전 계정 진도를 먼저 읽을 수 있어서예요.
+ * 'done'·'epoch-reset'만이 아니라 다른 탭이 마지막 묶음을 먼저 보내 'owner-changed'로 끝나거나 일부 묶음만 옮기고
+ * 'retry-later'로 끝나도 서버 진도가 바뀌었을 수 있어요. 그래도 놓치면 다음 화면 이동의 refresh가 다시 읽어요.
  * 대기 스냅샷이 없으면 아무 요청도 보내지 않고 진도도 다시 읽지 않아요.
  */
 export async function resumeImportAndRefresh(deps: ResumeRefreshDeps = {}): Promise<ImportStatus> {
   const storage = deps.storage === undefined ? browserStorage() : deps.storage;
   if (!readImportPending(storage)) return 'done';
-  const status = await (deps.resume ?? (() => resumePendingImport({ storage })))();
-  if (status === 'done' || status === 'epoch-reset') {
-    await (deps.progress ?? sharedProgressStore()).invalidate();
+  const progress = deps.progress ?? sharedProgressStore();
+  let status: ImportStatus;
+  try {
+    status = await (deps.resume ?? (() => resumePendingImport({ storage })))();
+  } catch {
+    status = 'retry-later';
   }
+  await progress.invalidate();
   return status;
 }

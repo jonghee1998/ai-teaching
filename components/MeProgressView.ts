@@ -1,5 +1,5 @@
 // 내 정보 '진도' 칸의 그림(훅 없음). JSX 없이 createElement로 써서 npm test(node)가 바로 렌더해 확인해요.
-// 값은 MeProgress(클라이언트)가 GET /api/me/progress로 읽어 넘겨요.
+// 값은 MeProgress(클라이언트)가 공유 진도 저장소(GET /api/me/progress)에서 받아 넘겨요.
 
 import { createElement as h, type ReactElement } from 'react';
 import type { Progress } from '../lib/learner-validate.ts';
