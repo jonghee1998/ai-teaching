@@ -12,6 +12,11 @@ import {
   SHEET_FLOW,
   SIZES,
   boxInside,
+  FEEDBACK_ENTRY_PAGES,
+  FEEDBACK_FLOW,
+  expectedFeedbackEntry,
+  feedbackEntryOk,
+  feedbackShots,
   homeFlows,
   homeMatches,
   expectedNewsIds,
@@ -246,4 +251,36 @@ test('홈 진도 검사: 다섯 상태(로컬 기록·계정 기록·설정만·
   assert.equal(homeMatches({ action: 'start', href: '/start', module1: null }, flows[3].expect), true);
   assert.equal(homeMatches({ action: 'start', href: '/start', module1: '0/4' }, flows[3].expect), false);
   assert.equal(homeMatches(null, flows[3].expect), false);
+});
+
+test("의견 진입점 검사: 화면 틀별 대표 경로, 모바일은 하단 탭 화면만 'tabs', 캡처 장수 계약과 따로", () => {
+  assert.deepEqual(
+    FEEDBACK_ENTRY_PAGES.map((p) => [p.path, p.frame]),
+    [
+      ['/', 'PageFrame'],
+      ['/learn/1-3', 'PageFrame'],
+      ['/login', 'AccountShell'],
+      ['/privacy', 'LegalDocView'],
+      ['/start', 'start'],
+    ],
+  );
+  for (const p of FEEDBACK_ENTRY_PAGES) {
+    assert.equal(expectedFeedbackEntry('desktop', p), 'header');
+    assert.equal(expectedFeedbackEntry('mobile', p), p.frame === 'PageFrame' ? 'tabs' : 'header-mobile');
+  }
+  assert.equal(feedbackEntryOk(['tabs'], 'tabs'), true);
+  assert.equal(feedbackEntryOk(['tabs', 'header-mobile'], 'tabs'), false, '둘 보이면 실패');
+  assert.equal(feedbackEntryOk([], 'tabs'), false, '없으면 실패');
+  assert.equal(feedbackEntryOk(['header'], 'tabs'), false);
+  // 캡처는 PAGES 장수(12장)와 따로, 이름이 겹치지 않음
+  const shots = SIZES.flatMap((s) => feedbackShots(s.name).map((x) => shotName(s.name, x.slug)));
+  assert.equal(shots.length, 5);
+  assert.equal(new Set(shots).size, 5);
+  const pageShots = new Set(SIZES.flatMap((s) => PAGES.map((p) => shotName(s.name, p.slug))));
+  assert.ok(shots.every((n) => !pageShots.has(n)));
+  assert.deepEqual(feedbackShots('mobile').map((s) => s.entry), ['tabs', 'header-mobile', 'lesson']);
+  assert.deepEqual(feedbackShots('desktop').map((s) => s.entry), ['header', 'lesson']);
+  // 흐름: 공유 쿼리가 저장값과 다름
+  assert.notEqual(FEEDBACK_FLOW.saved.level, FEEDBACK_FLOW.expect.level);
+  assert.match(FEEDBACK_FLOW.path, /level=advanced&ai=claude:pro/);
 });

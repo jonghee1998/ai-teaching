@@ -194,6 +194,17 @@ button {
 .feedback:hover {
   color: var(--ink);
 }
+/* '의견 보내기' 진입점(components/FeedbackButton.ts). 데스크톱 상단 바는 글자 버튼, 모바일 아이콘 버튼은 1023px 이하에서만 보여요. */
+button.feedback {
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  font: 600 13.5px/1.4 var(--bf);
+  cursor: pointer;
+}
+.fb-mobile {
+  display: none;
+}
 
 /* ── 3단 틀 ── */
 .wrap {
@@ -291,10 +302,6 @@ button {
 .rail dd {
   margin: 2px 0 18px;
 }
-.mobile-foot {
-  display: none;
-}
-
 /* ── 본문 기본 글자 ── */
 .sheet h1 {
   font: 800 44px/1.2 var(--hf);
@@ -872,16 +879,10 @@ button {
   .end .btn {
     width: 100%;
   }
-  .mobile-foot {
-    display: block;
-    border-top: 1px solid var(--rule);
-    margin-top: 40px;
-    padding-top: 18px;
-    font-size: 14px;
-  }
   .tabs {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    /* 배우기·용어·내 진도 3등분 + 오른쪽 끝 '의견 보내기' 메뉴 */
+    grid-template-columns: repeat(3, 1fr) auto;
     position: fixed;
     left: 0;
     right: 0;
@@ -901,6 +902,62 @@ button {
   }
   .tabs [aria-current] {
     color: var(--ink);
+  }
+  .tabs .tab-feedback {
+    display: grid;
+    grid-auto-flow: row;
+    place-items: center;
+    align-content: center;
+    gap: 4px;
+    padding: 0 16px;
+    background: none;
+    border: 0;
+    border-left: 1px solid var(--rule);
+    font: 600 12px/1 var(--hf);
+    color: var(--sub);
+    cursor: pointer;
+  }
+  .tabs .tab-feedback svg {
+    width: 20px;
+    height: 20px;
+    color: var(--spot);
+  }
+  .fb-mobile {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background: none;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-box);
+    color: var(--sub);
+    cursor: pointer;
+  }
+  .fb-mobile svg {
+    width: 18px;
+    height: 18px;
+    color: var(--spot);
+  }
+  /* 하단 탭이 없는 화면은 상단 바에 의견 버튼이 하나 더 있어요 — 칸을 조금 좁히고,
+     그래도 모자라면 알약 글자가 말줄임으로 줄어 사이트 이름을 덮지 않아요(전체 이름은 알약의 접근 이름·title에 남아요). */
+  .mast .me:has(.fb-mobile) {
+    gap: 6px;
+    /* 오른쪽 칸 폭에 맞춰(글자 길이만큼 늘어나 사이트 이름을 덮지 않게) 오른쪽 정렬해요. */
+    justify-self: stretch;
+    justify-content: flex-end;
+  }
+  .mast .me:has(.fb-mobile) .pill {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .mast .me:has(.fb-mobile) .pill-txt {
+    min-width: 0;
+  }
+  /* '로그인'은 줄이지 않아요(긴 이름만 말줄임). */
+  .mast .me:has(.fb-mobile) .who {
+    min-width: 3em;
   }
 }
 
@@ -1216,7 +1273,12 @@ button {
   border: 1px solid var(--rule);
   border-radius: var(--r-btn);
   padding: 7px 14px;
-  cursor: not-allowed;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.ghost:hover {
+  border-color: var(--spot);
+  color: var(--ink);
 }
 
 /* 실습 */
@@ -2356,6 +2418,435 @@ button {
   }
 }
 
+/* ── 관리 화면(/admin, components/AdminView.ts) — 내 정보 화면 틀(.acct-page·.acct-block) + 탭 알약(.seg와 같은 모양) ── */
+.admin-tabs {
+  margin: 0 0 20px;
+}
+.admin-tabs ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-tabs a {
+  display: inline-block;
+  font: 600 13.5px/1.4 var(--bf);
+  border: 1px solid #d5dae2;
+  background: var(--sheet);
+  color: var(--text);
+  border-radius: var(--r-pill);
+  padding: 6px 14px;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+.admin-tabs a:hover {
+  border-color: var(--spot);
+}
+.admin-tabs a[aria-current='page'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.admin-tabs a:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 3px;
+}
+.acct-block > p.admin-empty {
+  margin-top: 10px;
+}
+/* 관리 화면 표(가입자 목록·레슨별 기록). 넓은 화면은 표, 720px 이하는 줄마다 카드(칸 이름은 data-label) */
+.acct-block > p.admin-note {
+  margin: 6px 0 14px;
+  font-size: 13.5px;
+}
+.admin-back {
+  margin: -6px 0 16px;
+  font-size: 14.5px;
+}
+.admin-back a {
+  color: var(--spot);
+  text-underline-offset: 3px;
+}
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 10px 8px;
+  border-top: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.admin-table thead th {
+  border-top: 0;
+  padding-top: 4px;
+  font: 600 12.5px/1.4 var(--bf);
+  color: var(--sub);
+  white-space: nowrap;
+}
+.admin-table tbody th {
+  font-weight: 650;
+  color: var(--ink);
+}
+.admin-table .num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.admin-table .nw {
+  white-space: nowrap;
+}
+.admin-table a {
+  color: var(--spot);
+  text-underline-offset: 3px;
+}
+.admin-table small {
+  display: block;
+  color: var(--sub);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.admin-dim {
+  color: var(--sub);
+}
+.admin-rows .acct-row {
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+@media (max-width: 720px) {
+  .admin-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .admin-table,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table th,
+  .admin-table td {
+    display: block;
+    width: auto;
+  }
+  .admin-table tr {
+    border: 1px solid var(--rule);
+    border-radius: var(--r-box);
+    padding: 10px 14px;
+    margin: 0 0 10px;
+  }
+  .admin-table tbody th,
+  .admin-table td {
+    border-top: 0;
+    padding: 3px 0;
+  }
+  .admin-table tbody th {
+    font-size: 15px;
+    padding-bottom: 6px;
+  }
+  .admin-table td {
+    display: grid;
+    grid-template-columns: 7.5em minmax(0, 1fr);
+    gap: 8px;
+    white-space: normal;
+  }
+  .admin-table td::before {
+    content: attr(data-label);
+    color: var(--sub);
+    font-size: 13px;
+  }
+  .admin-table td small {
+    display: inline;
+    margin-left: 6px;
+  }
+  .admin-rows .acct-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* 비밀번호 초기화 칸(가입자 상세, AdminResetView). 확인은 .acct-reset-box, 결과는 복구 코드 칸(.codebox .code)과 같은 큰 글자 */
+.admin-reset .acct-notice,
+.admin-reset .form-msg {
+  margin: 0 0 10px;
+}
+.admin-reset .acct-reset-box,
+.admin-reset-done {
+  margin-top: 14px;
+}
+.admin-reset-notes {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--text);
+}
+.admin-reset-notes li + li {
+  margin-top: 2px;
+}
+.admin-reset-done {
+  padding: 18px 20px 12px;
+  border-radius: var(--r-box);
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+}
+.admin-reset-done h3 {
+  font: 700 16px/1.5 var(--hf);
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+.admin-reset-done h3:focus {
+  outline: none;
+}
+.admin-reset-done > p {
+  margin: 0 0 12px;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--text);
+}
+.admin-reset-done > p.admin-reset-once b {
+  color: #a3332b;
+}
+.admin-reset-done .code {
+  padding: 18px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  background: #fbfcfd;
+  text-align: center;
+}
+.admin-reset-done .code code {
+  font: 700 24px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.admin-reset-done .acct-edit-actions {
+  margin-bottom: 4px;
+}
+@media (max-width: 1023px) {
+  .admin-reset-done {
+    padding: 16px 14px 10px;
+  }
+  .admin-reset-done .code code {
+    font-size: 20px;
+  }
+}
+/* 피드백 탭(/admin/feedback, AdminFeedbackView) — 순위 칸, 거르기, 의견 카드 목록, 쪽 넘기기 */
+.admin-rank-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rank;
+}
+.admin-rank-list li {
+  counter-increment: rank;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 15px;
+}
+.admin-rank-list li::before {
+  content: counter(rank);
+  flex: none;
+  width: 1.6em;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.admin-rank-list a {
+  color: var(--spot);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.admin-rank-n {
+  margin-left: auto;
+  color: var(--ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.admin-fb-filter {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 10px 12px;
+  margin: 14px 0 6px;
+}
+.admin-fb-field label {
+  display: block;
+  font: 600 13px/1.4 var(--bf);
+  color: var(--sub);
+  margin-bottom: 4px;
+}
+.admin-fb-field select {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink);
+  padding: 8px 10px;
+  border: 1px solid #d5dae2;
+  border-radius: var(--r-box);
+  background: var(--sheet);
+}
+.admin-fb-field select:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.admin-fb-filter-act {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.admin-fb-filter-act .btn {
+  padding: 9px 18px;
+  font-size: 15px;
+}
+.admin-fb-filter-act a {
+  color: var(--spot);
+  font-size: 14px;
+  white-space: nowrap;
+  text-underline-offset: 3px;
+}
+.admin-fb-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-fb {
+  padding: 16px 0;
+  border-top: 1px solid var(--rule);
+}
+.admin-fb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+}
+.admin-fb-kind {
+  font: 600 12.5px/1.4 var(--bf);
+  color: var(--ink);
+  background: var(--ground);
+  border-radius: var(--r-pill);
+  padding: 3px 10px;
+}
+.admin-fb-kind[data-kind='confused'] {
+  background: var(--spot-soft);
+  color: var(--spot);
+}
+.admin-fb-head time {
+  color: var(--sub);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+/* 본문: 보낸 글자 그대로(HTML 해석 없음), 줄바꿈만 살려요 */
+.admin-fb-body {
+  margin: 0 0 10px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin-fb-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.admin-fb-meta div {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+}
+.admin-fb-meta dt {
+  color: var(--sub);
+}
+.admin-fb-meta dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.admin-fb-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.admin-fb-act .btn {
+  padding: 7px 14px;
+  font-size: 14px;
+}
+.admin-fb-act .acct-notice,
+.admin-fb-act .form-msg {
+  margin: 0;
+  font-size: 13.5px;
+}
+.admin-fb-state {
+  font: 600 13px/1.4 var(--bf);
+  color: #8a5a00;
+}
+.admin-fb-state.done {
+  color: var(--ok);
+}
+.admin-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 8px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  font-size: 14.5px;
+}
+.admin-pager a {
+  color: var(--spot);
+  text-underline-offset: 3px;
+}
+.admin-pager [aria-disabled='true'] {
+  color: var(--faint);
+}
+.admin-pager-at {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 720px) {
+  .admin-fb-filter {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .admin-fb-filter .admin-fb-field:first-child {
+    grid-column: 1 / -1;
+  }
+  .admin-fb-filter-act {
+    grid-column: 1 / -1;
+  }
+}
+/* 상단 바 '관리' 링크(관리자에게만, components/AccountLink.tsx). 이름 링크 앞 코발트 글자. */
+.me .admin-link {
+  flex-shrink: 0;
+  color: var(--spot);
+  font-weight: 600;
+}
+.me .admin-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 1023px) {
+  .me .admin-link {
+    font-size: 13px;
+  }
+}
+
 /* ── '내 AI' 시트(시안 comp-account-sheet .scrim·.side). 데스크톱은 오른쪽, 모바일은 아래에서 올라와요 ── */
 .aisheet-layer {
   position: fixed;
@@ -2538,6 +3029,89 @@ button {
 }
 .aisheet-foot .btn {
   flex: 1;
+}
+/* 의견 보내기 시트(components/FeedbackSheetView.ts) — '내 AI' 시트 틀(.aisheet)에 종류·내용·함께 보내는 정보만 더해요 */
+.fbsheet-kind {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.fbsheet-kind legend,
+.fbsheet-body label {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font: 700 16px/1.4 var(--hf);
+  color: var(--ink);
+}
+.fbsheet-body {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+.fbsheet-body textarea {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+  font: 400 15px/1.6 var(--bf);
+  color: var(--text);
+  background: var(--sheet);
+  border: 1px solid #d5dae2;
+  border-radius: var(--r-box);
+  padding: 10px 12px;
+}
+.fbsheet-body textarea:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 1px;
+  border-color: var(--spot);
+}
+.fbsheet-count {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.fbsheet-count span:last-child {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.fbsheet-attach {
+  margin-top: 18px;
+  background: var(--ground);
+  border-radius: var(--r-box);
+  padding: 12px 14px;
+  font-size: 13.5px;
+}
+.fbsheet-attach-title {
+  margin: 0 0 6px;
+  font: 700 13.5px/1.4 var(--hf);
+  color: var(--sub);
+}
+.fbsheet-attach dl {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.fbsheet-attach dl div {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  gap: 8px;
+}
+.fbsheet-attach dt {
+  color: var(--sub);
+}
+.fbsheet-attach dd {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.fbsheet-sent {
+  color: var(--text);
+  margin: 0;
 }
 @keyframes aisheet-in-side {
   from {

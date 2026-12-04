@@ -10,6 +10,8 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs scripts/orch/*.test.mjs",
     "screens": "npm run test:build && node scripts/screens/run.mjs",
     "screens:quality": "node scripts/screens/run.mjs --quality",
+    "screens:admin": "node --experimental-strip-types scripts/screens/admin-frame.mjs",
+    "admin-account": "node --experimental-strip-types scripts/admin-account.mjs",
     "test:build": "node --experimental-strip-types --test tests/build-meta.test.mjs",
     "content:check": "node scripts/content-check.mjs",
     "pii-scan": "node scripts/orch/pii-scan.mjs",

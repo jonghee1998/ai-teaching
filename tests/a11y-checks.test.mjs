@@ -144,7 +144,9 @@ test('글자 색 대비: sub는 쓰이는 바탕마다 4.5:1 이상, faint는 �
     assert.ok(contrastRatio(sub, hex(v)) >= 4.5, `sub on ${bg}`);
   }
   const textUses = [...css.matchAll(/([^{}]+)\{[^}]*?[^-]color:\s*var\(--faint\)/g)].map((m) => m[1].trim());
-  assert.deepEqual(textUses, ['.btn:disabled']);
+  // 비활성 표시(.btn:disabled, 관리 화면 쪽 넘김의 aria-disabled)에만 써요 — WCAG 대비 기준 예외.
+  assert.ok(textUses.includes('.btn:disabled'));
+  for (const sel of textUses) assert.match(sel, /:disabled|\[aria-disabled='true'\]/, sel);
 });
 
 test('목차·모듈 목록 링크는 미리 받지 않아요(첫 화면 요청 수)', () => {

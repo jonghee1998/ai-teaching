@@ -3,6 +3,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
 import { query, transaction, closeDb } from '../../lib/db.ts';
 
 const uid = (prefix = 'tsch') => `${prefix}${randomBytes(6).toString('hex')}`.slice(0, 20);
@@ -44,6 +45,27 @@ test('인덱스: login_attempts(key, at)·login_attempts(at)·sessions(expires_a
   assert.ok(defs.some((d) => /ON \S*login_attempts .*\(key, at\)/.test(d)), 'login_attempts(key, at)');
   assert.ok(defs.some((d) => /ON \S*login_attempts .*\(at\)/.test(d)), 'login_attempts(at)');
   assert.ok(defs.some((d) => /ON \S*sessions .*\(expires_at\)/.test(d)), 'sessions(expires_at)');
+});
+
+test('002_admin_issued: users.admin_issued_at(timestamptz, 널 허용) 열이 있고, 다시 적용해도 기존 행이 그대로', async () => {
+  const { rows } = await query(
+    `SELECT data_type, is_nullable, column_default FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'admin_issued_at'`,
+  );
+  assert.equal(rows.length, 1, 'admin_issued_at 열');
+  assert.equal(rows[0].data_type, 'timestamp with time zone');
+  assert.equal(rows[0].is_nullable, 'YES');
+  assert.equal(rows[0].column_default, null, '기본값 없음 — 발급 스크립트만 채움');
+
+  // 기존 행: 새 열은 NULL(관리자 아님)이고, 같은 SQL을 다시 적용해도 행·값이 그대로
+  const { id, loginId } = await makeUser();
+  const before = (await query('SELECT login_id, display_name, password_hash, recovery_hash, admin_issued_at FROM users WHERE id = $1', [id])).rows[0];
+  assert.equal(before.admin_issued_at, null);
+  const sql = fs.readFileSync(new URL('../../db/migrations/002_admin_issued.sql', import.meta.url), 'utf8');
+  await query(sql);
+  const after = (await query('SELECT login_id, display_name, password_hash, recovery_hash, admin_issued_at FROM users WHERE id = $1', [id])).rows[0];
+  assert.deepEqual(after, before);
+  assert.equal(after.login_id, loginId);
 });
 
 test('users.login_id는 유니크', async () => {

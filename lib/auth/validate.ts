@@ -31,11 +31,14 @@ export function isReservedLoginId(id: string): boolean {
   return RESERVED_LOGIN_IDS.has(id) || RESERVED_PREFIXES.some((p) => id.startsWith(p));
 }
 
+/** 예약 아이디 거부 문구(금칙어·관리자 아이디 모두 같은 문구 — 어느 쪽인지 드러내지 않음). */
+export const RESERVED_LOGIN_ID_MESSAGE = '이 아이디는 쓸 수 없어요. 다른 아이디를 골라 주세요.';
+
 export function validateLoginId(input: unknown): Check {
   const id = normalizeLoginId(input);
   if (!id) return { ok: false, error: '아이디를 입력해 주세요.' };
   if (!LOGIN_ID_RE.test(id)) return { ok: false, error: '아이디는 영문 소문자와 숫자로 4~20자예요.' };
-  if (isReservedLoginId(id)) return { ok: false, error: '이 아이디는 쓸 수 없어요. 다른 아이디를 골라 주세요.' };
+  if (isReservedLoginId(id)) return { ok: false, error: RESERVED_LOGIN_ID_MESSAGE };
   return { ok: true, value: id };
 }
 

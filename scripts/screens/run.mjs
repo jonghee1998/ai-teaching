@@ -1,6 +1,7 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 14장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*).
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 14장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
+//       + 의견 시트 5장(feedback-*: 데스크톱 상단 바·레슨 버튼, 모바일 하단 메뉴·상단 바 모바일 버튼·레슨 버튼).
 // 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
@@ -20,6 +21,11 @@ import {
   SHEET_FLOW,
   SIZES,
   boxInside,
+  FEEDBACK_ENTRY_PAGES,
+  FEEDBACK_FLOW,
+  expectedFeedbackEntry,
+  feedbackEntryOk,
+  feedbackShots,
   homeFlows,
   expectedNewsIds,
   updateFlows,
@@ -792,6 +798,155 @@ async function checkUpdateFlows(browser, base, size, updateShots) {
   }
 }
 
+// '의견 보내기'(2단계): 화면 틀별 대표 경로에서 보이는 진입점이 정확히 하나인지, 눌러서 시트가 열리는지,
+// Esc로 닫으면 연 버튼으로 포커스가 돌아오는지, 상단 바가 넘치지 않는지 봐요(캡처 없음).
+// 그다음 크기별 캡처(feedbackShots — PAGES 장수와 따로)와, 레슨 버튼 흐름(429 → 입력 유지 → 다시 보내기 201 → '고마워요',
+// 보낸 level·ai = 레슨이 적용한 공유 쿼리 값)을 확인해요. /api/feedback은 가짜 응답이라 DB가 필요 없어요.
+const visibleFeedbackEntries = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[data-feedback-entry]')]
+      .filter((el) => el.getAttribute('data-feedback-entry') !== 'lesson')
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+      })
+      .map((el) => el.getAttribute('data-feedback-entry')),
+  );
+
+async function openFeedback(page, entry) {
+  const btn = page.locator(`[data-feedback-entry="${entry}"]:visible`).first();
+  const dialog = page.locator('[role="dialog"]#feedback-sheet');
+  // 정적 HTML의 버튼은 하이드레이션 뒤에 동작해요 — 한 번에 안 열리면 잠깐 기다렸다 다시 눌러요.
+  for (let i = 0; i < 3; i++) {
+    await btn.click();
+    try {
+      await dialog.waitFor({ state: 'visible', timeout: 3000 });
+      return dialog;
+    } catch {
+      /* 다시 눌러요 */
+    }
+  }
+  await dialog.waitFor({ state: 'visible', timeout: WAIT_MS });
+  return dialog;
+}
+
+async function checkFeedbackEntries(browser, base, size, shots) {
+  const context = await browser.newContext({
+    viewport: { width: size.width, height: size.height },
+    isMobile: size.name === 'mobile',
+    hasTouch: size.name === 'mobile',
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err?.message ?? err}`));
+  const vp = { width: size.width, height: size.height };
+  for (const p of FEEDBACK_ENTRY_PAGES) {
+    const want = expectedFeedbackEntry(size.name, p);
+    const label = `${size.name} 의견 진입점 ${p.path} (${p.frame})`;
+    console.log(`\n${label}`);
+    try {
+      await page.goto(base + p.path, { waitUntil: 'networkidle' });
+      const visible = await visibleFeedbackEntries(page);
+      check(feedbackEntryOk(visible, want), `${label}: 보이는 진입점 하나(${want}) (${JSON.stringify(visible)})`);
+      const boxes = await page.locator('header.mast .brand, header.mast .me .pill, header.mast .me .change, header.mast [data-feedback-entry], header.mast a.who').evaluateAll((els) =>
+        els
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return { cls: String(el.className), left: r.left, right: r.right, w: r.width };
+          })
+          .filter((b) => b.w > 0),
+      );
+      const outside = boxes.filter((b) => !boxInside(b, size.width));
+      check(outside.length === 0, `${label}: 상단 바 항목이 화면 안 (${boxes.length}개, 넘침 ${outside.map((b) => `${b.cls}→${Math.round(b.right)}px`).join(', ') || '없음'})`);
+      await noHorizontalScroll(page, size, label);
+      const dialog = await openFeedback(page, want);
+      check(await dialog.isVisible(), `${label}: 눌러서 시트가 열림`);
+      await page.waitForTimeout(300);
+      const r = await dialog.boundingBox();
+      const box = r ? { left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height, width: r.width } : null;
+      check(sheetPlacement(box, vp, size.name), `${label}: ${size.name === 'desktop' ? '오른쪽' : '아래'} 시트 자리`);
+      const radios = await dialog.locator('input[name="feedback-kind"]').count();
+      check(radios === 5, `${label}: 종류 5개 (${radios}개)`);
+      await noHorizontalScroll(page, size, `${label}(열림)`);
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached', timeout: WAIT_MS });
+      const back = await page.evaluate(() => document.activeElement?.getAttribute('data-feedback-entry') ?? null);
+      check(back === want, `${label}: Esc로 닫으면 연 버튼으로 포커스 (${back})`);
+    } catch (err) {
+      fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+    }
+  }
+
+  for (const s of feedbackShots(size.name)) {
+    const label = `${size.name} 의견 시트 캡처 ${s.slug} (${s.path}, ${s.entry})`;
+    console.log(`\n${label}`);
+    try {
+      await page.goto(base + s.path, { waitUntil: 'networkidle' });
+      const dialog = await openFeedback(page, s.entry);
+      if (s.entry === 'lesson') {
+        const confused = await dialog.locator('input[name="feedback-kind"][value="confused"]').isChecked();
+        check(confused, `${label}: '이해 안 돼요'가 골라져 있음`);
+      }
+      await page.waitForTimeout(300); // 여는 움직임(0.2초)이 끝난 뒤 찍어요
+      const file = join(OUT, shotName(size.name, s.slug));
+      await page.screenshot({ path: file });
+      shots.push(file);
+      await page.keyboard.press('Escape');
+    } catch (err) {
+      fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+    }
+  }
+  check(errors.length === 0, `${size.name} 의견 진입점: 페이지 예외 없음${errors.length ? ` (${errors[0]})` : ''}`);
+  await page.close();
+
+  // 레슨 버튼 흐름(저장값과 다른 공유 쿼리)
+  const f = FEEDBACK_FLOW;
+  const label = `${size.name} 의견 보내기 흐름(레슨 버튼, 공유 쿼리)`;
+  console.log(`\n${label}`);
+  const page2 = await context.newPage();
+  const posts = [];
+  try {
+    await page2.addInitScript((saved) => window.localStorage.setItem('ait:profile', JSON.stringify(saved)), f.saved);
+    await page2.route((url) => url.pathname === '/api/feedback', (route) => {
+      let body = null;
+      try {
+        body = JSON.parse(route.request().postData() || 'null');
+      } catch {
+        /* 없음 */
+      }
+      posts.push(body);
+      const first = posts.length === 1;
+      return route.fulfill({
+        status: first ? 429 : 201,
+        contentType: 'application/json',
+        body: JSON.stringify(first ? { error: '잠시 뒤 다시 해 주세요.' } : { ok: true }),
+      });
+    });
+    await page2.goto(base + f.path, { waitUntil: 'networkidle' });
+    const dialog = await openFeedback(page2, 'lesson');
+    check(await dialog.locator('input[name="feedback-kind"][value="confused"]').isChecked(), `${label}: '이해 안 돼요' 선택됨`);
+    const attach = await dialog.locator('.fbsheet-attach').innerText();
+    check(attach.includes(f.expect.levelLabel) && attach.includes(f.expect.aiLabel) && attach.includes('레슨 1.3'), `${label}: 함께 보내는 정보에 레슨이 적용한 값 (${attach.replace(/\s+/g, ' ')})`);
+    await dialog.locator('#feedback-body').fill(f.body);
+    await dialog.locator('[data-feedback-send]').click();
+    await dialog.locator('.aisheet-msg', { hasText: '잠시 뒤' }).waitFor({ state: 'visible', timeout: WAIT_MS });
+    check((await dialog.locator('#feedback-body').inputValue()) === f.body, `${label}: 429 뒤 입력 유지`);
+    const retry = (await dialog.locator('[data-feedback-send]').innerText()).trim();
+    check(retry === '다시 보내기', `${label}: '다시 보내기' 버튼 (${retry})`);
+    await dialog.locator('[data-feedback-send]').click();
+    await dialog.locator('[data-feedback-sent]').waitFor({ state: 'visible', timeout: WAIT_MS });
+    check((await dialog.locator('h2').innerText()).includes('고마워요'), `${label}: 성공 문구 '고마워요'`);
+    const e = f.expect;
+    const same = posts.length === 2 && posts.every((b) => b && b.kind === e.kind && b.body === f.body && b.page === e.page && b.lessonId === e.lessonId && b.level === e.level && b.ai === e.ai);
+    check(same, `${label}: POST 본문 level·ai = 레슨 적용 값 (${JSON.stringify(posts.map((b) => b && { level: b.level, ai: b.ai, page: b.page }))})`);
+  } catch (err) {
+    fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+  } finally {
+    await page2.close();
+    await context.close();
+  }
+}
+
 // 로그인이 필요한 화면(/me)에 비로그인으로 가면 로그인 화면으로 옮겨지는지 확인해요.
 // 캡처는 하지 않아요(스크린샷 장수 SIZES.length × PAGES.length에 들어가지 않음).
 async function checkLoginRedirects(context, base, size) {
@@ -991,6 +1146,7 @@ async function main() {
   const homeShots = [];
   const diagShots = [];
   const updateShots = [];
+  const feedbackShotFiles = [];
   try {
     await waitReady(base, server);
     browser = await chromium.launch();
@@ -1054,6 +1210,7 @@ async function main() {
       await checkHomeFlows(browser, base, size, homeShots);
       await checkUpdateFlows(browser, base, size, updateShots);
       await checkLoginRedirects(context, base, size);
+      await checkFeedbackEntries(browser, base, size, feedbackShotFiles);
       console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
       await checkAllLessons(page, base, size.name);
       await context.close();
@@ -1083,6 +1240,9 @@ async function main() {
   const updateWant = SIZES.length * updateFlows().length;
   console.log(`내용 변경 표시 스크린샷 ${updateShots.length}장`);
   if (updateShots.length !== updateWant) fail(`내용 변경 표시 스크린샷 ${updateWant}장이어야 해요(${updateShots.length}장)`);
+  const feedbackWant = SIZES.reduce((n, s) => n + feedbackShots(s.name).length, 0);
+  console.log(`의견 시트 스크린샷 ${feedbackShotFiles.length}장`);
+  if (feedbackShotFiles.length !== feedbackWant) fail(`의견 시트 스크린샷 ${feedbackWant}장이어야 해요(${feedbackShotFiles.length}장)`);
   if (failures.length > 0) {
     console.log(`\n실패 ${failures.length}개:`);
     for (const f of failures) console.log(`  - ${f}`);
