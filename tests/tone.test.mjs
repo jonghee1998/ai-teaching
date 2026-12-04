@@ -76,6 +76,8 @@ test('화면 고정 문구(lib/ui-text.ts)는 해요체다', async () => {
   const strings = collectStrings(UI_TEXT);
   assert.ok(strings.length >= 10, '검사할 문구가 모였어야 함');
   assert.ok(strings.includes(UI_TEXT.header.feedback));
+  assert.ok(strings.includes(UI_TEXT.survey.levels.beginner0.who), '설문 선택지 문구도 검사 대상');
+  assert.ok(strings.includes(UI_TEXT.survey.unsure.label));
   const problems = strings.filter(isBad);
   assert.deepEqual(problems, []);
 });
