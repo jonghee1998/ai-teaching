@@ -512,9 +512,24 @@ function withoutPending(data: LearnerData, pending: ImportPending | null): Learn
 }
 
 /**
- * 로그인·가입·복구 응답을 받은 그 자리에서(어떤 await보다 먼저) 부르는 동기 함수.
- * 응답의 user.loginId를 소유자로 고정한 스냅샷 'ait:import-pending'을 만들거나, 같은 소유자의 대기 스냅샷에 새 묶음을 더해요.
- * 다른 소유자의 대기 스냅샷이 있으면 건드리지 않아요(계정 묶기는 다음 단계). ticket·epoch는 runImport가 profile GET 뒤 채워요.
+ * 다른 계정 소유의 대기 스냅샷을 버려요: 스냅샷에 담긴(아직 안 옮긴) 프로필과 같은 브라우저 프로필도 지우고,
+ * clearLearnerBrowserData()로 진도·퀴즈·startedAt·방문·import-pending을 지워요. 다른 계정의 기록을 이어받지 않게.
+ */
+export function discardForeignPending(storage: KeyValueStorage | null = browserStorage()): void {
+  const pending = readImportPending(storage);
+  const browserProfile = createBrowserStore(storage).readProfile();
+  if (pending && browserProfile && pending.batches.some((b) => sameProfile(browserProfile, b.profile))) {
+    removeKey(storage, STORAGE_KEYS.profile);
+  }
+  clearLearnerBrowserData(storage);
+}
+
+/**
+ * 로그인·가입·복구 응답을 받은 그 자리에서(어떤 await보다 먼저) 부르는 동기 함수. 소유자 고정 순서:
+ * ① 'ait:import-pending'이 있고 owner.loginId가 이 loginId와 다르면 discardForeignPending()으로 남은 미이관 기록과
+ *    pending을 지우고 끝내요(다른 계정의 기록을 이어받지 않음, 새 계정으로 이관 요청도 보내지 않음).
+ * ② 같은 소유자의 대기 스냅샷이 있으면 새로 생긴 기록만 새 묶음으로 더하고, 없으면 owner={loginId, ticket:null}로 새로 만들어요.
+ * ticket·epoch는 runImport가 profile GET 뒤 채워요.
  */
 export function beginImport(
   loginId: string,
@@ -522,7 +537,10 @@ export function beginImport(
 ): ImportPending | null {
   const storage = opts.storage === undefined ? browserStorage() : opts.storage;
   const existing = readImportPending(storage);
-  if (existing && existing.owner.loginId !== loginId) return existing;
+  if (existing && existing.owner.loginId !== loginId) {
+    discardForeignPending(storage);
+    return null;
+  }
   const data = withoutPending(createBrowserStore(storage).read(), existing);
   const fresh = splitIntoBatches(data, { newId: opts.newId });
   const pending: ImportPending = existing ?? { owner: { loginId, ticket: null }, epoch: null, batches: [] };
@@ -569,14 +587,24 @@ function dropBatch(storage: KeyValueStorage | null, batchId: string): void {
 export type ImportStatus =
   | 'done' // 옮길 것이 없거나 모두 옮김
   | 'logged-out' // 로그인 상태가 아님(그대로 남김)
-  | 'owner-mismatch' // 스냅샷 소유자와 지금 로그인한 계정이 다름(그대로 남김, 다음 단계에서 처리)
+  | 'owner-mismatch' // 스냅샷 소유자와 지금 로그인한 계정이 다름 → 남은 미이관 기록과 pending을 지움
+  | 'owner-changed' // 보내는 사이 pending의 소유자(loginId·ticket)가 바뀜 → 아무것도 지우지 않고 멈춤
   | 'account-mismatch' // 409 account_mismatch(아무것도 지우지 않고 멈춤)
   | 'epoch-reset' // 409 epoch 불일치: 초기화 전 기록이라 대기 묶음과 그 진도·퀴즈 항목을 버림
   | 'retry-later'; // 실패·응답 유실: 지우지 않고 다음에 같은 batchId·같은 내용으로 다시
 
 export type ImportDeps = { storage?: KeyValueStorage | null; fetch?: FetchLike; server?: ServerStore };
 
-/** 대기 중인 이관 묶음을 차례로 보내요. */
+type Owner = ImportPending['owner'];
+const sameOwner = (p: ImportPending | null, o: Owner) => !!p && p.owner.loginId === o.loginId && p.owner.ticket === o.ticket;
+
+/**
+ * 대기 중인 이관 묶음을 차례로 보내요(로그인 직후와 다음 페이지 로드의 재시도 모두).
+ * profile GET의 loginId가 owner.loginId와 같으면 그 응답의 sessionTicket으로 owner.ticket만 갈아 끼우고
+ * (epoch는 비어 있을 때만 채움, batchId·내용은 그대로) 보내요. loginId가 다르면 남은 미이관 기록과 pending을 지워요.
+ * 지우기 직전에는 pending의 owner가 보낸 owner(loginId·ticket)와 아직 같은지 다시 봐요(다르면 아무것도 안 지움).
+ * profile GET 응답을 받은 뒤에도 먼저 pending owner가 GET 전과 같은지 봐요(다르면 'owner-changed', 아무것도 안 지움).
+ */
 export async function runImport(deps: ImportDeps = {}): Promise<ImportStatus> {
   const storage = deps.storage === undefined ? browserStorage() : deps.storage;
   const fetchImpl = deps.fetch ?? defaultFetch;
@@ -585,32 +613,41 @@ export async function runImport(deps: ImportDeps = {}): Promise<ImportStatus> {
     removeKey(storage, STORAGE_KEYS.importPending);
     return 'done';
   }
+  const before: Owner = { ...first.owner };
   const server = deps.server ?? createServerStore({ fetch: fetchImpl });
   const s = await server.load();
   if (!s) return 'logged-out';
 
+  // profile GET이 늦게 오는 사이 다른 탭(다른 계정)이 새 pending을 만들었으면, 이 응답으로 그 기록을 지우지 않아요.
+  if (!sameOwner(readImportPending(storage), before)) return 'owner-changed';
   const pending = readImportPending(storage);
   if (!pending || pending.batches.length === 0) return 'done';
-  if (s.loginId !== pending.owner.loginId) return 'owner-mismatch';
-  if (pending.owner.ticket === null) pending.owner.ticket = s.sessionTicket;
+  if (s.loginId !== pending.owner.loginId) {
+    discardForeignPending(storage);
+    return 'owner-mismatch';
+  }
+  pending.owner.ticket = s.sessionTicket;
   if (pending.epoch === null) pending.epoch = s.progressEpoch;
   writeJson(storage, STORAGE_KEYS.importPending, pending);
-  const { ticket } = pending.owner;
+  const owner: Owner = { ...pending.owner };
   const epoch = pending.epoch;
 
   for (const batch of pending.batches) {
+    if (!sameOwner(readImportPending(storage), owner)) return 'owner-changed';
     let r: JsonResult;
     try {
-      r = await requestJson(fetchImpl, 'POST', '/api/me/import', { ...batch, ticket, epoch });
+      r = await requestJson(fetchImpl, 'POST', '/api/me/import', { ...batch, ticket: owner.ticket, epoch });
     } catch {
       return 'retry-later';
     }
+    if (r.status === 409 && r.body?.error === ACCOUNT_MISMATCH) return 'account-mismatch';
+    // 응답이 늦게 와도, 그사이 다른 계정이 pending을 새로 만들었으면 그 기록을 지우지 않아요.
+    if (!sameOwner(readImportPending(storage), owner)) return 'owner-changed';
     if (r.status === 200) {
       removeMatching(storage, batch, true);
       dropBatch(storage, batch.batchId);
       continue;
     }
-    if (r.status === 409 && r.body?.error === ACCOUNT_MISMATCH) return 'account-mismatch';
     if (r.status === 409 && r.body?.error === EPOCH_MISMATCH) {
       const left = readImportPending(storage);
       for (const b of left?.batches ?? []) removeMatching(storage, b, false);
@@ -620,6 +657,32 @@ export async function runImport(deps: ImportDeps = {}): Promise<ImportStatus> {
     return 'retry-later';
   }
   return 'done';
+}
+
+/** 다음 페이지 로드에서 부르는 재시도: 대기 스냅샷이 없으면 아무 요청도 보내지 않아요. */
+export function resumePendingImport(deps: ImportDeps = {}): Promise<ImportStatus> {
+  const storage = deps.storage === undefined ? browserStorage() : deps.storage;
+  if (!readImportPending(storage)) return Promise.resolve('done');
+  return runImport({ ...deps, storage });
+}
+
+/** 이관을 정해진 시간까지만 기다려요. 이관 실패·지연은 로그인 실패가 아니라서 시간이 지나면 그대로 이동해요. */
+export const IMPORT_WAIT_MS = 3000;
+
+export function waitAtMost<T>(p: Promise<T>, ms: number = IMPORT_WAIT_MS): Promise<T | 'timeout'> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve('timeout'), ms);
+    p.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve('timeout');
+      },
+    );
+  });
 }
 
 /**

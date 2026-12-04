@@ -1,15 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import type { AiId, Level, RealAiId } from '../../lib/curriculum';
 import { AI_OPTIONS, LEVEL_OPTIONS, UNSURE_LEVEL } from '../../lib/lesson-view';
+import { saveSurveyProfile, surveyLearnerProfile } from '../../lib/learner-actions';
 import type { Providers } from '../../lib/providers';
 import { aiHasUnverifiedPlan, planDisplayLabel, plansFor, surveyHref, surveyProfile, toggleAi } from '../../lib/survey';
 import { UI_TEXT } from '../../lib/ui-text';
 
 // 첫 설문: ① 내 수준 ② 쓰는 AI(여러 개, 안 써봄은 단독) ③ 고른 AI마다 요금제.
-// 완료 주소는 surveyHref(→ formatAiQuery)로 만들어요. 저장은 4단계.
+// 완료 주소는 surveyHref(→ formatAiQuery)로 만들어요(공유 링크용 쿼리는 그대로).
+// '이대로 시작해요'를 누르면 결과를 저장하고(로그인 상태면 계정 — 세션 티켓을 붙여서, 아니면 이 브라우저)
+// 첫 레슨(1-1)으로 이동해요. 저장 결과가 정해진 뒤에 이동해요(실패해도 이동, 주소의 쿼리로 레슨은 맞게 보여요).
 
 type LevelChoice = Level | 'unsure';
 const UNSURE = 'unsure' as const;
@@ -19,11 +22,28 @@ export function StartSurvey({ providers }: { providers: Providers }) {
   const [levelChoice, setLevelChoice] = useState<LevelChoice | null>(null);
   const [ais, setAis] = useState<AiId[]>([]);
   const [plans, setPlans] = useState<Partial<Record<RealAiId, string>>>({});
+  const [saving, setSaving] = useState(false);
 
   const level: Level | null = levelChoice === UNSURE ? UNSURE_LEVEL.value : levelChoice;
   const profile = surveyProfile(ais, plans, providers);
   const href = level && profile ? surveyHref(level, profile) : null;
   const realAis = ais.filter((a): a is RealAiId => a !== 'none');
+
+  function start(e: MouseEvent<HTMLAnchorElement>) {
+    if (!href || !level || !profile) return;
+    if (saving) {
+      e.preventDefault();
+      return;
+    }
+    const saved = saveSurveyProfile(surveyLearnerProfile(level, profile.ais)).catch(() => 'failed' as const);
+    // 새 탭으로 여는 클릭은 막지 않아요(저장은 뒤에서 계속).
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    setSaving(true);
+    // 저장 결과(계정·브라우저·실패)가 정해질 때까지 이 페이지를 열어 둬요. 시간 제한으로 먼저 이동하면
+    // 진행 중인 요청이 끊겨 설문 결과가 어디에도 남지 않아요(로그인 이관과 달리 다시 시도할 스냅샷이 없음).
+    void saved.then(() => window.location.assign(href));
+  }
 
   const levelChoices: { key: LevelChoice; label: string; who: string }[] = [
     ...LEVEL_OPTIONS.map((o) => ({ key: o.value as LevelChoice, label: o.label, who: o.who })),
@@ -123,8 +143,8 @@ export function StartSurvey({ providers }: { providers: Providers }) {
 
       <div className="end">
         {href ? (
-          <Link className="btn" href={href}>
-            {t.done}
+          <Link className="btn" href={href} onClick={start} aria-busy={saving || undefined}>
+            {saving ? t.saving : t.done}
           </Link>
         ) : (
           <button className="btn" type="button" disabled aria-describedby="survey-need">

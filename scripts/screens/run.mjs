@@ -159,7 +159,28 @@ const PENDING = '확인 중';
 
 // 설문 요금제 표시·독립 선택·완료 링크와, 이동한 레슨의 제목·안내·알약을 검사해요.
 // 다른 페이지로 이동하므로 start 스크린샷을 찍은 뒤에 불러요.
+// 설문 저장은 DB 없이 page.route로 /api/me/profile을 가짜로 돌려줘요: 로그인한 것처럼 GET 200(세션 티켓) → PUT 200.
+const FAKE_TICKET = 'f'.repeat(64);
+async function fakeLoggedInProfile(page) {
+  const puts = [];
+  await page.route((url) => url.pathname === '/api/me/profile', (route) => {
+    const req = route.request();
+    if (req.method() === 'PUT') {
+      const body = JSON.parse(req.postData() || '{}');
+      puts.push(body);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ profile: body.profile, applied: true }) });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ profile: null, progressEpoch: 0, startedAt: null, loginId: 'sample01', sessionTicket: FAKE_TICKET }),
+    });
+  });
+  return puts;
+}
+
 async function checkStartFlow(page, base, label) {
+  const puts = await fakeLoggedInProfile(page);
   await page.goto(base + '/start', { waitUntil: 'networkidle' });
   const pick = (sel) => page.locator(`label:has(${sel})`).first().click();
   await page.locator('input[name="level"][value="beginner"]').evaluate((el) => el.closest('label').click());
@@ -190,6 +211,12 @@ async function checkStartFlow(page, base, label) {
   check(linked, `${label}: 완료 링크(a.btn) 나타남`);
   if (!linked) return;
   await Promise.all([page.waitForURL(/\/learn\/1-1\?/, { timeout: WAIT_MS }), link.first().click()]);
+  await page.unroute((url) => url.pathname === '/api/me/profile');
+  const put = puts[0];
+  check(
+    puts.length === 1 && put.ticket === FAKE_TICKET && put.profile?.level === 'beginner' && put.profile?.ais?.length === 2,
+    `${label}: 로그인 상태면 설문을 세션 티켓과 함께 PUT /api/me/profile로 저장 (${puts.length}번)`,
+  );
   const url = new URL(page.url());
   const aiQ = url.searchParams.get('ai') ?? '';
   check(url.searchParams.get('level') === 'beginner' && aiQ.includes('chatgpt:go'), `${label}: 이동 주소 level=beginner, ai에 chatgpt:go (${url.search})`);
@@ -222,6 +249,33 @@ async function checkStartFlow(page, base, label) {
   const pillText = await pill.innerText();
   check(title.includes(PENDING) && aria.includes(PENDING), `${label}: 알약 title·aria-label에 확인 중 문구`);
   check(!pillText.includes('TODO') && !title.includes('TODO') && !aria.includes('TODO'), `${label}: 알약에 TODO 없음`);
+}
+
+// 로그인 전(profile GET 401)이면 설문 결과가 이 브라우저('ait:profile')에 저장되는지 확인해요.
+// 401은 로그인 전이라는 정상 신호라 이 페이지의 콘솔은 검사하지 않고, 스크린샷 장수에도 넣지 않아요.
+async function checkStartSavesToBrowser(context, base, label) {
+  const page = await context.newPage();
+  await page.route((url) => url.pathname === '/api/me/profile', (route) =>
+    route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: '로그인이 필요해요.' }) }),
+  );
+  try {
+    await page.goto(base + '/start', { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.removeItem('ait:profile'));
+    await page.locator('input[name="level"][value="beginner0"]').evaluate((el) => el.closest('label').click());
+    await page.locator('label:has(input[name="ai"][value="none"])').first().click();
+    const link = page.locator('a.btn').first();
+    await link.waitFor({ state: 'visible', timeout: WAIT_MS });
+    await Promise.all([page.waitForURL(/\/learn\/1-1\?/, { timeout: WAIT_MS }), link.click()]);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ait:profile') || 'null'));
+    check(
+      !!saved && saved.level === 'beginner0' && saved.ais?.[0]?.ai === 'none' && typeof saved.updatedAt === 'string',
+      `${label}: 로그인 전이면 설문을 브라우저(ait:profile)에 저장하고 1-1로 이동`,
+    );
+  } catch (err) {
+    fail(`${label}: 로그인 전 설문 저장 확인 실패 (${err?.message ?? err})`);
+  } finally {
+    await page.close();
+  }
 }
 
 async function checkDiagram(page, label, sizeName) {
@@ -496,6 +550,7 @@ async function main() {
         saved.push(file);
         if (p.lesson === '1-3') await checkLesson13(page, base, label, size.name);
         if (p.slug === 'start') await checkStartFlow(page, base, label);
+        if (p.slug === 'start') await checkStartSavesToBrowser(context, base, label);
         check(consoleErrors.length === 0, `${label}: 콘솔 오류 없음${consoleErrors.length ? ` (${consoleErrors.slice(0, 3).join(' | ')})` : ''}`);
       }
       await checkLongName(context, base, size);

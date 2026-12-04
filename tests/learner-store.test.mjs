@@ -369,7 +369,7 @@ test('이관 409 epoch 불일치: pending과 해당 진도·퀴즈 항목을 버
   assert.deepEqual(left.quiz, []);
 });
 
-test('이관 409 account_mismatch·소유자 다름: 아무것도 지우지 않고 멈춤', async () => {
+test('이관 409 account_mismatch: 아무것도 지우지 않고 멈춤, 로그아웃(401)이면 그대로 남김', async () => {
   const { s } = seeded();
   beginImport('tester1', { storage: s });
   const snap = s.getItem(STORAGE_KEYS.importPending);
@@ -378,18 +378,22 @@ test('이관 409 account_mismatch·소유자 다름: 아무것도 지우지 않�
   assert.equal(await runImport({ storage: s, fetch: f }), 'account-mismatch');
   assert.equal(JSON.stringify(createBrowserStore(s).read()), data);
   assert.equal(readImportPending(s).batches.length, JSON.parse(snap).batches.length);
-
-  const f2 = fakeFetch((method, url) => (url === '/api/me/profile' ? profileGet('someone2') : [200, {}]));
-  assert.equal(await runImport({ storage: s, fetch: f2 }), 'owner-mismatch');
-  assert.equal(f2.calls.length, 1, '다른 계정이면 import를 보내지 않음');
-  // 다른 소유자의 대기 스냅샷은 덮어쓰지 않음
-  beginImport('someone2', { storage: s });
-  assert.equal(readImportPending(s).owner.loginId, 'tester1');
-  assert.equal(JSON.stringify(createBrowserStore(s).read()), data);
+  const afterMismatch = s.getItem(STORAGE_KEYS.importPending);
 
   const f3 = fakeFetch(() => [401, { error: 'x' }]);
   assert.equal(await runImport({ storage: s, fetch: f3 }), 'logged-out');
   assert.equal(JSON.stringify(createBrowserStore(s).read()), data);
+  assert.equal(s.getItem(STORAGE_KEYS.importPending), afterMismatch);
+});
+
+test('이관 소유자 다름: import를 보내지 않고 남은 미이관 기록과 pending을 지움', async () => {
+  const { s } = seeded();
+  beginImport('tester1', { storage: s });
+  const f2 = fakeFetch((method, url) => (url === '/api/me/profile' ? profileGet('someone2') : [200, {}]));
+  assert.equal(await runImport({ storage: s, fetch: f2 }), 'owner-mismatch');
+  assert.equal(f2.calls.length, 1, '다른 계정이면 import를 보내지 않음');
+  assert.equal(readImportPending(s), null);
+  assert.deepEqual(createBrowserStore(s).read(), empty(), '스냅샷에 든 프로필까지 지움');
 });
 
 // ---------- 서버 저장 ----------
