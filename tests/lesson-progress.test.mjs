@@ -29,10 +29,24 @@ import {
   startDoneTracker,
   visitFor,
 } from '../lib/lesson-progress.ts';
-import { createProgressStore, fetchProgress, INITIAL_PROGRESS, needsRetry, readMeProgress } from '../lib/learner-progress-store.ts';
+import {
+  createProgressStore,
+  fetchProgress,
+  INITIAL_PROGRESS,
+  needsRetry,
+  readMeProgress,
+  resumeImportAndRefresh,
+} from '../lib/learner-progress-store.ts';
 import { createSettingsStore } from '../lib/learner-settings-store.ts';
 import { saveSurveyProfile } from '../lib/learner-actions.ts';
-import { STORAGE_KEYS, createServerStore, sessionStateOf } from '../lib/learner-store.ts';
+import {
+  STORAGE_KEYS,
+  beginImport,
+  createServerStore,
+  readImportPending,
+  resumePendingImport,
+  sessionStateOf,
+} from '../lib/learner-store.ts';
 import { MeProgressView } from '../components/MeProgressView.ts';
 
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
@@ -737,4 +751,71 @@ test("레슨 끝: '다 봤어요' 버튼과 사용자 입력(휠·터치·키·�
   assert.match(end, /type: 'button'/);
   // 일시 오류로 실패하면 tracker를 풀어 다시 기록할 수 있어요
   assert.match(end, /shouldRetryDone\(result\)[\s\S]*doneFailed\(trackerRef\.current\)/);
+});
+
+// ---------- 로그인 뒤 늦게 끝난 이관 → 진도 다시 읽기 (components/ImportResume.tsx) ----------
+// 이관 POST(/api/me/import)를 받아 계정 진도에 합치는 가짜 서버
+function importingRoute(state) {
+  const inner = loggedInRoute(state);
+  return (method, url, body) => {
+    if (url === '/api/me/import' && method === 'POST') {
+      for (const p of body.progress) state.progress[p.lessonId] = { seenAt: p.seenAt ?? null, doneAt: p.doneAt ?? null };
+      return [200, { ok: true }];
+    }
+    return inner(method, url, body);
+  };
+}
+
+test('이관이 도착 화면의 첫 진도 읽기보다 늦게 끝나면, 끝난 뒤 진도를 다시 읽어 이어서 하기·모듈 진도가 바뀜', async () => {
+  const browserProgress = { '1-1': { seenAt: T(1), doneAt: null }, '1-2': { seenAt: T(2), doneAt: null } };
+  const storage = memStorage({ [STORAGE_KEYS.progress]: JSON.stringify(browserProgress) });
+  beginImport('tester1', { storage, newId: seqId }); // finishAuth가 남긴 대기 스냅샷(3초 대기를 넘김)
+  const state = { ticket: TICKET, epoch: 0, progress: {} };
+  const { f, store } = makeStores(importingRoute(state), storage);
+  const gets = () => f.calls.filter((c) => c.url === '/api/me/progress' && c.method === 'GET').length;
+
+  // 도착 화면이 이관 전에 계정 진도를 먼저 읽음(빈 진도로 확정)
+  const first = await store.load();
+  assert.equal(first.loggedIn, true);
+  assert.deepEqual(first.progress, {});
+  // 화면 이동 refresh만으로는 다시 읽지 않아요(그래서 이관 완료가 직접 다시 읽게 해요)
+  const before = gets();
+  await store.refresh();
+  assert.equal(gets(), before);
+
+  const status = await resumeImportAndRefresh({ storage, progress: store, resume: () => resumePendingImport({ storage, fetch: f }) });
+  assert.equal(status, 'done');
+  assert.equal(readImportPending(storage), null);
+  assert.equal(gets(), before + 1, '이관이 끝나면 진도를 한 번 다시 읽음');
+  const snap = store.getSnapshot();
+  assert.equal(snap.loggedIn, true);
+  assert.equal(snap.progress['1-2'].seenAt, T(2));
+  assert.equal(continueTarget(true, snap.progress, IDS).href, '/learn/1-2');
+  assert.equal(moduleProgress(snap.progress, LESSONS)[0].seen, 2);
+});
+
+test('이관 재시도: 대기 스냅샷이 없으면 요청·다시 읽기 없음, 안 끝났으면(retry-later) 다시 읽지 않음, 초기화로 버렸으면 다시 읽음', async () => {
+  let invalidated = 0;
+  const progress = { invalidate: async () => void invalidated++ };
+  let resumed = 0;
+  const resume = async () => {
+    resumed++;
+    return 'retry-later';
+  };
+  assert.equal(await resumeImportAndRefresh({ storage: memStorage(), progress, resume }), 'done');
+  assert.equal(resumed, 0);
+  assert.equal(invalidated, 0);
+
+  const storage = memStorage({ [STORAGE_KEYS.progress]: JSON.stringify({ '1-1': { seenAt: T(1), doneAt: null } }) });
+  beginImport('tester1', { storage, newId: seqId });
+  assert.equal(await resumeImportAndRefresh({ storage, progress, resume }), 'retry-later');
+  assert.equal(resumed, 1);
+  assert.equal(invalidated, 0, '이관이 안 끝났으면 다시 읽지 않음');
+  assert.equal(await resumeImportAndRefresh({ storage, progress, resume: async () => 'epoch-reset' }), 'epoch-reset');
+  assert.equal(invalidated, 1, '대기 기록을 버렸으면(초기화) 다시 읽음');
+  assert.equal(await resumeImportAndRefresh({ storage: null, progress, resume }), 'done', 'localStorage가 막혀도 오류 없음');
+});
+
+test('ImportResume: 페이지를 열 때 이관 재시도 뒤 진도를 다시 읽는 resumeImportAndRefresh를 부름', () => {
+  assert.match(src('components/ImportResume.tsx'), /resumeImportAndRefresh\(\)/);
 });

@@ -14,7 +14,10 @@ import { laterTime, earlierTime } from './learner-validate.ts';
 import {
   browserStorage,
   createBrowserStore,
+  readImportPending,
+  resumePendingImport,
   type FetchLike,
+  type ImportStatus,
   type KeyValueStorage,
   type Progress,
   type QuizResult,
@@ -247,6 +250,13 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
       if (needsRetry(snap)) return load({ fresh: true });
       return Promise.resolve(snap);
     },
+    /**
+     * 확정된 진도라도 버리고 인증부터 다시 읽어요(그전에 시작한 읽기 결과는 버려요).
+     * 로그인 뒤 남은 이관이 이 페이지에서 끝났을 때 불러요(resumeImportAndRefresh) — 이관 전에 읽은 계정 진도를 계속 쓰지 않게.
+     */
+    invalidate(): Promise<ProgressSnapshot> {
+      return load({ fresh: true });
+    },
     /** 레슨을 봤어요(방문 visitId와 함께). */
     async markSeen(lessonId: string, visitId: string): Promise<WriteResult> {
       const s = await ready();
@@ -297,4 +307,28 @@ let shared: ProgressStore | null = null;
 export function sharedProgressStore(): ProgressStore {
   if (!shared) shared = createProgressStore();
   return shared;
+}
+
+export type ResumeRefreshDeps = {
+  storage?: KeyValueStorage | null;
+  /** 남은 이관 재시도(기본: resumePendingImport) */
+  resume?: () => Promise<ImportStatus>;
+  /** 이관이 끝난 뒤 다시 읽을 진도 저장소(기본: sharedProgressStore()) */
+  progress?: Pick<ProgressStore, 'invalidate'>;
+};
+
+/**
+ * 페이지를 열 때(components/ImportResume.tsx) 남은 이관을 다시 보내고, 이 호출로 서버 기록이 바뀌었으면
+ * ('done' 모두 옮김·'epoch-reset' 대기 기록 버림) 진도를 다시 읽어요.
+ * 로그인 뒤 이관이 3초 대기(finishAuth)를 넘기면 도착 화면이 이관 전 계정 진도를 먼저 읽을 수 있어서예요.
+ * 대기 스냅샷이 없으면 아무 요청도 보내지 않고 진도도 다시 읽지 않아요.
+ */
+export async function resumeImportAndRefresh(deps: ResumeRefreshDeps = {}): Promise<ImportStatus> {
+  const storage = deps.storage === undefined ? browserStorage() : deps.storage;
+  if (!readImportPending(storage)) return 'done';
+  const status = await (deps.resume ?? (() => resumePendingImport({ storage })))();
+  if (status === 'done' || status === 'epoch-reset') {
+    await (deps.progress ?? sharedProgressStore()).invalidate();
+  }
+  return status;
 }

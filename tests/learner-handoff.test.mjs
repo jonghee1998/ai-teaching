@@ -396,5 +396,7 @@ test('StartSurvey: 완료 링크는 1-1 주소를 유지하고 누르면 saveSur
 
 test('layout: 페이지를 열 때 남은 이관을 다시 시도하는 ImportResume을 넣음', () => {
   assert.match(src('app/layout.tsx'), /<ImportResume \/>/);
-  assert.match(src('components/ImportResume.tsx'), /resumePendingImport\(\)/);
+  // 재시도 뒤 이관이 끝나면 진도도 다시 읽어요(lib/learner-progress-store.ts resumeImportAndRefresh → resumePendingImport)
+  assert.match(src('components/ImportResume.tsx'), /resumeImportAndRefresh\(\)/);
+  assert.match(src('lib/learner-progress-store.ts'), /resumePendingImport\(\{ storage \}\)/);
 });
