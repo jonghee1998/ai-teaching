@@ -5,20 +5,81 @@ import { createElement as h, type ReactElement } from 'react';
 import { countText, moduleProgress } from '../lib/learning-progress.ts';
 import { ME_TEXT, progressSummary } from '../lib/me-account.ts';
 import type { Progress } from '../lib/learner-validate.ts';
+import type { SessionOwner } from '../lib/learner-store.ts';
+import type { ResetResult } from '../lib/progress-store.ts';
 import { chapterLabel, moduleCountLabel } from '../lib/ui-text.ts';
 
 export type MeProgressState =
   | { status: 'loading' }
-  | { status: 'ready'; progress: Progress }
+  | { status: 'ready'; progress: Progress; owner?: SessionOwner }
   | { status: 'error' }
   | { status: 'logged-out' };
+
+/** '진도 처음부터 다시' 칸 상태: 닫힘 / 확인 묻는 중 / 지우는 중. message는 결과 안내(성공·실패). */
+export type MeResetPhase = 'idle' | 'confirm' | 'busy';
+export type MeResetProps = {
+  phase: MeResetPhase;
+  message?: { kind: 'ok' | 'err'; text: string } | null;
+  onOpen?: () => void;
+  onCancel?: () => void;
+  onConfirm?: () => void;
+};
 
 export type MeProgressViewProps = {
   state: MeProgressState;
   modules: { id: number; title: string }[];
   lessonIds: string[];
   onRetry?: () => void;
+  /** 넘기면 진도를 읽은 뒤 '진도 처음부터 다시'를 보여 줘요. */
+  reset?: MeResetProps;
 };
+
+/** 초기화 결과 → 안내 문구(취소면 없음) */
+export function resetMessage(result: ResetResult): MeResetProps['message'] {
+  if (result === 'reset') return { kind: 'ok', text: ME_TEXT.resetDone };
+  if (result === 'logged-out') return { kind: 'err', text: ME_TEXT.sessionGone };
+  if (result === 'account-changed') return { kind: 'err', text: ME_TEXT.resetAccountChanged };
+  if (result === 'failed') return { kind: 'err', text: ME_TEXT.resetFailed };
+  return null;
+}
+
+function resetPart(r: MeResetProps): ReactElement {
+  const msg = r.message
+    ? h('p', { className: r.message.kind === 'ok' ? 'acct-notice' : 'form-msg err', role: r.message.kind === 'ok' ? 'status' : 'alert' }, r.message.text)
+    : null;
+  if (r.phase === 'idle') {
+    return h(
+      'div',
+      { className: 'acct-reset', 'data-reset-phase': 'idle' },
+      msg,
+      h('button', { type: 'button', className: 'acct-danger-link', onClick: r.onOpen }, ME_TEXT.resetOpen),
+    );
+  }
+  const busy = r.phase === 'busy';
+  return h(
+    'div',
+    {
+      id: 'acct-reset-confirm',
+      className: 'acct-reset acct-reset-box',
+      role: 'group',
+      'aria-labelledby': 'acct-reset-title',
+      'data-reset-phase': r.phase,
+    },
+    h('h3', { id: 'acct-reset-title' }, ME_TEXT.resetTitle),
+    h('p', null, ME_TEXT.resetNote),
+    msg,
+    h(
+      'div',
+      { className: 'acct-edit-actions' },
+      h(
+        'button',
+        { type: 'button', className: 'btn danger', onClick: r.onConfirm, disabled: busy, 'aria-busy': busy || undefined },
+        busy ? ME_TEXT.resetting : ME_TEXT.resetConfirm,
+      ),
+      h('button', { type: 'button', className: 'btn outline', onClick: r.onCancel, disabled: busy }, ME_TEXT.cancel),
+    ),
+  );
+}
 
 function body(props: MeProgressViewProps): ReactElement {
   const { state, modules, lessonIds, onRetry } = props;
@@ -59,6 +120,7 @@ function body(props: MeProgressViewProps): ReactElement {
         ),
       ),
     ),
+    props.reset ? resetPart(props.reset) : null,
   );
 }
 

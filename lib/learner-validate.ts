@@ -79,6 +79,7 @@ export const LEARNER_MESSAGES = Object.freeze({
   badEpoch: '진도 세대 값이 맞지 않아요.',
   badBatch: '옮길 기록 묶음이 맞지 않아요.',
   tooManyItems: '한 번에 옮길 기록이 너무 많아요.',
+  badReset: '진도를 지우려면 한 번 더 확인해 주세요.',
 });
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };

@@ -16,13 +16,17 @@
 import { mergeEntry, mergeProgress } from './learning-progress.ts';
 import {
   browserStorage,
+  clearLearnerBrowserData,
   createBrowserStore,
   createServerStore,
+  isSameOwner,
+  readSessionOwner,
   type FetchLike,
   type KeyValueStorage,
   type Progress,
   type QuizResult,
   type ServerStore,
+  type SessionOwner,
   type WriteOutcome,
 } from './learner-store.ts';
 
@@ -49,6 +53,12 @@ export const INITIAL_PROGRESS: ProgressSnapshot = Object.freeze({
 
 /** 기록 결과: 저장함 / 저장 못 함(다시 시도 가능) / 계정·세대가 바뀌어 버림(다시 읽음) */
 export type RecordResult = 'saved' | 'failed' | 'dropped';
+
+/**
+ * 진도 처음부터 다시의 결과: 지움 / 로그인이 풀림(401) / 계정이 바뀜(409 account_mismatch) / 실패(연결·5xx — 다시 시도 가능).
+ * 'cancelled'는 확인 대화상자에서 취소(아무 요청도 보내지 않음).
+ */
+export type ResetResult = 'reset' | 'cancelled' | 'logged-out' | 'account-changed' | 'failed';
 
 /**
  * 레슨 방문 판정값: 이 방문(visitId) 직전의 방문 시각과, 이 방문 전에 끝낸 레슨인지.
@@ -131,14 +141,23 @@ export async function fetchServerProgress(fetchImpl: FetchLike = defaultFetch): 
   }
 }
 
-/** 내 정보 진도 칸이 쓰는 상태: 200 → ready, 401 → logged-out, 그 밖(연결·5xx) → error(다시 불러오기 가능) */
+/**
+ * 내 정보 진도 칸이 쓰는 상태: 200 → ready, 401 → logged-out, 그 밖(연결·5xx) → error(다시 불러오기 가능).
+ * ready에는 이 진도의 주인(owner: loginId·sessionTicket)이 붙어요 — '진도 처음부터 다시'는 확인하는 순간 세션을
+ * 새로 읽지 않고 이 owner의 티켓으로 보내요(다른 탭에서 계정이 바뀌었으면 서버가 409 account_mismatch로 막아요).
+ * 진도 GET 앞뒤로 profile GET을 불러 두 주인이 같을 때만 ready예요(읽는 사이 계정이 바뀌면 error → 다시 불러오기).
+ */
 export async function meProgressState(
   fetchImpl: FetchLike = defaultFetch,
-): Promise<{ status: 'ready'; progress: Progress } | { status: 'error' } | { status: 'logged-out' }> {
+): Promise<{ status: 'ready'; progress: Progress; owner: SessionOwner } | { status: 'error' } | { status: 'logged-out' }> {
+  const before = await readSessionOwner(fetchImpl);
+  if (before.kind !== 'ok') return { status: before.kind };
   const r = await fetchServerProgress(fetchImpl);
-  if (r.kind === 'ok') return { status: 'ready', progress: r.progress };
-  if (r.kind === 'logged-out') return { status: 'logged-out' };
-  return { status: 'error' };
+  if (r.kind !== 'ok') return { status: r.kind === 'logged-out' ? 'logged-out' : 'error' };
+  const after = await readSessionOwner(fetchImpl);
+  if (after.kind !== 'ok') return { status: after.kind };
+  if (!isSameOwner(before.owner, after.owner)) return { status: 'error' };
+  return { status: 'ready', progress: r.progress, owner: before.owner };
 }
 
 export function createProgressStore(deps: ProgressStoreDeps = {}) {
@@ -337,6 +356,36 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     return { result, visit: result === 'saved' ? visit : null };
   }
 
+  /**
+   * 진도 처음부터 다시(로그인 상태에서만). owner는 화면에 보인 진도의 주인(meProgressState의 owner)이에요.
+   * ServerStore가 대기 중 쓰기를 먼저 버리고 owner의 티켓으로 POST /api/me/progress/reset을 보내요.
+   * 200이면 clearLearnerBrowserData()로 브라우저의 진도·퀴즈·startedAt·방문·import-pending을 지우고 새 epoch로 다시 읽어요.
+   * 실패하면 브라우저 기록은 그대로 둬요.
+   */
+  async function resetProgress(owner: SessionOwner): Promise<ResetResult> {
+    let r: WriteOutcome;
+    try {
+      r = await server.resetProgress(owner);
+    } catch {
+      return 'failed';
+    }
+    if (!r.ok) {
+      if (r.reason === 'account') {
+        forget();
+        void load();
+        return r.status === 401 ? 'logged-out' : 'account-changed';
+      }
+      return 'failed';
+    }
+    clearLearnerBrowserData(storage);
+    generation++; // 초기화 전에 시작한 요청의 응답은 화면에 반영하지 않아요
+    epoch = null;
+    inflight = null;
+    set({ status: 'loading', auth: snap.auth, progress: {}, startedAt: null });
+    void load();
+    return 'reset';
+  }
+
   return {
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
@@ -349,6 +398,7 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
       return INITIAL_PROGRESS;
     },
     load,
+    resetProgress,
     /** 레슨을 봤어요(방문 id와 함께, 레슨당 방문마다 한 번). */
     markSeen(lessonId: string, visitId: string): Promise<RecordResult> {
       return markSeenVisit(lessonId, visitId).then((r) => r.result);
