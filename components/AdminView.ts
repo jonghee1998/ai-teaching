@@ -130,8 +130,8 @@ export function AdminView({ data }: { data: AdminTabData }): ReactElement {
   );
 }
 
-/** 가입자 진도 상세(/admin/users/[id]). 읽기만 하는 화면이에요. */
-export function AdminUserView({ data }: { data: AdminUserPageData }): ReactElement {
+/** 가입자 진도 상세(/admin/users/[id]). 진도는 읽기만 하고, reset 칸(비밀번호 초기화, 클라이언트)은 페이지가 넣어요. */
+export function AdminUserView({ data, reset }: { data: AdminUserPageData; reset?: ReactNode }): ReactElement {
   const t = UI_TEXT.admin.user;
   const { user, progress } = data.detail;
   const p = progress;
@@ -190,5 +190,104 @@ export function AdminUserView({ data }: { data: AdminUserPageData }): ReactEleme
           }),
       h('p', { className: 'admin-note' }, t.note),
     ),
+    reset ?? null,
+  );
+}
+
+// ---------- 비밀번호 초기화 칸(상세 화면 아래) ----------
+// 상태: 닫힘(idle) → 확인 묻는 중(confirm) → 보내는 중(busy) → 임시 비밀번호 한 번 표시(done) → 닫기(idle + 닫았다는 안내).
+// 평문은 done 상태의 props로만 들어오고, 닫으면 부모(components/AdminResetPassword.tsx)가 버려요.
+
+export type AdminResetPhase = 'idle' | 'confirm' | 'busy' | 'done';
+export type AdminResetCopy = 'idle' | 'copied' | 'failed';
+export type AdminResetViewProps = {
+  displayName: string;
+  phase: AdminResetPhase;
+  /** done일 때만. */
+  temporaryPassword?: string | null;
+  message?: { kind: 'ok' | 'err'; text: string } | null;
+  copy?: AdminResetCopy;
+  onOpen?: () => void;
+  onCancel?: () => void;
+  onConfirm?: () => void;
+  onCopy?: () => void;
+  onClose?: () => void;
+  /** done 제목에 초점을 옮기려고 부모가 넘기는 ref 콜백. */
+  doneHeadingRef?: (el: HTMLHeadingElement | null) => void;
+};
+
+/**
+ * 초기화 API 응답 → 다음 상태. 200이면 임시 비밀번호, 그 밖은 안내 문구(403은 서버 문구).
+ * 4xx는 서버가 쓰기 전에 거절한 것(같은 출처·JSON·관리자 가드·대상 확인)이라 '비밀번호는 그대로'라고 말해요.
+ * 연결 실패(0)·5xx·임시 비밀번호 없는 200은 커밋됐는지 알 수 없으니 '이미 됐을 수도 있어요'(errUnknown)로 안내해요.
+ */
+export function adminResetResult(
+  status: number,
+  body: Record<string, unknown> | null,
+): { kind: 'done'; temporaryPassword: string } | { kind: 'err'; text: string } {
+  const t = UI_TEXT.admin.user.reset;
+  const pw = body?.temporaryPassword;
+  if (status === 200 && typeof pw === 'string' && pw) return { kind: 'done', temporaryPassword: pw };
+  if (status === 403 && typeof body?.error === 'string') return { kind: 'err', text: body.error };
+  if (status === 404) return { kind: 'err', text: t.errNotFound };
+  if (status >= 400 && status < 500) return { kind: 'err', text: t.errFailed };
+  return { kind: 'err', text: t.errUnknown };
+}
+
+export function AdminResetView(p: AdminResetViewProps): ReactElement {
+  const t = UI_TEXT.admin.user.reset;
+  const msg = p.message
+    ? h('p', { className: p.message.kind === 'ok' ? 'acct-notice' : 'form-msg err', role: p.message.kind === 'ok' ? 'status' : 'alert' }, p.message.text)
+    : null;
+  let inner: ReactElement;
+  if (p.phase === 'done' && p.temporaryPassword) {
+    inner = h(
+      'div',
+      { className: 'admin-reset-done', role: 'group', 'aria-labelledby': 'admin-reset-done-h', 'data-reset-phase': 'done' },
+      h('h3', { id: 'admin-reset-done-h', tabIndex: -1, ref: p.doneHeadingRef }, t.doneTitle),
+      h('p', { className: 'admin-reset-once' }, h('b', null, t.once)),
+      h('p', { className: 'code', 'aria-label': t.codeRegion }, h('code', { translate: 'no', 'data-temp-password': '' }, p.temporaryPassword)),
+      h('p', null, t.handOver),
+      h(
+        'div',
+        { className: 'acct-edit-actions' },
+        h('button', { type: 'button', className: 'btn outline', onClick: p.onCopy }, p.copy === 'copied' ? t.copied : t.copy),
+        h('button', { type: 'button', className: 'btn', onClick: p.onClose }, t.close),
+      ),
+      h('p', { className: 'form-msg err', role: 'status', 'aria-live': 'polite' }, p.copy === 'failed' ? t.copyFail : ''),
+    );
+  } else if (p.phase === 'confirm' || p.phase === 'busy') {
+    const busy = p.phase === 'busy';
+    inner = h(
+      'div',
+      { className: 'acct-reset-box', role: 'group', 'aria-labelledby': 'admin-reset-confirm-h', 'data-reset-phase': p.phase },
+      h('h3', { id: 'admin-reset-confirm-h' }, t.confirmTitle(p.displayName)),
+      h('ul', { className: 'admin-reset-notes' }, ...t.confirmNotes.map((n, i) => h('li', { key: i }, n))),
+      msg,
+      h(
+        'div',
+        { className: 'acct-edit-actions' },
+        h(
+          'button',
+          { type: 'button', className: 'btn danger', onClick: p.onConfirm, disabled: busy, 'aria-busy': busy || undefined },
+          busy ? t.busy : t.confirm,
+        ),
+        h('button', { type: 'button', className: 'btn outline', onClick: p.onCancel, disabled: busy }, t.cancel),
+      ),
+    );
+  } else {
+    inner = h(
+      'div',
+      { 'data-reset-phase': 'idle' },
+      msg,
+      h('button', { type: 'button', className: 'btn outline', onClick: p.onOpen }, t.open),
+    );
+  }
+  return h(
+    'section',
+    { className: 'acct-block admin-sec admin-reset', 'aria-labelledby': 'admin-reset-h', 'data-admin-reset': p.phase },
+    h('h2', { id: 'admin-reset-h' }, t.heading),
+    h('p', null, t.lede),
+    inner,
   );
 }

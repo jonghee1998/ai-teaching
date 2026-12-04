@@ -4,7 +4,9 @@
 // 사용: npm run build && npm run screens:admin   결과: SCREENS_DIR(기본 .screens)에 admin-*.png 4장.
 // 검사: 가로 스크롤 없음, 상단 바 항목이 화면 안, '관리' 링크 보임(관리자 상태), 탭 두 개·지금 탭 하나, 콘솔 오류 없음.
 // Step 5: 가입자 목록(가짜 가입자 표)·가입자 진도 상세도 찍어요. 표는 1280에서 표, 390에서 줄마다 카드로 접혀야 해요
-// (thead 숨김, 칸이 표 밖으로 넘치지 않음). 결과: admin-{users,feedback,users-list,user-detail}.png × 두 크기 = 8장.
+// (thead 숨김, 칸이 표 밖으로 넘치지 않음).
+// Step 6: 가입자 상세 아래 '비밀번호 초기화' 확인 칸(user-reset-confirm)과 임시 비밀번호 한 번 표시(user-reset-done, 지어낸 표시용 값)도 찍고,
+// 버튼·임시 비밀번호 칸이 화면 안에 있는지 봐요. 결과: admin-{users,feedback,users-list,user-detail,user-reset-confirm,user-reset-done}.png × 두 크기 = 12장.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -12,7 +14,7 @@ import { join, resolve } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { chromium } from '@playwright/test';
-import { AdminUserView, AdminView } from '../../components/AdminView.ts';
+import { AdminResetView, AdminUserView, AdminView } from '../../components/AdminView.ts';
 import { summarizeProgress } from '../../lib/admin-progress-calc.ts';
 import { SIZES, boxInside } from './checks.mjs';
 
@@ -45,11 +47,32 @@ const FAKE_DETAIL = {
     ),
   },
 };
+// 지어낸 표시용 임시 비밀번호(실제 계정 비밀번호 아님, 16자 최대 폭 글자 섞음).
+const FAKE_TEMP = 'WWWWMMMMSAMPLE23';
 const VIEWS = [
   { key: 'users', render: () => createElement(AdminView, { data: { tab: 'users', viewer: VIEWER, items: [] } }), empty: 'users', table: null },
   { key: 'feedback', render: () => createElement(AdminView, { data: { tab: 'feedback', viewer: VIEWER, items: [] } }), empty: 'feedback', table: null },
   { key: 'users-list', render: () => createElement(AdminView, { data: { tab: 'users', viewer: VIEWER, items: FAKE_USERS } }), empty: null, table: 'users' },
   { key: 'user-detail', render: () => createElement(AdminUserView, { data: FAKE_DETAIL }), empty: null, table: 'lessons' },
+  {
+    key: 'user-reset-confirm',
+    render: () =>
+      createElement(AdminUserView, { data: FAKE_DETAIL, reset: createElement(AdminResetView, { displayName: FAKE_DETAIL.detail.user.displayName, phase: 'confirm' }) }),
+    empty: null,
+    table: 'lessons',
+    reset: 'confirm',
+  },
+  {
+    key: 'user-reset-done',
+    render: () =>
+      createElement(AdminUserView, {
+        data: FAKE_DETAIL,
+        reset: createElement(AdminResetView, { displayName: FAKE_DETAIL.detail.user.displayName, phase: 'done', temporaryPassword: FAKE_TEMP }),
+      }),
+    empty: null,
+    table: 'lessons',
+    reset: 'done',
+  },
 ];
 const check = (cond, msg) => {
   console.log(`  ${cond ? '✓' : '✗'} ${msg}`);
@@ -135,7 +158,7 @@ async function main() {
         const tabs = await page.locator('nav.admin-tabs a').count();
         const current = await page.locator('nav.admin-tabs a[aria-current="page"]').count();
         const marked = await page.locator('nav.admin-tabs a[aria-current]').count();
-        check(tabs === 2 && (current === 1 || (view.key === 'user-detail' && marked === 1)), `${label}: 탭 2개, 지금 탭 1개 (${tabs}, ${current}, ${marked})`);
+        check(tabs === 2 && (current === 1 || (view.key.startsWith('user-') && marked === 1)), `${label}: 탭 2개, 지금 탭 1개 (${tabs}, ${current}, ${marked})`);
         if (view.empty) check((await page.locator(`[data-admin-empty="${view.empty}"]`).count()) === 1, `${label}: 빈 상태 안내`);
         if (view.table) {
           const t = await page.locator(`table.admin-table-${view.table}`).evaluate((table) => {
@@ -154,6 +177,16 @@ async function main() {
           check(t.right <= size.width && t.overflow === 0 && !t.wide, `${label}: 표 칸이 화면·표 안 (넘침 ${t.overflow})`);
           if (size.name === 'mobile') check(!t.headVisible && t.rowDisplay.join() === 'block', `${label}: 모바일에서 카드로 접힘 (줄 ${t.rowDisplay.join()})`);
           else check(t.headVisible && t.rowDisplay.join() === 'table-row', `${label}: 데스크톱에서 표 (줄 ${t.rowDisplay.join()})`);
+        }
+        if (view.reset) {
+          const sel = view.reset === 'done' ? '[data-reset-phase="done"] .code code, [data-reset-phase="done"] button' : '[data-reset-phase="confirm"] button';
+          const boxes2 = await page.locator(sel).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+          const out2 = boxes2.filter((b) => !boxInside(b, size.width));
+          check(boxes2.length >= 2 && out2.length === 0, `${label}: 초기화 ${view.reset} 칸 버튼·글자가 화면 안 (${boxes2.length}개, 넘침 ${out2.length})`);
+          if (view.reset === 'done') {
+            const shown = await page.locator('[data-temp-password]').count();
+            check(shown === 1, `${label}: 임시 비밀번호 칸 하나`);
+          }
         }
         await page.screenshot({ path: join(OUT, `${size.name}-admin-${view.key}.png`), fullPage: true });
         check(errors.length === 0, `${label}: 콘솔 오류 없음${errors.length ? ` (${errors[0]})` : ''}`);
