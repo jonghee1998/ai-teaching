@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   STORAGE_KEYS,
+  beginImport,
   createBrowserStore,
   createServerStore,
   readImportPending,
@@ -48,7 +49,8 @@ const T = (d) => new Date(Date.UTC(2026, 0, d)).toISOString();
 const prof = (level = 'beginner', at = T(2)) => ({ level, ais: [{ ai: 'claude', plan: 'free' }], updatedAt: at });
 const quiz = (clientId) => ({ clientId, lessonId: '1-1', level: 'beginner0', correct: 1, total: 2, at: T(2) });
 const user = (loginId) => ({ user: { loginId, displayName: '테스트' } });
-const imports = (f) => f.calls.filter((c) => c.url === '/api/me/import');
+const beginImportFor = (s, loginId) => beginImport(loginId, { storage: s });
+const imports = (f) =>f.calls.filter((c) => c.url === '/api/me/import');
 
 function seeded() {
   const s = memStorage();
@@ -228,6 +230,32 @@ test('지연된 200: 같은 계정이라도 다른 세션 ticket으로 바뀌었
   assert.deepEqual(snapshotOf(s), swapped);
 });
 
+test('지연된 profile GET: 응답 전에 다른 탭이 B로 새 pending을 만들었으면 A 응답으로 B 기록을 지우지 않음', async () => {
+  const { s } = seeded();
+  beginImportFor(s, 'tester1');
+  let release;
+  const gate = new Promise((r) => (release = r));
+  const server = { load: async () => { await gate; return { loginId: 'tester1', sessionTicket: TA, progressEpoch: 0, profile: null, startedAt: null }; } };
+  const f = fakeFetch(() => [200, {}]);
+  const p = resumePendingImport({ storage: s, fetch: f, server });
+  // A의 GET이 늦는 사이: 다른 탭이 로그아웃(정리) → B 로그인 → B 기록·B 스냅샷
+  clearAfterSignOut(200, s);
+  createBrowserStore(s).markSeen('2-1', 'vb', T(9));
+  beginImportFor(s, 'tester2');
+  const swapped = snapshotOf(s);
+  release();
+  assert.equal(await p, 'owner-changed');
+  assert.deepEqual(snapshotOf(s), swapped, 'B 진도·B 스냅샷 그대로');
+  assert.equal(imports(f).length, 0);
+});
+
+test('설문 저장: profile GET이 늦어도 결과가 나올 때까지 기다리면 브라우저에 남음', async () => {
+  const s = memStorage();
+  const f = fakeFetch(() => new Promise((r) => setTimeout(() => r([401, { error: 'x' }]), 50)));
+  assert.equal(await saveSurveyProfile(survey(), { storage: s, fetch: f }), 'browser');
+  assert.deepEqual(createBrowserStore(s).readProfile(), survey());
+});
+
 test('409 account_mismatch: 아무것도 지우지 않음', async () => {
   const { s } = seeded();
   const f = fakeFetch((method, url) => (url === '/api/me/profile' ? profileGet('tester1', TA) : [409, { error: 'account_mismatch' }]));
@@ -361,7 +389,8 @@ test('MeActions: 로그아웃·탈퇴 200일 때만, 이동 직전에 clearAfter
 test('StartSurvey: 완료 링크는 1-1 주소를 유지하고 누르면 saveSurveyProfile 뒤 이동', () => {
   const text = src('app/start/StartSurvey.tsx');
   assert.match(text, /saveSurveyProfile\(surveyLearnerProfile\(level, profile\.ais\)\)/);
-  assert.match(text, /waitAtMost\(saved\)\.then\(\(\) => window\.location\.assign\(href\)\)/);
+  assert.match(text, /void saved\.then\(\(\) => window\.location\.assign\(href\)\)/, '저장 결과가 정해진 뒤 이동');
+  assert.doesNotMatch(text, /waitAtMost/, '시간 제한으로 저장 전에 이동하지 않음');
   assert.match(text, /href=\{href\} onClick=\{start\}/);
 });
 

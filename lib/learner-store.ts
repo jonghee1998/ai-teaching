@@ -603,6 +603,7 @@ const sameOwner = (p: ImportPending | null, o: Owner) => !!p && p.owner.loginId 
  * profile GET의 loginId가 owner.loginId와 같으면 그 응답의 sessionTicket으로 owner.ticket만 갈아 끼우고
  * (epoch는 비어 있을 때만 채움, batchId·내용은 그대로) 보내요. loginId가 다르면 남은 미이관 기록과 pending을 지워요.
  * 지우기 직전에는 pending의 owner가 보낸 owner(loginId·ticket)와 아직 같은지 다시 봐요(다르면 아무것도 안 지움).
+ * profile GET 응답을 받은 뒤에도 먼저 pending owner가 GET 전과 같은지 봐요(다르면 'owner-changed', 아무것도 안 지움).
  */
 export async function runImport(deps: ImportDeps = {}): Promise<ImportStatus> {
   const storage = deps.storage === undefined ? browserStorage() : deps.storage;
@@ -612,10 +613,13 @@ export async function runImport(deps: ImportDeps = {}): Promise<ImportStatus> {
     removeKey(storage, STORAGE_KEYS.importPending);
     return 'done';
   }
+  const before: Owner = { ...first.owner };
   const server = deps.server ?? createServerStore({ fetch: fetchImpl });
   const s = await server.load();
   if (!s) return 'logged-out';
 
+  // profile GET이 늦게 오는 사이 다른 탭(다른 계정)이 새 pending을 만들었으면, 이 응답으로 그 기록을 지우지 않아요.
+  if (!sameOwner(readImportPending(storage), before)) return 'owner-changed';
   const pending = readImportPending(storage);
   if (!pending || pending.batches.length === 0) return 'done';
   if (s.loginId !== pending.owner.loginId) {
