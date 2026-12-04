@@ -1,6 +1,6 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 12장 + 시트 2장 + 홈 진도 10장(home-*).
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 12장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*).
 // 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
@@ -295,6 +295,59 @@ async function checkStartSavesToBrowser(context, base, label) {
     );
   } catch (err) {
     fail(`${label}: 로그인 전 설문 저장 확인 실패 (${err?.message ?? err})`);
+  } finally {
+    await page.close();
+  }
+}
+
+// 수준 진단: '잘 모르겠어요' → 5문제(content/diagnosis.json) → 추천 수준 → 확정 → 설문 저장(로그인 전이면 ait:profile).
+// 정답 3개·오답 2개로 풀어 추천이 '보통'(intermediate)인지 보고, 추천과 다른 '숙련자'로 확정해 그 값이 저장되는지 확인해요.
+// 결과 칸까지 펼친 화면을 크기마다 한 장(start-diagnosis) 찍어요. 401 콘솔 줄 때문에 별도 페이지예요.
+async function checkStartDiagnosis(context, base, size, shots) {
+  const label = `${size.name} /start 수준 진단`;
+  const qs = JSON.parse(readFileSync(join(ROOT, 'content/diagnosis.json'), 'utf8')).questions;
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(String(err?.message ?? err)));
+  await page.route((url) => url.pathname === '/api/me/profile', (route) =>
+    route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: '로그인이 필요해요.' }) }),
+  );
+  try {
+    await page.goto(base + '/start', { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.removeItem('ait:profile'));
+    check((await page.locator('.dx').count()) === 0, `${label}: 처음에는 진단이 닫혀 있음`);
+    await page.locator('input[name="level"][value="unsure"]').evaluate((el) => el.closest('label').click());
+    await page.locator('.dx').waitFor({ state: 'visible', timeout: WAIT_MS });
+    const n = await page.locator('.dx [data-dx-q]').count();
+    check(n === 5, `${label}: 문제 5개 (${n}개)`);
+    await page.locator('label:has(input[name="ai"][value="none"])').first().click();
+    check((await page.locator('a.btn').count()) === 0, `${label}: 진단 확정 전에는 시작 링크 없음`);
+    for (let i = 0; i < qs.length; i++) {
+      const ci = i < 3 ? qs[i].answer : qs[i].answer === 0 ? 1 : 0;
+      await page.locator(`.dx [data-dx-q="${i}"] button.qz-c`).nth(ci).click();
+    }
+    const result = page.locator('.dx-result');
+    await result.waitFor({ state: 'visible', timeout: WAIT_MS });
+    const rec = await result.getAttribute('data-dx-recommended');
+    check(rec === 'intermediate', `${label}: 3개 맞히면 추천 '보통' (${rec})`);
+    check((await result.innerText()).includes('5문제 중 3문제를 맞혔어요.'), `${label}: 맞힌 수 문구`);
+    check(await page.locator('input[name="dx-level"][value="intermediate"]').isChecked(), `${label}: 추천 수준이 미리 골라져 있음`);
+    await noHorizontalScroll(page, size, label);
+    const file = join(OUT, `${size.name}-start-diagnosis.png`);
+    await page.screenshot({ path: file, fullPage: true });
+    shots.push(file);
+    await page.locator('label:has(input[name="dx-level"][value="advanced"])').click();
+    await page.locator('.dx-actions button.btn').click();
+    await page.locator('.dx-ok').waitFor({ state: 'visible', timeout: WAIT_MS });
+    const link = page.locator('a.btn').first();
+    await link.waitFor({ state: 'visible', timeout: WAIT_MS });
+    await Promise.all([page.waitForURL(/\/learn\/1-1\?/, { timeout: WAIT_MS }), link.click()]);
+    check(new URL(page.url()).searchParams.get('level') === 'advanced', `${label}: 확정한 수준으로 이동 (${page.url()})`);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ait:profile') || 'null'));
+    check(!!saved && saved.level === 'advanced', `${label}: 확정한 수준을 설문 저장 경로로 저장 (${saved?.level})`);
+    check(errors.length === 0, `${label}: 페이지 예외 없음${errors.length ? ` (${errors[0]})` : ''}`);
+  } catch (err) {
+    fail(`${label}: 확인 실패 (${err?.message ?? err})`);
   } finally {
     await page.close();
   }
@@ -757,6 +810,7 @@ async function main() {
   const saved = [];
   const sheetShots = [];
   const homeShots = [];
+  const diagShots = [];
   try {
     await waitReady(base, server);
     browser = await chromium.launch();
@@ -798,6 +852,7 @@ async function main() {
         if (p.lesson === '1-3') await checkLesson13(page, base, label, size.name);
         if (p.slug === 'start') await checkStartFlow(page, base, label);
         if (p.slug === 'start') await checkStartSavesToBrowser(context, base, label);
+        if (p.slug === 'start') await checkStartDiagnosis(context, base, size, diagShots);
         check(consoleErrors.length === 0, `${label}: 콘솔 오류 없음${consoleErrors.length ? ` (${consoleErrors.slice(0, 3).join(' | ')})` : ''}`);
       }
       await checkLongName(context, base, size);
@@ -819,6 +874,8 @@ async function main() {
   if (saved.length !== SIZES.length * PAGES.length) fail(`스크린샷 ${SIZES.length * PAGES.length}장이어야 해요(${saved.length}장)`);
   console.log(`'내 AI' 시트 스크린샷 ${sheetShots.length}장`);
   if (sheetShots.length !== SIZES.length) fail(`시트 스크린샷 ${SIZES.length}장이어야 해요(${sheetShots.length}장)`);
+  console.log(`수준 진단 스크린샷 ${diagShots.length}장`);
+  if (diagShots.length !== SIZES.length) fail(`수준 진단 스크린샷 ${SIZES.length}장이어야 해요(${diagShots.length}장)`);
   const homeWant = SIZES.length * homeFlows(module1Total()).length;
   console.log(`홈 진도 스크린샷 ${homeShots.length}장`);
   if (homeShots.length !== homeWant) fail(`홈 진도 스크린샷 ${homeWant}장이어야 해요(${homeShots.length}장)`);

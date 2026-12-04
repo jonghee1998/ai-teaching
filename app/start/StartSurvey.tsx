@@ -3,28 +3,34 @@
 import Link from 'next/link';
 import { useState, type MouseEvent } from 'react';
 import type { AiId, Level, RealAiId } from '../../lib/curriculum';
+import { emptyPicks, surveyLevel, type DiagnosisItem } from '../../lib/diagnosis';
 import { AI_OPTIONS, LEVEL_OPTIONS, UNSURE_LEVEL } from '../../lib/lesson-view';
 import { saveSurveyProfile, surveyLearnerProfile } from '../../lib/learner-actions';
 import type { Providers } from '../../lib/providers';
 import { aiHasUnverifiedPlan, planDisplayLabel, plansFor, surveyHref, surveyProfile, toggleAi } from '../../lib/survey';
 import { UI_TEXT } from '../../lib/ui-text';
+import { DiagnosisPanel } from './DiagnosisPanel';
 
 // 첫 설문: ① 내 수준 ② 쓰는 AI(여러 개, 안 써봄은 단독) ③ 고른 AI마다 요금제.
 // 완료 주소는 surveyHref(→ formatAiQuery)로 만들어요(공유 링크용 쿼리는 그대로).
 // '이대로 시작해요'를 누르면 결과를 저장하고(로그인 상태면 계정 — 세션 티켓을 붙여서, 아니면 이 브라우저)
-// 첫 레슨(1-1)으로 이동해요. 저장 결과가 정해진 뒤에 이동해요(실패해도 이동, 주소의 쿼리로 레슨은 맞게 보여요).
+// 첫 레슨(1-1)으로 이동해요.
+// '잘 모르겠어요'를 고르면 수준 진단 5문제(DiagnosisPanel)가 열리고, 추천을 보고 확정한 수준이 설문의 수준이 돼요(확정 전엔 시작 못 함). 저장 결과가 정해진 뒤에 이동해요(실패해도 이동, 주소의 쿼리로 레슨은 맞게 보여요).
 
 type LevelChoice = Level | 'unsure';
 const UNSURE = 'unsure' as const;
 
-export function StartSurvey({ providers }: { providers: Providers }) {
+export function StartSurvey({ providers, diagnosis }: { providers: Providers; diagnosis: DiagnosisItem[] }) {
   const t = UI_TEXT.survey;
   const [levelChoice, setLevelChoice] = useState<LevelChoice | null>(null);
   const [ais, setAis] = useState<AiId[]>([]);
   const [plans, setPlans] = useState<Partial<Record<RealAiId, string>>>({});
   const [saving, setSaving] = useState(false);
+  // 수준 진단: 고른 답과 확정한 수준(다른 수준을 골랐다가 돌아와도 남아요)
+  const [diagPicks, setDiagPicks] = useState<(number | null)[]>(() => emptyPicks(diagnosis.length));
+  const [diagLevel, setDiagLevel] = useState<Level | null>(null);
 
-  const level: Level | null = levelChoice === UNSURE ? UNSURE_LEVEL.value : levelChoice;
+  const level: Level | null = surveyLevel(levelChoice, diagLevel);
   const profile = surveyProfile(ais, plans, providers);
   const href = level && profile ? surveyHref(level, profile) : null;
   const realAis = ais.filter((a): a is RealAiId => a !== 'none');
@@ -76,6 +82,15 @@ export function StartSurvey({ providers }: { providers: Providers }) {
             </label>
           ))}
         </div>
+        {levelChoice === UNSURE ? (
+          <DiagnosisPanel
+            questions={diagnosis}
+            picks={diagPicks}
+            onPicks={setDiagPicks}
+            confirmed={diagLevel}
+            onConfirm={setDiagLevel}
+          />
+        ) : null}
       </fieldset>
 
       <fieldset className="block">
@@ -152,7 +167,7 @@ export function StartSurvey({ providers }: { providers: Providers }) {
           </button>
         )}
         <p id="survey-need" className="end-note">
-          {href ? t.saveLater : t.needMore}
+          {href ? t.saveLater : levelChoice === UNSURE && !diagLevel ? t.diagnosis.needConfirm : t.needMore}
         </p>
       </div>
     </form>
