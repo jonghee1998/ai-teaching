@@ -2380,6 +2380,60 @@ button.feedback {
   }
 }
 
+/* ── 관리 화면(/admin, components/AdminView.ts) — 내 정보 화면 틀(.acct-page·.acct-block) + 탭 알약(.seg와 같은 모양) ── */
+.admin-tabs {
+  margin: 0 0 20px;
+}
+.admin-tabs ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-tabs a {
+  display: inline-block;
+  font: 600 13.5px/1.4 var(--bf);
+  border: 1px solid #d5dae2;
+  background: var(--sheet);
+  color: var(--text);
+  border-radius: var(--r-pill);
+  padding: 6px 14px;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+.admin-tabs a:hover {
+  border-color: var(--spot);
+}
+.admin-tabs a[aria-current='page'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.admin-tabs a:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 3px;
+}
+.acct-block > p.admin-empty {
+  margin-top: 10px;
+}
+/* 상단 바 '관리' 링크(관리자에게만, components/AccountLink.tsx). 이름 링크 앞 코발트 글자. */
+.me .admin-link {
+  flex-shrink: 0;
+  color: var(--spot);
+  font-weight: 600;
+}
+.me .admin-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 1023px) {
+  .me .admin-link {
+    font-size: 13px;
+  }
+}
+
 /* ── '내 AI' 시트(시안 comp-account-sheet .scrim·.side). 데스크톱은 오른쪽, 모바일은 아래에서 올라와요 ── */
 .aisheet-layer {
   position: fixed;

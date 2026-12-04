@@ -258,6 +258,25 @@ export const UI_TEXT = {
       none: '안 써봄',
     },
   },
+  /** 관리 화면(/admin, components/AdminView.ts). 관리자만 보지만 같은 해요체로 써요. */
+  admin: {
+    title: '관리',
+    lede: '가입한 사람과 보내 준 의견을 여기서 살펴봐요.',
+    viewerTail: '님으로 보고 있어요.',
+    tabsLabel: '관리 화면 탭',
+    tabs: {
+      users: '가입자',
+      feedback: '피드백',
+    },
+    users: {
+      heading: '가입자',
+      empty: '아직 보여 줄 가입자 정보가 없어요. 가입자 목록과 진도는 곧 여기에 보여요.',
+    },
+    feedback: {
+      heading: '피드백',
+      empty: '아직 보여 줄 의견이 없어요. 사람들이 보낸 의견은 곧 여기에 모여요.',
+    },
+  },
 } as const;
 
 /** 장 번호를 화면 문구로 바꿔요. 예: 1 → '1장' */

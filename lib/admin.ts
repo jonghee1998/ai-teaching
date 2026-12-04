@@ -155,7 +155,25 @@ export type AdminRoute = {
   expect: Readonly<{ status: number; change: string }>;
 };
 
-export const ADMIN_ROUTES: readonly AdminRoute[] = Object.freeze([]);
+export const ADMIN_ROUTES: readonly AdminRoute[] = Object.freeze([
+  // 관리자 화면(app/admin/**/page.tsx). 페이지마다 requireAdminPage() → 페이지 전용 로더(lib/admin-pages.ts) 순서.
+  Object.freeze({
+    method: 'GET',
+    path: '/admin',
+    kind: 'page',
+    params: Object.freeze({}),
+    request: ADMIN_GET_REQUEST,
+    expect: Object.freeze({ status: 200, change: '없음(읽기만) — 관리 화면 가입자 탭(빈 상태 안내)' }),
+  }),
+  Object.freeze({
+    method: 'GET',
+    path: '/admin/feedback',
+    kind: 'page',
+    params: Object.freeze({}),
+    request: ADMIN_GET_REQUEST,
+    expect: Object.freeze({ status: 200, change: '없음(읽기만) — 관리 화면 피드백 탭(빈 상태 안내)' }),
+  }),
+] satisfies AdminRoute[]);
 
 /** 항목 모양 검사(테스트·검증용). 문제 목록을 돌려주고, 문제가 없으면 빈 배열. */
 export function adminRouteProblems(route: AdminRoute): string[] {

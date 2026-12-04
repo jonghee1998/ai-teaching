@@ -1,5 +1,6 @@
 // /api/auth/me — 내 정보.
-//  GET    : 쿠키가 없으면 DB에 닿지 않고 200 { user: null }. 세션이 맞으면 { user }.
+//  GET    : 쿠키가 없으면 DB에 닿지 않고 200 { user: null }. 무효·만료 세션이면 200 { user: null } + 쿠키 삭제.
+//           세션이 맞으면 { user, admin } — admin은 발급된 관리자(lib/admin.ts isAdminSession)만 true, 그 밖은 false.
 //  PATCH  : 이름 바꾸기(displayName) / 비밀번호 바꾸기(currentPassword + newPassword).
 //           비밀번호를 바꾸면 'password_hash = 읽은 값'일 때만 갱신하고, 같은 트랜잭션에서
 //           지금 세션을 뺀 다른 세션을 모두 지운다(다른 기기는 로그아웃, 지금 기기는 유지).
@@ -18,6 +19,7 @@ import { PASSWORD_MAX, validateDisplayName, validatePassword } from '../../../..
 import { hashSecret, verifySecret } from '../../../../lib/auth/password.ts';
 import { clearIdAttempts } from '../../../../lib/auth/rate-limit.ts';
 import { clearSessionCookieHeader, destroyOtherSessions, readSession, readSessionToken } from '../../../../lib/auth/session.ts';
+import { isAdminLoginId, isAdminSession, readAdminSession } from '../../../../lib/admin.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,8 +28,17 @@ export const GET = handler('me', async (req) => {
   if (!readSessionToken(cookie)) return json(200, { user: null });
   const session = await readSession(cookie);
   if (!session) return json(200, { user: null }, { 'Set-Cookie': clearSessionCookieHeader() });
-  return json(200, { user: publicUser(session) });
+  return json(200, { user: publicUser(session), admin: await isAdminViewer(session.loginId, cookie) });
 });
+
+/**
+ * 상단 바 '관리' 링크용 판정. 설정 목록(ADMIN_LOGIN_IDS)에 없는 아이디는 DB에 더 묻지 않고 false,
+ * 목록에 있으면 읽기 전용 관리자 세션 조회 + isAdminSession(발급 표시 admin_issued_at까지)으로 정해요.
+ */
+async function isAdminViewer(loginId: string, cookie: string | null): Promise<boolean> {
+  if (!isAdminLoginId(loginId)) return false;
+  return isAdminSession(await readAdminSession(cookie));
+}
 
 /** 비밀번호 입력 형식 검사(확인용 — 길이 하한은 보지 않음). */
 function checkGivenPassword(v: unknown, emptyMessage: string): { ok: true; value: string } | { ok: false; res: Response } {
