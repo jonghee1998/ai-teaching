@@ -265,6 +265,54 @@
           ]
         }
       ]
+    },
+    {
+      "no": "04",
+      "kicker": "계정 보안",
+      "title": "비밀번호는 해시만, 세션은 토큰 해시, 시도는 10분 10회",
+      "blocks": [
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "정책"
+          ],
+          "rows": [
+            [
+              "비밀번호·복구 코드",
+              "lib/auth/password.ts · 비동기 scrypt N=16384·r=8·p=5(OWASP 권장 중 메모리 최소, 1회 약 16MiB), maxmem 64MiB · 형식 scrypt$N$r$p$salt$hash · salt 16바이트 · timingSafeEqual · 128자 초과는 scrypt 전에 거부 · 저장값 N·r·p가 정책과 다르면 scrypt 없이 실패 · 없는 사용자는 같은 정책 더미 해시로 검증"
+            ],
+            [
+              "동시 비용",
+              "scrypt는 libuv 스레드풀(기본 4개)에서 동시에 최대 약 64MiB, 나머지는 대기 → 시도 제한을 scrypt보다 먼저 판정"
+            ],
+            [
+              "세션",
+              "lib/auth/session.ts · 32바이트 무작위 토큰, DB sessions엔 SHA-256 해시만 · 쿠키 sid=원문(HttpOnly·SameSite=Lax·Path=/·30일·운영 Secure) · 쿠키 없거나 형식 틀리면 DB 안 감 · 세션 만들 때 만료 세션 삭제"
+            ],
+            [
+              "복구 코드",
+              "lib/auth/recovery.ts · 16자(0·O·1·I 제외) 4자씩 하이픈 · 대소문자·하이픈·공백 정규화 후 scrypt 해시"
+            ],
+            [
+              "입력 검사",
+              "lib/auth/validate.ts · 아이디 영문 소문자·숫자 4~20자·금칙어(admin 등) · 비밀번호 8~128자 · 이름 1~20자"
+            ],
+            [
+              "시도 제한",
+              "lib/auth/rate-limit.ts · 키 id:<아이디>·ip:<주소>, 10분 10회 넘으면 429 · checkAndRecord가 한 트랜잭션에서 키를 정렬해 pg_advisory_xact_lock → 24시간 지난 행 삭제 → 개수 판정 → 기록(병렬 요청도 10개까지만) · 탈퇴 시 clearIdAttempts"
+            ]
+          ]
+        },
+        {
+          "type": "text",
+          "lines": [
+            "주소 신뢰 경계: 주소는 x-forwarded-for 첫 값. 지원 배포는 Vercel뿐이고 Vercel이 이 헤더를 실제 접속 주소로 채운다는 전제에서만 믿는다(다른 프록시 뒤 직접 운영은 지원 안 함).",
+            "헤더가 위조돼도 주소 키만 무력해지고 아이디 키 제한은 그대로 남는다. 헤더가 없거나 비면 주소 키는 쓰지 않고 아이디 키만 쓴다('unknown' 같은 공용 대체값 없음).",
+            "정리 작업(cron) 없음: 시도 기록은 다음 기록 때, 만료 세션은 다음 세션 생성 때 지운다."
+          ]
+        }
+      ]
     }
   ]
 }
