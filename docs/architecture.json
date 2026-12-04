@@ -170,7 +170,11 @@
             ],
             [
               "계정·진도",
-              "Neon Postgres · 아이디/비밀번호"
+              "Neon Postgres · 아이디/비밀번호 · 연결 lib/db.ts(pg, 서버 전용·첫 질의 때 연결) · 스키마 db/migrations/*.sql"
+            ],
+            [
+              "DB 표",
+              "users · sessions(토큰 해시) · profiles · progress · quiz_results · feedback · login_attempts — 비밀번호·복구 코드·토큰은 해시만"
             ],
             [
               "AI 팀",
