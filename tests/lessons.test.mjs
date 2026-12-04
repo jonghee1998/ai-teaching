@@ -9,7 +9,7 @@ import { glossaryIds } from '../lib/glossary.ts';
 import { loadIconNames } from './helpers/icons.mjs';
 
 /** 이번까지 꼭 있어야 하는 레슨 id */
-const REQUIRED_LESSON_IDS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2', '3-3', '3-4', '3-5', '4-1', '4-2', '4-3'];
+const REQUIRED_LESSON_IDS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2', '3-3', '3-4', '3-5', '4-1', '4-2', '4-3', '4-4', '4-5', '4-6'];
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const LESSON_DIR = join(ROOT, 'content', 'lessons');
