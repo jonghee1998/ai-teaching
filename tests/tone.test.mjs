@@ -70,3 +70,18 @@ test('레슨·용어사전 문장은 해요체다', () => {
   }
   assert.deepEqual(problems, []);
 });
+
+test('화면 고정 문구(lib/ui-text.ts)는 해요체다', async () => {
+  const { UI_TEXT, collectStrings } = await import('../lib/ui-text.ts');
+  const strings = collectStrings(UI_TEXT);
+  assert.ok(strings.length >= 10, '검사할 문구가 모였어야 함');
+  assert.ok(strings.includes(UI_TEXT.header.feedback));
+  const problems = strings.filter(isBad);
+  assert.deepEqual(problems, []);
+});
+
+test('화면 고정 문구 검사기는 합니다체를 잡는다', async () => {
+  const { collectStrings } = await import('../lib/ui-text.ts');
+  const strings = collectStrings({ a: { b: ['저장합니다.', '좋아요'] } });
+  assert.deepEqual(strings.filter(isBad), ['저장합니다.']);
+});
