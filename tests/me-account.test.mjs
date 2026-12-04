@@ -37,7 +37,9 @@ test('화면 문구는 모두 해요체이고 필요한 안내가 있다', () =>
   assert.match(ME_TEXT.deleteFeedback, /의견/);
   assert.match(ME_TEXT.deleteFeedback, /남아요/);
   assert.match(ME_TEXT.deleteFeedback, /연결이 끊겨요/);
-  assert.equal(ME_TEXT.soon, '곧 저장돼요');
+  assert.equal(ME_TEXT.soon, undefined, "내 AI 구성 칸은 실제 데이터로 이어져 '곧 저장돼요' 표시가 없어요");
+  assert.match(ME_TEXT.resetNote, /되돌릴 수 없어요/);
+  assert.match(ME_TEXT.resetNote, /내 AI 구성과 수준은 그대로예요/);
 });
 
 test('계정 칸 줄: 이름·아이디·비밀번호, 아이디만 못 바꾸고 비밀번호는 가림표', () => {
@@ -126,13 +128,14 @@ test('계정 칸 표시 컴포넌트는 props(이름·아이디)만 받고 세�
   assert.match(src, /ME_TEXT\.otherDevices/);
 });
 
-test('/me 페이지: 로그인 확인 뒤 비로그인이면 /login?next=/me로 보내고, AI·진도 칸은 자리만', () => {
+test('/me 페이지: 로그인 확인 뒤 비로그인이면 /login?next=/me로 보내고, AI·진도 칸은 /api/me/*를 읽는 클라이언트 컴포넌트', () => {
   const src = read('app/me/page.tsx');
   assert.match(src, /currentUser\(\)/);
   assert.match(src, /if \(!user\) redirect\(ME_LOGIN_REDIRECT\)/);
   assert.match(src, /force-dynamic/);
   assert.match(src, /<AccountSection displayName=\{user\.displayName\} loginId=\{user\.loginId\} \/>/);
-  assert.match(src, /ME_TEXT\.soon/);
+  assert.match(src, /<MeAiConfig providers=\{providers\} \/>/);
+  assert.doesNotMatch(src, /ME_TEXT\.soon|acct-soon/);
   assert.doesNotMatch(src, /lib\/db|lib\/auth\//, '쿠키 확인은 lib/server-session.ts가 해요(쿠키 없으면 DB 안 감)');
   const session = read('lib/server-session.ts');
   assert.match(session, /if \(!sid\) return null;/);

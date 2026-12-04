@@ -79,6 +79,36 @@ export const LONG_NAME_ME = { user: { loginId: 'sample01', displayName: '가나�
 /** 페이지에서 이 경로로 로그인 상태(긴 이름)의 상단 바를 확인해요. */
 export const LONG_NAME_PAGES = ['/', '/learn/1-3?level=beginner&ai=chatgpt:free'];
 
+/**
+ * '내 AI' 시트 흐름 검사(캡처는 PAGES 장수와 따로 sheet 한 장씩).
+ * 공유 쿼리가 있는 레슨 주소에서 시트로 저장하면 주소에서 쿼리가 빠지고 저장값이 보여야 해요.
+ * 시작 쿼리(advanced·Claude Pro)와 다른 값(beginner·ChatGPT 무료)으로 바꿔 저장해요.
+ */
+export const SHEET_FLOW = {
+  slug: 'sheet',
+  lesson: '1-3',
+  from: '/learn/1-3?level=advanced&ai=claude:pro',
+  startLevel: 'advanced',
+  saveLevel: 'beginner',
+  remove: 'claude',
+  add: 'chatgpt',
+  addPlan: 'free',
+  next: '/learn/1-4',
+};
+
+/**
+ * 시트 상자가 크기별 자리에 있는지: 데스크톱은 오른쪽 끝에 붙은 세로 패널(화면보다 좁음),
+ * 모바일은 화면 아래에 붙고 폭을 다 쓰는 패널. viewport는 { width, height }.
+ */
+export function sheetPlacement(box, viewport, sizeName) {
+  if (!box || !viewport) return false;
+  const near = (a, b) => Math.abs(a - b) <= 2;
+  if (sizeName === 'desktop') {
+    return near(box.right, viewport.width) && near(box.top, 0) && near(box.bottom, viewport.height) && box.width < viewport.width / 2;
+  }
+  return near(box.left, 0) && near(box.right, viewport.width) && near(box.bottom, viewport.height) && box.top > 0;
+}
+
 /** 상단 바 항목 상자가 화면 폭 안에 들어오는지 */
 export function boxInside(box, viewportWidth) {
   return !!box && Number.isFinite(box.left) && Number.isFinite(box.right) && box.left >= 0 && box.right <= viewportWidth;
@@ -149,4 +179,85 @@ export function layoutDirection(boxes) {
 /** 크기별로 기대하는 도식 방향 */
 export function expectedDirection(sizeName) {
   return sizeName === 'desktop' ? 'horizontal' : 'vertical';
+}
+
+/**
+ * 홈 진도 검사(4단계). 크기마다 다섯 상태를 새 브라우저 창(컨텍스트)에서 열고 한 장씩 찍어요(PAGES 장수와 따로).
+ * DB는 없어요: 로그인 상태는 page.route 가짜 응답(/api/auth/me·/api/me/profile·/api/me/progress), 로그인 전은 localStorage.
+ * - storage: 미리 넣을 localStorage('ait:' 키 → 값)
+ * - account: 가짜 로그인 응답에 쓸 { profile, progress }
+ * - blockStorage: localStorage 접근 자체가 오류(설정에서 막힘)
+ * - expect: 'continue'면 href(이어서 하기)와 1모듈 진도 글자, 'start'면 '시작하기'(/start)
+ */
+export const HOME_SURVEY = { level: 'beginner', ais: [{ ai: 'chatgpt', plan: 'free' }], updatedAt: '2026-01-01T00:00:00.000Z' };
+export const HOME_SEEN = {
+  '1-1': { seenAt: '2026-01-02T00:00:00.000Z', doneAt: null },
+  '1-2': { seenAt: '2026-01-03T00:00:00.000Z', doneAt: null },
+};
+
+/** 모듈 1의 레슨 수를 넣어 다섯 상태를 만들어요. */
+export function homeFlows(module1Total) {
+  const seenText = `2/${module1Total}`;
+  return [
+    {
+      slug: 'home-local',
+      label: '비로그인 + 브라우저에 설문·1-1·1-2 seen',
+      storage: { 'ait:profile': HOME_SURVEY, 'ait:progress': HOME_SEEN },
+      expect: { action: 'continue', href: '/learn/1-2', module1: seenText },
+    },
+    {
+      slug: 'home-account',
+      label: '로그인(가짜 응답) + 계정에 같은 기록',
+      account: { profile: HOME_SURVEY, progress: HOME_SEEN },
+      expect: { action: 'continue', href: '/learn/1-2', module1: seenText },
+    },
+    {
+      slug: 'home-fresh',
+      label: '설정만 있고 레슨 안 봄',
+      storage: { 'ait:profile': HOME_SURVEY },
+      expect: { action: 'continue', href: '/learn/1-1', module1: `0/${module1Total}` },
+    },
+    { slug: 'home-new', label: '설정 없음', storage: {}, expect: { action: 'start', href: '/start' } },
+    { slug: 'home-blocked', label: 'localStorage 막힘', blockStorage: true, expect: { action: 'start', href: '/start' } },
+  ];
+}
+
+/**
+ * 내용 변경 표시 검사(6단계). 크기마다 두 상태를 새 컨텍스트에서 열고 한 장씩 찍어요(로그인 전, localStorage만).
+ * 실제 레슨의 updates 날짜(2026-12-04)보다 이른 진도·startedAt을 넣어요:
+ * - updates-news: 홈 '새 소식' — 1-1만 봤고 시작이 12월 1일 → 그 뒤 추가(added)된 안 본 레슨이 카드로 보여요.
+ * - updates-review: 끝낸 레슨 1-1 — 12월 1일에 보고 끝냄 → 그 뒤 중요 변경(major)이라 '다시 보기 권장'.
+ */
+export const UPDATES_STARTED_AT = '2026-12-01T03:00:00.000Z';
+export const UPDATES_PROGRESS = { '1-1': { seenAt: '2026-12-01T03:00:00.000Z', doneAt: '2026-12-01T03:20:00.000Z' } };
+
+/** 한국 날짜(YYYY-MM-DD) */
+function kstDay(iso) {
+  return new Date(Date.parse(iso) + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/** 실제 레슨 목록에서 홈 '새 소식'에 나와야 할 레슨 id(lib/lesson-updates.ts homeNews와 같은 규칙, 순서 무시) */
+export function expectedNewsIds(lessons, progress, startedAt) {
+  if (!startedAt) return [];
+  const since = kstDay(startedAt);
+  return lessons
+    .filter((l) => !(progress[l.id]?.seenAt || progress[l.id]?.doneAt))
+    .filter((l) => (l.updates ?? []).some((u) => u.level === 'added' && u.date > since))
+    .map((l) => l.id)
+    .sort();
+}
+
+export function updateFlows() {
+  const storage = { 'ait:profile': HOME_SURVEY, 'ait:progress': UPDATES_PROGRESS, 'ait:started-at': UPDATES_STARTED_AT };
+  return [
+    { slug: 'updates-news', label: "홈 '새 소식'", path: '/', storage, expect: { news: true } },
+    { slug: 'updates-review', label: "끝낸 레슨 1-1 '다시 보기 권장'", path: '/learn/1-1', storage, expect: { notice: 'review' } },
+  ];
+}
+
+/** 화면에서 읽은 홈 단추·진도({action, href, module1})가 기대와 같은지 */
+export function homeMatches(got, expect) {
+  if (!got || got.action !== expect.action || got.href !== expect.href) return false;
+  if (expect.action === 'continue') return got.module1 === expect.module1;
+  return got.module1 === null;
 }

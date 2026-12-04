@@ -10,10 +10,26 @@ export const ME_TEXT = Object.freeze({
   title: '내 정보',
   lede: '계정을 바꾸거나 로그아웃할 수 있어요.',
   aiTitle: '내 AI 구성',
-  aiLede: '쓰는 AI와 요금제예요. 구독을 바꿨다면 여기서 고칠 수 있게 될 거예요.',
+  aiLede: '쓰는 AI와 요금제, 내 수준이에요. 구독을 바꿨다면 화면 위쪽 \'내 AI\'를 눌러 고쳐요.',
+  aiLoading: '내 AI 구성을 불러오고 있어요.',
+  aiError: '내 AI 구성을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.',
+  aiEmpty: '아직 고른 AI가 없어요. 화면 위쪽 \'내 AI\'를 눌러 골라 봐요.',
+  aiLevelLabel: '내 수준',
+  aiListLabel: '쓰는 AI',
+  aiNone: '아직 안 써 봤어요',
   progressTitle: '진도',
-  progressLede: '어디까지 읽었는지 보여 줄 자리예요.',
-  soon: '곧 저장돼요',
+  progressLede: '장마다 레슨을 몇 개 열어 봤는지 보여 줘요.',
+  progressLoading: '진도를 불러오고 있어요.',
+  progressError: '진도를 불러오지 못했어요. 잠시 뒤 다시 해 주세요.',
+  progressRetry: '다시 불러오기',
+  resetOpen: '진도 처음부터 다시',
+  resetTitle: '진도를 처음부터 다시 할까요?',
+  resetNote: '본 레슨, 끝낸 레슨, 퀴즈 결과가 모두 지워지고 되돌릴 수 없어요. 내 AI 구성과 수준은 그대로예요.',
+  resetConfirm: '네, 처음부터 할게요',
+  resetting: '지우는 중이에요',
+  resetDone: '진도를 지웠어요. 첫 레슨부터 다시 시작해 봐요.',
+  resetFailed: '진도를 지우지 못했어요. 잠시 뒤 다시 해 주세요.',
+  resetAccountChanged: '다른 탭에서 계정이 바뀌었어요. 화면을 새로 고친 뒤 다시 해 주세요.',
   accountTitle: '계정',
   nameLabel: '이름',
   idLabel: '아이디',
@@ -53,6 +69,12 @@ export const ME_TEXT = Object.freeze({
   deletePwEmpty: '비밀번호를 입력해 주세요.',
   sessionGone: '로그인이 풀렸어요. 다시 로그인해 주세요.',
 });
+
+/** 내 정보 진도 칸 요약. 예: '레슨 13개 중 2개를 봤고, 1개는 끝까지 봤어요.' */
+export function progressSummary(seen: number, done: number, total: number): string {
+  if (seen === 0) return `레슨 ${total}개 가운데 아직 연 레슨이 없어요. 첫 레슨부터 시작해 봐요.`;
+  return `레슨 ${total}개 중 ${seen}개를 봤고, ${done}개는 끝까지 봤어요.`;
+}
 
 const NAME_MAX = 20;
 const PW_MIN = 8;

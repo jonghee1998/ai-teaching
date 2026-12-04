@@ -641,6 +641,92 @@ button {
   color: var(--sub);
 }
 
+/* 수준 진단('잘 모르겠어요' → DiagnosisPanel). 문제·보기는 확인 문제(.qz)와 같은 모양이에요. */
+.dx {
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px solid var(--rule);
+}
+.dx h3 {
+  font: 750 17px/1.4 var(--hf);
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+.dx .qz {
+  margin: 0 0 24px;
+}
+.dx p.qz-q {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.7;
+}
+.dx .qz-q b {
+  line-height: 1.7;
+}
+.dx .qz-c {
+  font-size: 15.5px;
+}
+.dx .qz-why p {
+  margin: 12px 0 0;
+  padding: 14px 18px;
+  border-radius: var(--r-box);
+  background: var(--ground);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.block .dx-progress {
+  margin: 0;
+}
+.dx-result {
+  padding: 18px 20px;
+  border-radius: var(--r-box);
+  background: var(--spot-soft);
+}
+.dx-score {
+  margin: 0 0 6px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text);
+}
+.dx-score b {
+  color: var(--ink);
+}
+.block .dx-result .hint {
+  margin-bottom: 12px;
+}
+.dx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 16px;
+}
+.dx-actions .btn {
+  padding: 10px 16px;
+  font-size: 15px;
+}
+.dx-ok {
+  margin: 0;
+  color: var(--ok);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.dx-retry {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: 600 14.5px var(--bf);
+  color: var(--spot);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
 /* ── 하단 탭(모바일) ── */
 .tabs {
   display: none;
@@ -664,12 +750,20 @@ button {
   .brand {
     font-size: 17px;
   }
+  /* '바꾸기'(.textbtn.change)는 모바일에서도 보여요(메뉴 안에 숨기지 않음). */
   .chap,
   .me .label,
-  .me .textbtn,
   .me .sep,
   .me .feedback {
     display: none;
+  }
+  .me {
+    gap: 8px;
+  }
+  .me .textbtn.change {
+    flex-shrink: 0;
+    padding: 4px 0;
+    font-size: 13px;
   }
   .pill {
     padding: 4px 9px 4px 7px;
@@ -1222,7 +1316,7 @@ button {
   color: var(--spot);
 }
 
-/* 확인 문제(채점은 4단계 — 보기는 누르는 버튼이 아니라 목록) */
+/* 확인 문제(고르면 바로 채점 — QuizSection). 보기는 줄 전체가 누르는 버튼이에요. */
 .qz {
   margin: 0 0 30px;
 }
@@ -1245,14 +1339,47 @@ button {
   display: grid;
   gap: 10px;
 }
-.qz li {
+.qz-c {
   display: flex;
   gap: 14px;
   align-items: baseline;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--sheet);
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
   padding: 14px 18px;
   line-height: 1.6;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.qz-c:hover:not([aria-disabled]) {
+  border-color: var(--dg-line);
+  background: var(--spot-soft);
+}
+.qz-c[aria-disabled] {
+  cursor: default;
+}
+.qz-c.rest {
+  color: var(--sub);
+}
+.qz-c.ans {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ink);
+}
+.qz-c.ans .qz-l {
+  color: var(--ok);
+}
+.qz-c.miss {
+  border-color: #c9837d;
+  background: #fbeeed;
+  color: var(--ink);
+}
+.qz-c.miss .qz-l {
+  color: #a3332b;
 }
 .qz-l {
   font: 700 14px var(--hf);
@@ -1260,32 +1387,271 @@ button {
   width: 18px;
   flex: none;
 }
-.qz details {
-  margin-top: 12px;
+.qz-t {
+  min-width: 0;
 }
-.qz summary {
-  display: inline-flex;
-  font: 600 14px/1.4 var(--hf);
-  color: var(--spot);
-  cursor: pointer;
-  padding: 4px 0;
-}
-.qz summary:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.lesson .qz details p {
-  margin: 8px 0 0;
+.lesson .qz-why p {
+  margin: 12px 0 0;
   padding: 16px 20px;
   border-radius: var(--r-box);
   background: var(--ground);
   font-size: 15.5px;
   line-height: 1.75;
 }
-.qz details p b {
+.qz-why p b {
   display: block;
   color: var(--ink);
   margin-bottom: 4px;
+}
+.qz.is-right .qz-why p b {
+  color: var(--ok);
+}
+.qz.is-wrong .qz-why p b {
+  color: #a3332b;
+}
+.qz-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 18px;
+  border-radius: var(--r-box);
+  background: var(--spot-soft);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.qz-done b {
+  color: var(--ink);
+}
+.qz-done .err {
+  color: #a3332b;
+}
+.qz-done .btn {
+  padding: 8px 14px;
+  font-size: 14.5px;
+}
+
+/* 레슨 끝 '다 봤어요'(LessonTracker). 이 칸이 끝 표시예요. */
+.lesson-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 8px 0 34px;
+  padding: 18px 20px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+}
+.lesson-end-txt {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.lesson-end-txt b {
+  display: block;
+  font: 700 16px/1.5 var(--hf);
+  color: var(--ink);
+}
+.lesson .lesson-end-txt p {
+  margin: 2px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+.lesson .lesson-end-ok {
+  margin: 0;
+  font: 650 15px/1.5 var(--hf);
+  color: var(--ok);
+}
+.lesson .lesson-end-err {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14.5px;
+  color: #a3332b;
+}
+.lesson-end[data-done] {
+  background: var(--ok-soft);
+  border-color: transparent;
+}
+
+/* 목차 완료 표시(TocLesson): 체크 아이콘 */
+.toc li .tick,
+.mtoc li .tick {
+  display: inline-flex;
+  align-self: center;
+  margin-left: auto;
+  color: var(--ok);
+}
+.toc li .tick svg,
+.mtoc li .tick svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 모듈 진도 'n/전체'(홈 ModuleCount · 내 정보 MeProgress) */
+.mcount {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 0;
+  font: 600 13.5px/1.4 var(--hf);
+  color: var(--sub);
+}
+.modules .what p.mcount {
+  margin-top: 8px;
+  font-size: 13.5px;
+}
+.mcount b {
+  color: var(--spot);
+  font-variant-numeric: tabular-nums;
+}
+.mcount-bar {
+  position: relative;
+  display: inline-block;
+  width: 88px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule);
+  overflow: hidden;
+  flex: none;
+}
+.mcount-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--spot);
+}
+
+/* 내용 변경 표시(6단계): 레슨 '업데이트됨' 작은 표시 · '다시 보기 권장' · 홈 '새 소식' */
+.upd-tag {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  margin: 0 0 22px;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  background: var(--ground);
+  font: 600 13px/1.45 var(--hf);
+  color: var(--sub);
+}
+.upd-tag b {
+  font-weight: 700;
+  color: var(--ink);
+}
+.lesson section.upd-review {
+  margin: 0 0 32px;
+  padding: 20px 24px;
+  border-radius: var(--r-box);
+  background: var(--note);
+  color: #4a3d1e;
+}
+.sheet .upd-review h2 {
+  font: 700 16px/1.4 var(--hf);
+  letter-spacing: 0;
+  color: var(--noteink);
+  margin: 0 0 4px;
+}
+.lesson section .upd-review-lede {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.upd-change + .upd-change {
+  margin-top: 12px;
+}
+.upd-change time {
+  display: block;
+  font: 600 13px/1.4 var(--hf);
+  color: var(--noteink);
+}
+.upd-change ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.upd-change li {
+  margin: 2px 0;
+}
+.news {
+  margin: 0 0 52px;
+  padding: 20px 24px;
+  border-radius: var(--r-box);
+  background: var(--spot-soft);
+}
+.sheet .news h2 {
+  font: 700 14px/1 var(--hf);
+  letter-spacing: 0.01em;
+  color: var(--spot);
+  margin: 0 0 8px;
+}
+.news-lede {
+  margin: 0 0 6px;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+.news ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.news li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 12px 0;
+}
+.news li + li {
+  border-top: 1px solid var(--select);
+}
+.news-what {
+  min-width: 0;
+}
+.news-what b {
+  display: block;
+  font: 700 15.5px/1.45 var(--hf);
+  color: var(--ink);
+}
+.news-what p {
+  margin: 2px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+.news-what time {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.news-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font: 650 14.5px/1.4 var(--hf);
+  color: var(--spot);
+}
+.news-go:hover {
+  text-decoration: underline;
+}
+.news-go svg {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 1023px) {
+  .news {
+    padding: 18px 18px;
+  }
+  .news li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .lesson section.upd-review {
+    padding: 18px 18px;
+  }
 }
 
 /* 용어(데스크톱 패널 · 모바일 본문 끝) */
@@ -1404,6 +1770,9 @@ button {
   .mtoc-in li.now b {
     color: var(--spot);
   }
+  .mtoc-in li.done b {
+    color: var(--spot);
+  }
   .copy {
     padding: 14px 16px;
   }
@@ -1416,7 +1785,7 @@ button {
     margin-top: 12px;
     padding: 8px 16px;
   }
-  .qz li {
+  .qz-c {
     padding: 12px 14px;
   }
   .mterms {
@@ -1708,16 +2077,98 @@ button {
   line-height: 1.7;
   margin: 0;
 }
-.acct-soon {
-  display: inline-block;
-  vertical-align: 2px;
-  margin-left: 8px;
-  font: 600 12.5px/1.6 var(--bf);
-  letter-spacing: 0;
+/* 내 정보 '내 AI 구성' 칸(MeAiConfig) — 계정 줄(.acct-row)과 같은 2열 */
+.acct-ai-msg {
+  margin: 14px 0 0;
+  color: var(--text);
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+.acct-ai .acct-row {
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+.acct-ai-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.acct-ai-list li + li {
+  margin-top: 4px;
+}
+.acct-ai-list b {
+  font-weight: 650;
+}
+.acct-ai-list span {
+  color: var(--text);
+}
+.acct-ai-list small {
   color: var(--sub);
-  background: var(--ground);
-  border-radius: var(--r-pill);
-  padding: 1px 10px;
+  font-size: 13px;
+}
+/* 내 정보 진도 칸(MeProgress) */
+.acct-block > div > p.acct-progress-sum {
+  margin: 14px 0 6px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.acct-progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.acct-progress li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px 44px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 14.5px;
+  color: var(--text);
+}
+.acct-progress b {
+  font: 650 14px/1.4 var(--hf);
+  color: var(--spot);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.acct-progress-err {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 12px;
+}
+.acct-progress-err p {
+  margin: 0;
+  color: #a3332b;
+  font-size: 14.5px;
+}
+/* '진도 처음부터 다시'(MeProgressView resetPart) — 탈퇴 칸과 같은 연한 빨강 테두리 확인 상자 */
+.acct-reset {
+  margin-top: 16px;
+}
+.acct-reset .acct-notice,
+.acct-reset .form-msg {
+  margin: 0 0 8px;
+}
+.acct-reset-box {
+  padding: 18px 20px 16px;
+  border-radius: var(--r-box);
+  border: 1px solid #f0d4d1;
+  background: #fffafa;
+}
+.acct-reset-box h3 {
+  font: 700 16px/1.5 var(--hf);
+  color: var(--ink);
+  margin: 0 0 6px;
+}
+.acct-reset-box > p {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--text);
 }
 .acct-rows {
   margin: 10px 0 0;
@@ -1858,5 +2309,228 @@ button {
   }
   .acct-edit {
     padding: 16px 14px 14px;
+  }
+  .acct-ai .acct-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .acct-reset-box {
+    padding: 16px 14px 14px;
+  }
+}
+
+/* ── '내 AI' 시트(시안 comp-account-sheet .scrim·.side). 데스크톱은 오른쪽, 모바일은 아래에서 올라와요 ── */
+.aisheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+.aisheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(23, 32, 44, 0.28);
+}
+.aisheet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 440px;
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--sheet);
+  box-shadow: -12px 0 40px rgba(23, 32, 44, 0.12);
+  padding: 28px 30px 32px;
+  font-size: 15px;
+  line-height: 1.6;
+  animation: aisheet-in-side 0.2s ease-out;
+}
+.aisheet h2 {
+  font: 750 22px/1.3 var(--hf);
+  color: var(--ink);
+  margin: 0 0 6px;
+  padding-right: 48px;
+}
+.aisheet h2:focus {
+  outline: none;
+}
+.aisheet-lede {
+  color: var(--sub);
+  font-size: 14.5px;
+  margin: 0 0 18px;
+}
+.aisheet-shared {
+  background: var(--spot-soft);
+  color: #2b3b5e;
+  border-radius: var(--r-box);
+  padding: 12px 14px;
+  font-size: 14px;
+  margin: -4px 0 18px;
+}
+.aisheet-close {
+  position: absolute;
+  top: 20px;
+  right: 22px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  background: var(--sheet);
+  color: var(--ink);
+  cursor: pointer;
+}
+.aisheet-close:hover {
+  border-color: var(--spot);
+}
+.aisheet-close svg {
+  width: 16px;
+  height: 16px;
+}
+.aisheet-ai {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--rule);
+}
+.aisheet-ai:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.aisheet-ai .top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.aisheet-ai b {
+  font: 700 16px/1.4 var(--hf);
+  color: var(--ink);
+}
+.aisheet-x {
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  font: 500 13.5px/1.4 var(--bf);
+  color: var(--sub);
+  cursor: pointer;
+}
+.aisheet-x:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.aisheet-hint,
+.aisheet-empty,
+.aisheet-who {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--sub);
+}
+.aisheet-empty {
+  padding: 4px 0 2px;
+}
+.aisheet-adder {
+  margin-top: 6px;
+}
+.sheet-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 650 14.5px/1.4 var(--hf);
+  color: var(--spot);
+  background: none;
+  border: 1px dashed #b9c7e6;
+  border-radius: var(--r-box);
+  padding: 9px 14px;
+  cursor: pointer;
+}
+.sheet-add:hover {
+  border-color: var(--spot);
+}
+.sheet-add svg {
+  width: 15px;
+  height: 15px;
+}
+.aisheet-addlist {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.aisheet .seg button {
+  font: 600 13.5px/1.4 var(--bf);
+  border: 1px solid #d5dae2;
+  background: var(--sheet);
+  color: var(--text);
+  border-radius: var(--r-pill);
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.aisheet .seg button:hover {
+  border-color: var(--spot);
+}
+.aisheet-level {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 22px 0 0;
+  padding: 18px 0 0;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.aisheet-level legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font: 700 16px/1.4 var(--hf);
+  color: var(--ink);
+}
+.aisheet-msg {
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: #a3332b;
+}
+.aisheet-msg:empty {
+  margin: 0;
+}
+.aisheet-foot {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+.aisheet-foot .btn {
+  flex: 1;
+}
+@keyframes aisheet-in-side {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@keyframes aisheet-in-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aisheet {
+    animation: none;
+  }
+}
+@media (max-width: 1023px) {
+  .aisheet {
+    top: auto;
+    left: 0;
+    width: auto;
+    max-height: 86vh;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -12px 40px rgba(23, 32, 44, 0.12);
+    padding: 22px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+    animation-name: aisheet-in-up;
+  }
+  .aisheet-close {
+    top: 16px;
+    right: 16px;
   }
 }

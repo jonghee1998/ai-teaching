@@ -8,16 +8,12 @@ import { SiteHeader, type Chapter } from './SiteHeader';
 
 export function PageFrame({
   chapter,
-  aiLabel,
-  aiPill,
   toc,
   rail,
   tab = 'learn',
   children,
 }: {
   chapter?: Chapter;
-  aiLabel?: string;
-  aiPill?: ReactNode;
   toc?: ReactNode;
   rail?: ReactNode;
   tab?: TabId;
@@ -28,7 +24,7 @@ export function PageFrame({
       <a className="skip" href="#main">
         {UI_TEXT.frame.skip}
       </a>
-      <SiteHeader chapter={chapter} aiLabel={aiLabel} aiPill={aiPill} />
+      <SiteHeader chapter={chapter} />
       <div className="wrap">
         <nav className="toc" aria-label={UI_TEXT.frame.toc}>
           {toc}
