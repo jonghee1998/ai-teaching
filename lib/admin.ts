@@ -179,7 +179,11 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = Object.freeze([
     kind: 'page',
     params: Object.freeze({}),
     request: ADMIN_GET_REQUEST,
-    expect: Object.freeze({ status: 200, change: '없음(읽기만) — 관리 화면 피드백 탭(빈 상태 안내)' }),
+    expect: Object.freeze({
+      status: 200,
+      change:
+        '없음(읽기만) — 관리 화면 피드백 탭: 의견 최신순 목록(기본 미처리, 주소 쿼리 ?kind=·?lesson=·?status=open|handled|all·?page=로 거르기·쪽 나눔)과 최근 30일 미처리 \'이해 안 돼요\' 레슨 순위(의견이 없으면 빈 상태 안내)',
+    }),
   }),
   // 관리자 API(app/api/admin/**/route.ts). 핸들러마다 guardMutation → requireAdminRequest 순서.
   Object.freeze({
@@ -192,6 +196,18 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = Object.freeze([
       status: 200,
       change:
         '대상의 기존 세션 모두 삭제·기존 비밀번호 로그인 불가(복구 코드는 그대로) — 응답의 임시 비밀번호(temporaryPassword, Cache-Control no-store)는 로그인되는지만 확인하고 어디에도 기록하지 않아요',
+    }),
+  }),
+  Object.freeze({
+    method: 'POST',
+    path: '/api/admin/feedback/[id]/handled',
+    kind: 'api',
+    params: Object.freeze({ id: '가짜 의견 id(검증 DB에 의견 보내기로 넣은 가짜 의견의 feedback.id)' }),
+    request: ADMIN_POST_REQUEST,
+    expect: Object.freeze({
+      status: 200,
+      change:
+        '그 의견의 handled_at 채워짐(응답 { id, handledAt }) — 다시 보내도 처음 시각 그대로, 그 의견의 다른 열과 다른 의견은 그대로',
     }),
   }),
 ] satisfies AdminRoute[]);

@@ -2599,6 +2599,200 @@ button.feedback {
     font-size: 20px;
   }
 }
+/* 피드백 탭(/admin/feedback, AdminFeedbackView) — 순위 칸, 거르기, 의견 카드 목록, 쪽 넘기기 */
+.admin-rank-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rank;
+}
+.admin-rank-list li {
+  counter-increment: rank;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 15px;
+}
+.admin-rank-list li::before {
+  content: counter(rank);
+  flex: none;
+  width: 1.6em;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.admin-rank-list a {
+  color: var(--spot);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.admin-rank-n {
+  margin-left: auto;
+  color: var(--ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.admin-fb-filter {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 10px 12px;
+  margin: 14px 0 6px;
+}
+.admin-fb-field label {
+  display: block;
+  font: 600 13px/1.4 var(--bf);
+  color: var(--sub);
+  margin-bottom: 4px;
+}
+.admin-fb-field select {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink);
+  padding: 8px 10px;
+  border: 1px solid #d5dae2;
+  border-radius: var(--r-box);
+  background: var(--sheet);
+}
+.admin-fb-field select:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.admin-fb-filter-act {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.admin-fb-filter-act .btn {
+  padding: 9px 18px;
+  font-size: 15px;
+}
+.admin-fb-filter-act a {
+  color: var(--spot);
+  font-size: 14px;
+  white-space: nowrap;
+  text-underline-offset: 3px;
+}
+.admin-fb-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-fb {
+  padding: 16px 0;
+  border-top: 1px solid var(--rule);
+}
+.admin-fb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+}
+.admin-fb-kind {
+  font: 600 12.5px/1.4 var(--bf);
+  color: var(--ink);
+  background: var(--ground);
+  border-radius: var(--r-pill);
+  padding: 3px 10px;
+}
+.admin-fb-kind[data-kind='confused'] {
+  background: var(--spot-soft);
+  color: var(--spot);
+}
+.admin-fb-head time {
+  color: var(--sub);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+/* 본문: 보낸 글자 그대로(HTML 해석 없음), 줄바꿈만 살려요 */
+.admin-fb-body {
+  margin: 0 0 10px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin-fb-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.admin-fb-meta div {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+}
+.admin-fb-meta dt {
+  color: var(--sub);
+}
+.admin-fb-meta dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.admin-fb-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.admin-fb-act .btn {
+  padding: 7px 14px;
+  font-size: 14px;
+}
+.admin-fb-act .acct-notice,
+.admin-fb-act .form-msg {
+  margin: 0;
+  font-size: 13.5px;
+}
+.admin-fb-state {
+  font: 600 13px/1.4 var(--bf);
+  color: #8a5a00;
+}
+.admin-fb-state.done {
+  color: var(--ok);
+}
+.admin-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 8px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  font-size: 14.5px;
+}
+.admin-pager a {
+  color: var(--spot);
+  text-underline-offset: 3px;
+}
+.admin-pager [aria-disabled='true'] {
+  color: var(--faint);
+}
+.admin-pager-at {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 720px) {
+  .admin-fb-filter {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .admin-fb-filter .admin-fb-field:first-child {
+    grid-column: 1 / -1;
+  }
+  .admin-fb-filter-act {
+    grid-column: 1 / -1;
+  }
+}
 /* 상단 바 '관리' 링크(관리자에게만, components/AccountLink.tsx). 이름 링크 앞 코발트 글자. */
 .me .admin-link {
   flex-shrink: 0;
