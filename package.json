@@ -11,6 +11,7 @@
     "screens": "npm run test:build && node scripts/screens/run.mjs",
     "screens:quality": "node scripts/screens/run.mjs --quality",
     "test:build": "node --experimental-strip-types --test tests/build-meta.test.mjs",
+    "content:check": "node scripts/content-check.mjs",
     "pii-scan": "node scripts/orch/pii-scan.mjs",
     "test:db": "node --experimental-strip-types --test --test-concurrency=1 tests/db/*.test.mjs"
   },
