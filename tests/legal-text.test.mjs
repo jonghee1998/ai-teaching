@@ -44,9 +44,40 @@ test('수집 항목: 접속 주소 포함 전부', () => {
 
 test('시도 기록: 24시간 보관과 정리 계기(다음 시도 때)', () => {
   assert.match(ATTEMPT_RETENTION, /24시간/);
-  assert.match(ATTEMPT_RETENTION, /다음 가입·로그인 시도 때/);
+  assert.match(ATTEMPT_RETENTION, /다음 가입·로그인·의견 보내기 시도 때/);
   assert.match(ATTEMPT_RETENTION, /늦어질 수 있어요/);
   assert.ok(privacy.includes(ATTEMPT_RETENTION));
+});
+
+test('시도 기록 보관: 의견 보내기 시도 기록(주소·계정 식별 번호)도 같은 조건으로 고지', () => {
+  assert.match(ATTEMPT_RETENTION, /가입·로그인·의견 보내기 시도 기록/);
+  assert.match(ATTEMPT_RETENTION, /접속 주소/);
+  assert.match(ATTEMPT_RETENTION, /계정 식별 번호/);
+  assert.match(ATTEMPT_RETENTION, /24시간이 지난 기록은 다음 가입·로그인·의견 보내기 시도 때/);
+});
+
+test('수집 항목: 의견 본문·화면 경로·레슨·수준·AI·계정 연결과 의견 시도 기록', () => {
+  const opinion = COLLECTED_ITEMS.find((s) => s.startsWith('보낸 의견'));
+  assert.ok(opinion);
+  for (const w of ['의견 본문', '화면 경로', '레슨', '수준', 'AI', '로그인한 상태로 보내면 내 계정과 연결']) {
+    assert.ok(opinion.includes(w), `보낸 의견 항목에 '${w}'가 있어야 해요`);
+  }
+  const attempts = COLLECTED_ITEMS.find((s) => s.startsWith('의견 보내기 시도 기록'));
+  assert.ok(attempts && /접속 주소/.test(attempts) && /계정 식별 번호/.test(attempts));
+  assert.match(COLLECTED_ITEMS.join('\n'), /접속 주소\(IP\)[^\n]*의견 보내기 시도 제한/);
+});
+
+test('탈퇴해도 남는 것: 의견 시도 기록은 기록 후 24시간 + 다음 시도 때 정리(탈퇴 시각 기준 아님)', () => {
+  const fb = KEPT_AFTER_WITHDRAWAL.find((s) => s.startsWith('의견 보내기 시도 기록'));
+  assert.ok(fb, '의견 시도 기록 항목이 있어야 해요');
+  assert.match(fb, /계정 식별 번호/);
+  assert.match(fb, /접속 주소/);
+  assert.match(fb, /기록된 지 24시간이 지난 뒤 다음 가입·로그인·의견 보내기 시도 때 지워져요/);
+  assert.match(fb, /늦어질 수 있어요/);
+  assert.ok(!/탈퇴\s*(후|하고|한\s*뒤)[^.]*24시간/.test(fb), '탈퇴 시각 기준으로 쓰면 안 돼요');
+  const ip = KEPT_AFTER_WITHDRAWAL.find((s) => s.startsWith('접속 주소'));
+  assert.match(ip, /기록된 지 24시간이 지난 뒤 다음 가입·로그인·의견 보내기 시도 때 지워져요/);
+  for (const s of KEPT_AFTER_WITHDRAWAL) assert.ok(!/24시간이 지나면 지워져요/.test(s), '정리 계기 없이 시점만 쓰면 안 돼요');
 });
 
 test('탈퇴하면 즉시 삭제되는 항목', () => {
@@ -55,6 +86,7 @@ test('탈퇴하면 즉시 삭제되는 항목', () => {
     assert.ok(joined.includes(w), `삭제 항목에 '${w}'가 있어야 해요`);
   }
   assert.ok(!/의견|접속 주소/.test(joined), '남는 항목이 삭제 목록에 섞이면 안 돼요');
+  assert.ok(!/fb:|계정 식별 번호|의견 보내기/.test(joined), '의견 시도 기록은 탈퇴 때 지워지지 않으니 삭제 목록에 없어야 해요');
   const sec = PRIVACY.sections.find((s) => s.items === DELETED_ON_WITHDRAWAL);
   assert.ok(sec && /바로/.test(sec.heading));
 });
