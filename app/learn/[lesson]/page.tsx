@@ -15,6 +15,7 @@ import { chapterPosition, lessonNumber, positionLabel } from '../../../lib/lesso
 import { DEFAULT_LEVEL, lessonNeighbors } from '../../../lib/lesson-view';
 import { SITE_NAME } from '../../../lib/site';
 import { UI_TEXT, chapterLabel } from '../../../lib/ui-text';
+import { displayUnverified } from '../../../lib/unverified';
 import { LessonBody } from './LessonBody';
 import { LessonFromQuery } from './LessonFromQuery';
 
@@ -82,9 +83,9 @@ function Terms({ terms }: { terms: Term[] }) {
     <dl>
       {terms.map((term) => (
         <div key={term.id}>
-          <dt>{term.word}</dt>
+          <dt>{displayUnverified(term.word).text}</dt>
           <dd>
-            {term.short} <span className="analogy">{term.analogy}</span>
+            {displayUnverified(term.short).text} <span className="analogy">{displayUnverified(term.analogy).text}</span>
           </dd>
         </div>
       ))}
@@ -116,7 +117,7 @@ export default async function LessonPage({ params }: { params: Promise<Params> }
       <h2>{t.summary}</h2>
       <ol>
         {lesson.summary.map((s, i) => (
-          <li key={i}>{s}</li>
+          <li key={i}>{displayUnverified(s).text}</li>
         ))}
       </ol>
     </div>

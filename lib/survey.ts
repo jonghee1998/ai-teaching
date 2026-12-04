@@ -3,6 +3,7 @@
 
 import { AI_IDS, type AiId, type Level, type RealAiId } from './curriculum.ts';
 import { formatAiQuery } from './lesson-view.ts';
+import { displayUnverified } from './unverified.ts';
 import { validateProfile, type Profile, type ProfileEntry, type ProviderPlan, type Providers } from './providers.ts';
 
 /** 설문을 마치면 처음 여는 레슨 */
@@ -24,11 +25,18 @@ export function plansFor(providers: Providers, ai: AiId): ProviderPlan[] {
 }
 
 /**
- * 화면에 보이는 요금제 이름. 데이터의 'TODO(확인 필요)' 표시는 확인이 끝날 때까지
- * 학습자 화면에도 그대로 남겨요(확인 안 된 요금제를 단정하지 않기 위해). 공백만 정리해요.
+ * 화면에 보이는 요금제 이름. 공백을 정리하고 데이터의 'TODO(확인 필요)' 표시는 지워요.
+ * 표시가 있었으면 unverified가 true라서 화면이 '확인 중' 안내를 대신 보여 줘요.
+ * 요금제 id·선택값은 이 함수와 상관없이 그대로예요.
  */
-export function planDisplayLabel(label: string): string {
-  return label.replace(/\s+/g, ' ').trim();
+export function planDisplayLabel(label: string): { text: string; unverified: boolean } {
+  const { text, unverified } = displayUnverified(label.replace(/\s+/g, ' ').trim());
+  return { text: text.replace(/\s+/g, ' ').trim(), unverified };
+}
+
+/** 이 AI의 요금제 중 이름이 확인 안 된 것이 있는지 */
+export function aiHasUnverifiedPlan(providers: Providers, ai: AiId): boolean {
+  return plansFor(providers, ai).some((pl) => planDisplayLabel(pl.label).unverified);
 }
 
 /**

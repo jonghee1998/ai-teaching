@@ -2,10 +2,12 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CopyBlock } from '../../../components/CopyBlock';
 import type { Lesson, Level, Practice } from '../../../lib/curriculum';
-import { aiName, aiWithPlan, choiceLetter, practiceTags } from '../../../lib/lesson-page';
+import { aiName, aiPlanUnverified, aiWithPlan, choiceLetter, practiceTags } from '../../../lib/lesson-page';
 import { levelView, practiceView, type PracticeItem } from '../../../lib/lesson-view';
 import type { Profile, Providers } from '../../../lib/providers';
+import { practiceNoteReasons } from '../../../lib/practice-note';
 import { UI_TEXT } from '../../../lib/ui-text';
+import { displayUnverified } from '../../../lib/unverified';
 
 // 레슨 본문 중 수준·내 AI에 따라 바뀌는 부분(훅 없음).
 // LessonFromQuery(클라이언트, ?level·?ai)와 page의 Suspense fallback(beginner0·AI 미선택)이 같이 써요.
@@ -21,30 +23,41 @@ export type LessonBodyProps = {
 };
 
 const t = UI_TEXT.lesson;
+/** 그릴 때만 TODO 표시를 지워요(원본은 그대로). */
+const u = (s: string) => displayUnverified(s).text;
 
 function AiPractice({ item, profile, providers }: { item: PracticeItem; profile: Profile; providers: Providers }) {
   const { ai, block } = item;
-  const title = aiWithPlan(profile, providers, ai);
+  const title = u(aiWithPlan(profile, providers, ai));
+  const reasons = practiceNoteReasons(item, aiPlanUnverified(profile, providers, ai));
+  const freeAlt = !item.canDo && item.freeAlt ? u(item.freeAlt) : '';
+  const steps = block.steps.map(u).filter((x) => x !== '');
+  const prompt = block.prompt ? u(block.prompt) : '';
   return (
     <div className="pr-ai">
       <h3>
         {title}
         {ai === 'none' && block.via ? <small>{`${aiName(block.via)} ${t.via}`}</small> : null}
       </h3>
-      {!item.canDo && item.freeAlt ? (
+      {freeAlt ? (
         <div className="note alt">
           <b>{t.freeAltTitle}</b>
-          {`${t.freeAltLead} ${item.freeAlt}`}
+          {`${t.freeAltLead} ${freeAlt}`}
         </div>
       ) : null}
-      {block.steps.length > 0 ? (
+      {steps.length > 0 ? (
         <ol className="steps">
-          {block.steps.map((s, i) => (
+          {steps.map((s, i) => (
             <li key={i}>{s}</li>
           ))}
         </ol>
       ) : null}
-      {block.prompt ? <CopyBlock text={block.prompt} label={`${title} ${t.promptLabel}`} /> : null}
+      {prompt ? <CopyBlock text={prompt} label={`${title} ${t.promptLabel}`} /> : null}
+      {reasons.length > 0 ? (
+        <p className="pr-hint pr-unverified" data-unverified={reasons.join(' ')}>
+          {t.unverifiedNote}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -64,12 +77,12 @@ function PracticeSection({ practice, profile, providers }: { practice: Practice;
           </span>
         ))}
       </div>
-      <p>{practice.common}</p>
+      <p>{u(practice.common)}</p>
       {practice.material ? (
         <div className="pr-material">
           <h3>{t.material}</h3>
           <p className="pr-hint">{t.materialNote}</p>
-          <CopyBlock text={practice.material} label={t.material} kind="material" />
+          <CopyBlock text={u(practice.material)}label={t.material} kind="material" />
         </div>
       ) : null}
       {profile && items.length > 0 ? (
@@ -85,13 +98,13 @@ function PracticeSection({ practice, profile, providers }: { practice: Practice;
       )}
       <div className="pr-check">
         <h3>{t.check}</h3>
-        <p>{practice.check}</p>
+        <p>{u(practice.check)}</p>
         {practice.selfCheck && practice.selfCheck.length > 0 ? (
           <>
             <h3>{t.selfCheck}</h3>
             <ul>
               {practice.selfCheck.map((s, i) => (
-                <li key={i}>{s}</li>
+                <li key={i}>{u(s)}</li>
               ))}
             </ul>
           </>
@@ -105,7 +118,7 @@ export function LessonBody({ lesson, level, profile, providers, diagram, summary
   const v = levelView(lesson, level);
   return (
     <>
-      <p className="lede">{v.lede}</p>
+      <p className="lede">{u(v.lede)}</p>
       {diagram}
       {summary}
 
@@ -114,11 +127,11 @@ export function LessonBody({ lesson, level, profile, providers, diagram, summary
           <h2 id="body-title">{t.body}</h2>
         </div>
         {v.body.map((p, i) => (
-          <p key={i}>{p}</p>
+          <p key={i}>{u(p)}</p>
         ))}
         <div className="note">
           <b>{t.note}</b>
-          {v.misconception}
+          {u(v.misconception)}
         </div>
         <div className="stuck">
           <button type="button" className="ghost" aria-disabled="true" aria-describedby="stuck-soon">
@@ -140,7 +153,7 @@ export function LessonBody({ lesson, level, profile, providers, diagram, summary
           <div key={qi} className="qz">
             <p className="qz-q">
               <b>{qi + 1}</b>
-              {q.q}
+              {u(q.q)}
             </p>
             <ol>
               {q.choices.map((c, ci) => (
@@ -148,15 +161,15 @@ export function LessonBody({ lesson, level, profile, providers, diagram, summary
                   <span className="qz-l" aria-hidden="true">
                     {choiceLetter(ci)}
                   </span>
-                  {c}
+                  {u(c)}
                 </li>
               ))}
             </ol>
             <details>
               <summary>{t.quizReveal}</summary>
               <p>
-                <b>{`${t.quizAnswer} ${choiceLetter(q.answer)}. ${q.choices[q.answer] ?? ''}`}</b>
-                {q.why}
+                <b>{`${t.quizAnswer} ${choiceLetter(q.answer)}. ${u(q.choices[q.answer] ?? '')}`}</b>
+                {u(q.why)}
               </p>
             </details>
           </div>

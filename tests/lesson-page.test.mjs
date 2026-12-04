@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import {
   aiPillLabel,
+  aiPlanUnverified,
   aiWithPlan,
   chapterPosition,
   choiceLetter,
@@ -84,6 +85,33 @@ test('aiPillLabel: 미선택 null, 하나면 이름+요금제, 여럿이면 이�
     full: 'ChatGPT 무료, Gemini 무료',
   });
   assert.equal(aiPillLabel(parseAiQuery('none', PROVIDERS), PROVIDERS).short, '안 써봄');
+});
+
+test('aiWithPlan·aiPillLabel: 확인 안 된 요금제는 TODO 없는 글자 + full에 확인 중 안내', () => {
+  const go = parseAiQuery('chatgpt:go', PROVIDERS);
+  assert.equal(aiWithPlan(go, PROVIDERS, 'chatgpt'), 'ChatGPT Go');
+  assert.equal(aiPlanUnverified(go, PROVIDERS, 'chatgpt'), true);
+  const pill = aiPillLabel(go, PROVIDERS);
+  assert.equal(pill.short, 'ChatGPT Go');
+  assert.ok(!pill.short.includes('TODO') && !pill.full.includes('TODO'));
+  assert.ok(pill.full.startsWith('ChatGPT Go') && pill.full.includes(UI_TEXT.lesson.planPending));
+  const multi = aiPillLabel(parseAiQuery('chatgpt:free,gemini:ai-pro', PROVIDERS), PROVIDERS);
+  assert.equal(multi.short, 'ChatGPT · Gemini');
+  assert.ok(multi.full.includes(UI_TEXT.lesson.planPending) && !multi.full.includes('TODO'));
+  for (const p of PROVIDERS)
+    for (const pl of p.plans) {
+      const prof = parseAiQuery(`${p.ai}:${pl.id}`, PROVIDERS);
+      assert.equal(aiPlanUnverified(prof, PROVIDERS, p.ai), pl.label.includes('TODO(확인 필요)'), pl.label);
+      assert.ok(!aiWithPlan(prof, PROVIDERS, p.ai).includes('TODO'));
+    }
+});
+
+test('aiPillLabel: 확인된 요금제(plus·free)만이면 full에 안내 없음', () => {
+  const prof = parseAiQuery('chatgpt:plus,claude:free', PROVIDERS);
+  assert.equal(aiPlanUnverified(prof, PROVIDERS, 'chatgpt'), false);
+  assert.equal(aiPillLabel(prof, PROVIDERS).full, 'ChatGPT Plus, Claude 무료');
+  assert.ok(!aiPillLabel(parseAiQuery('chatgpt:free', PROVIDERS), PROVIDERS).full.includes(UI_TEXT.lesson.planPending));
+  assert.equal(aiPlanUnverified(parseAiQuery('none', PROVIDERS), PROVIDERS, 'none'), false);
 });
 
 test('withQuery: level·ai만 그대로 붙이고 나머지는 버림', () => {

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { formatAiQuery, parseAiQuery, parseLevel } from '../lib/lesson-view.ts';
-import { toggleAi, plansFor, planDisplayLabel, surveyProfile, surveyHref, FIRST_LESSON_ID } from '../lib/survey.ts';
+import { toggleAi, plansFor, aiHasUnverifiedPlan, planDisplayLabel, surveyProfile, surveyHref, FIRST_LESSON_ID } from '../lib/survey.ts';
 import { firstLessonByModule, plainText } from '../lib/home.ts';
 
 const root = new URL('../content/', import.meta.url);
@@ -25,19 +25,47 @@ test('plansFor: providers.json 요금제, 안 써봄은 빈 목록', () => {
   assert.deepEqual(plansFor(PROVIDERS, 'none'), []);
 });
 
-test("planDisplayLabel: 확인 안 된 요금제의 'TODO(확인 필요)' 표시를 화면에서도 남긴다", () => {
-  assert.equal(planDisplayLabel('Go TODO(확인 필요)'), 'Go TODO(확인 필요)');
-  assert.equal(planDisplayLabel('  Google AI Pro   TODO(확인 필요) '), 'Google AI Pro TODO(확인 필요)');
-  assert.equal(planDisplayLabel('무료'), '무료');
+test("planDisplayLabel: 'TODO(확인 필요)'는 지우고 확인 여부를 함께 돌려준다", () => {
+  assert.deepEqual(planDisplayLabel('Go TODO(확인 필요)'), { text: 'Go', unverified: true });
+  assert.deepEqual(planDisplayLabel('  Google AI Pro   TODO(확인 필요) '), { text: 'Google AI Pro', unverified: true });
+  assert.deepEqual(planDisplayLabel('무료'), { text: '무료', unverified: false });
   for (const p of PROVIDERS)
-    for (const pl of p.plans)
-      assert.equal(planDisplayLabel(pl.label).includes('TODO(확인 필요)'), pl.label.includes('TODO(확인 필요)'), pl.label);
+    for (const pl of p.plans) {
+      const d = planDisplayLabel(pl.label);
+      assert.ok(!d.text.includes('TODO'), pl.label);
+      assert.equal(d.unverified, pl.label.includes('TODO(확인 필요)'), pl.label);
+      assert.ok(d.text.length > 0);
+    }
+  assert.equal(aiHasUnverifiedPlan(PROVIDERS, 'chatgpt'), true);
+  assert.equal(aiHasUnverifiedPlan(PROVIDERS, 'gemini'), true);
+  assert.equal(aiHasUnverifiedPlan(PROVIDERS, 'none'), false);
 });
 
-test('StartSurvey: 요금제 이름은 planDisplayLabel(pl.label)로 그린다(표시를 지우는 코드 없음)', () => {
+test('StartSurvey: 라디오 계약 유지, 이름은 planDisplayLabel로 그림, 안내는 AI 줄마다 한 번', () => {
   const src = readFileSync(new URL('../app/start/StartSurvey.tsx', import.meta.url), 'utf8');
-  assert.ok(src.includes('planDisplayLabel(pl.label)'));
+  assert.ok(src.includes('planDisplayLabel(pl.label).text'));
+  assert.ok(src.includes('name={`plan-${ai}`}'));
+  assert.ok(src.includes('value={pl.id}'));
+  assert.ok(src.includes('checked={plans[ai] === pl.id}'));
+  assert.ok(src.includes('onChange={() => setPlans((cur) => ({ ...cur, [ai]: pl.id }))}'));
+  assert.ok(src.includes('<label key={pl.id}>'));
+  assert.ok(src.includes('aiHasUnverifiedPlan(providers, ai)'));
+  assert.ok(src.includes('t.planPendingNote'));
   assert.ok(!/TODO\\\(확인 필요\\\)/.test(src), 'StartSurvey에서 TODO 표시를 지우는 정규식이 없어야 함');
+});
+
+test('확인 안 된 요금제를 골라도 같은 id로 Profile·주소를 만든다', () => {
+  const profile = surveyProfile(['chatgpt', 'gemini'], { chatgpt: 'go', gemini: 'ai-pro' }, PROVIDERS);
+  assert.deepEqual(profile, {
+    ais: [
+      { ai: 'chatgpt', plan: 'go' },
+      { ai: 'gemini', plan: 'ai-pro' },
+    ],
+  });
+  const url = new URL(surveyHref('beginner', profile), 'http://localhost');
+  const ai = url.searchParams.get('ai');
+  assert.ok(ai.includes('chatgpt:go') && ai.includes('gemini:ai-pro'), ai);
+  assert.ok(!url.search.includes('TODO'));
 });
 
 test('surveyProfile: 요금제를 다 골라야 Profile, 아니면 null', () => {

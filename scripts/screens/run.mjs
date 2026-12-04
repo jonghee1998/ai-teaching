@@ -5,6 +5,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import {
@@ -14,6 +15,7 @@ import {
   SIZES,
   documentWidth,
   expectedDirection,
+  expectedPracticeBlocks,
   expectedLedes,
   hasHorizontalScroll,
   layoutDirection,
@@ -146,6 +148,75 @@ async function checkStart(page, label) {
   check(ais === 4, `${label}: AI 선택지 4개 (${ais}개)`);
 }
 
+const PENDING = '확인 중';
+
+// 설문 요금제 표시·독립 선택·완료 링크와, 이동한 레슨의 제목·안내·알약을 검사해요.
+// 다른 페이지로 이동하므로 start 스크린샷을 찍은 뒤에 불러요.
+async function checkStartFlow(page, base, label) {
+  await page.goto(base + '/start', { waitUntil: 'networkidle' });
+  const pick = (sel) => page.locator(`label:has(${sel})`).first().click();
+  await page.locator('input[name="level"][value="beginner"]').evaluate((el) => el.closest('label').click());
+  await pick('input[name="ai"][value="chatgpt"]');
+  await pick('input[name="ai"][value="gemini"]');
+  const area = page.locator('fieldset', { has: page.locator('[role="radiogroup"]') }).first();
+  const text = await area.innerText();
+  check(!text.includes('TODO'), `${label}: 요금제 영역에 TODO 없음`);
+  for (const ai of ['chatgpt', 'gemini']) {
+    const n = await page.locator(`[data-plan-pending="${ai}"]`).count();
+    const t = n === 1 ? await page.locator(`[data-plan-pending="${ai}"]`).innerText() : '';
+    check(n === 1 && t.includes(PENDING), `${label}: ${ai} 줄에 확인 중 안내 한 번 (${n}개)`);
+  }
+  await pick('input[name="plan-chatgpt"][value="go"]');
+  await pick('input[name="plan-gemini"][value="ai-pro"]');
+  const checkedOf = (name, value) => page.locator(`input[name="${name}"][value="${value}"]`).isChecked();
+  check((await checkedOf('plan-chatgpt', 'go')) && (await checkedOf('plan-gemini', 'ai-pro')), `${label}: ChatGPT Go와 Gemini Google AI Pro가 동시에 선택됨`);
+  await pick('input[name="plan-gemini"][value="free"]');
+  check((await checkedOf('plan-chatgpt', 'go')) && (await checkedOf('plan-gemini', 'free')), `${label}: Gemini를 무료로 바꿔도 ChatGPT Go 유지`);
+
+  const link = page.locator('a.btn');
+  let linked = true;
+  try {
+    await link.first().waitFor({ state: 'visible', timeout: WAIT_MS });
+  } catch {
+    linked = false;
+  }
+  check(linked, `${label}: 완료 링크(a.btn) 나타남`);
+  if (!linked) return;
+  await Promise.all([page.waitForURL(/\/learn\/1-1\?/, { timeout: WAIT_MS }), link.first().click()]);
+  const url = new URL(page.url());
+  const aiQ = url.searchParams.get('ai') ?? '';
+  check(url.searchParams.get('level') === 'beginner' && aiQ.includes('chatgpt:go'), `${label}: 이동 주소 level=beginner, ai에 chatgpt:go (${url.search})`);
+
+  // 이동한 레슨: ChatGPT(Go)·Gemini(무료) 블록
+  const blockOf = (name) => page.locator('section.practice .pr-ai', { has: page.locator('h3', { hasText: name }) });
+  const info = async (name) => {
+    const b = blockOf(name).first();
+    try {
+      await b.waitFor({ state: 'visible', timeout: WAIT_MS });
+    } catch {
+      return null;
+    }
+    return b.evaluate((el) => {
+      const h3 = el.querySelector('h3');
+      const title = [...h3.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
+      const notes = [...el.querySelectorAll('.pr-unverified')];
+      return { title, count: notes.length, reasons: notes.length ? notes[0].getAttribute('data-unverified') : '' };
+    });
+  };
+  const gpt = await info('ChatGPT');
+  check(!!gpt && gpt.title.includes('Go') && !gpt.title.includes('TODO'), `${label}: ChatGPT 블록 제목에 Go, TODO 없음 (${gpt?.title})`);
+  const gr = (gpt?.reasons ?? '').split(' ');
+  check(!!gpt && gpt.count === 1 && gr.includes('plan') && gr.includes('content'), `${label}: ChatGPT 안내 한 번, data-unverified에 plan·content (${gpt?.count}, '${gpt?.reasons}')`);
+  const gem = await info('Gemini');
+  check(!!gem && gem.count === 1 && !(gem.reasons ?? '').split(' ').includes('plan'), `${label}: Gemini 무료 블록 안내 한 번, plan 없음 (${gem?.count}, '${gem?.reasons}')`);
+  const pill = page.locator('button.pill').first();
+  const title = (await pill.getAttribute('title')) ?? '';
+  const aria = (await pill.getAttribute('aria-label')) ?? '';
+  const pillText = await pill.innerText();
+  check(title.includes(PENDING) && aria.includes(PENDING), `${label}: 알약 title·aria-label에 확인 중 문구`);
+  check(!pillText.includes('TODO') && !title.includes('TODO') && !aria.includes('TODO'), `${label}: 알약에 TODO 없음`);
+}
+
 async function checkDiagram(page, label, sizeName) {
   const boxes = await page.locator('figure.dg-fig .dg-grid > .dg-col, figure.dg-fig .dg-grid > li > .dg-col').evaluateAll((els) =>
     els.map((el) => {
@@ -181,6 +252,78 @@ async function checkLesson31(page, label, sizeName) {
   }
   check(seen, `${label}: Claude 실습 블록 보임`);
   await checkDiagram(page, label, sizeName);
+}
+
+function allLessons() {
+  const dir = join(ROOT, 'content/lessons');
+  const out = [];
+  for (const d of readdirSync(dir).sort()) {
+    for (const f of readdirSync(join(dir, d)).sort()) if (f.endsWith('.json')) out.push(JSON.parse(readFileSync(join(dir, d, f), 'utf8')));
+  }
+  return out;
+}
+
+// 13개 레슨 x 수준 x AI 쿼리를 열어 실습 블록(수·제목·via·안내)과 TODO 없음을 검사해요. 스크린샷은 찍지 않아요.
+async function checkAllLessons(page, base, sizeName) {
+  const providers = JSON.parse(readFileSync(join(ROOT, 'content/providers.json'), 'utf8'));
+  const queries = ['chatgpt:free,claude:free,gemini:free', 'none'];
+  let bad = 0;
+  let total = 0;
+  const report = (msg) => {
+    bad++;
+    fail(msg);
+  };
+  for (const lesson of allLessons()) {
+    const ledes = expectedLedes(lesson);
+    for (const lv of LEVEL_KEYS) {
+      for (const q of queries) {
+        total++;
+        const label = `${sizeName} ${lesson.id} ${lv} ai=${q}`;
+        await page.goto(base + levelPath(lesson.id, lv, q), { waitUntil: 'networkidle' });
+        if (!(await ledeShows(page, ledes[lv]))) {
+          report(`${label}: explain[0]이 안 보여요`);
+          continue;
+        }
+        const want = expectedPracticeBlocks(lesson, lv, q, providers);
+        const blocks = page.locator('section.practice .pr-ai');
+        if (want.length > 0) {
+          try {
+            await page.waitForFunction((n) => document.querySelectorAll('section.practice .pr-ai').length === n, want.length, { timeout: WAIT_MS });
+          } catch {
+            /* 아래 개수 비교에서 실패로 잡혀요 */
+          }
+        }
+        const got = await blocks.evaluateAll((els) =>
+          els.map((el) => {
+            const h3 = el.querySelector('h3');
+            const title = h3 ? [...h3.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('') : '';
+            const small = h3?.querySelector('small');
+            const notes = [...el.querySelectorAll('.pr-unverified')];
+            return {
+              title: title.replace(/\s+/g, ' ').trim(),
+              via: small ? small.textContent.replace(/\s+/g, ' ').trim() : null,
+              noteCount: notes.length,
+              reasons: notes.length ? notes[0].getAttribute('data-unverified') : null,
+            };
+          }),
+        );
+        if (got.length !== want.length) {
+          report(`${label}: 블록 ${got.length}개, 기대 ${want.length}개`);
+          continue;
+        }
+        want.forEach((w, i) => {
+          const g = got[i];
+          if (g.title !== normalizeText(w.title)) report(`${label} #${i}: 제목 '${g.title}' ≠ '${w.title}'`);
+          if (g.via !== w.via) report(`${label} #${i}: via '${g.via}' ≠ '${w.via}'`);
+          if (g.noteCount !== w.noteCount) report(`${label} #${i}: 안내 ${g.noteCount}개, 기대 ${w.noteCount}개`);
+          else if (w.noteCount === 1 && g.reasons !== w.reasons) report(`${label} #${i}: 안내 이유 '${g.reasons}' ≠ '${w.reasons}'`);
+        });
+        const text = await page.evaluate(() => document.body.innerText);
+        if (text.includes('TODO')) report(`${label}: 화면 글자에 TODO가 있어요`);
+      }
+    }
+  }
+  check(bad === 0, `${sizeName}: 레슨 실습 블록 순회 ${total}곳 (어긋남 ${bad}곳)`);
 }
 
 async function main() {
@@ -227,7 +370,10 @@ async function main() {
         await page.screenshot({ path: file, fullPage: true });
         saved.push(file);
         if (p.lesson === '1-3') await checkLesson13(page, base, label, size.name);
+        if (p.slug === 'start') await checkStartFlow(page, base, label);
       }
+      console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
+      await checkAllLessons(page, base, size.name);
       await context.close();
     }
   } catch (err) {
