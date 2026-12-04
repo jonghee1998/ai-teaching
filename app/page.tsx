@@ -1,32 +1,28 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Link from 'next/link';
+import { HomeStart, ModuleProgress } from '../components/HomeProgress';
 import { Icon } from '../components/Icon';
 import { PageFrame } from '../components/PageFrame';
 import type { Module } from '../lib/curriculum';
 import { firstLessonByModule, plainText } from '../lib/home';
+import { loadLessons } from '../lib/lesson-files';
 import { SITE_NAME } from '../lib/site';
 import { UI_TEXT, chapterLabel } from '../lib/ui-text';
 
-// 홈(정적): 한 줄 소개, '시작하기'(/start), 10개 모듈 목록.
-// 레슨 파일이 있는 모듈은 그 모듈의 첫 레슨으로 링크해요.
+// 홈(정적): 한 줄 소개, '시작하기'/'이어서 하기'(HomeStart, 클라이언트), 10개 모듈 목록.
+// 레슨 파일이 있는 모듈은 그 모듈의 첫 레슨으로 링크하고, 저장된 설정이 있으면 모듈별 진도('n/전체')를 보여 줘요.
 
 function loadModules(): Module[] {
   return JSON.parse(readFileSync(join(process.cwd(), 'content/curriculum.json'), 'utf8')) as Module[];
 }
 
-function loadLessonIds(): string[] {
-  const dir = join(process.cwd(), 'content/lessons');
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .flatMap((d) => readdirSync(join(dir, d.name)))
-    .filter((f) => f.endsWith('.json'))
-    .map((f) => f.slice(0, -'.json'.length));
-}
-
 export default function Home() {
   const modules = loadModules();
-  const first = firstLessonByModule(loadLessonIds());
+  const lessons = loadLessons();
+  const lessonIds = lessons.map((l) => l.id);
+  const titles = Object.fromEntries(lessons.map((l) => [l.id, l.title]));
+  const first = firstLessonByModule(lessonIds);
   const t = UI_TEXT.home;
   return (
     <PageFrame
@@ -57,13 +53,7 @@ export default function Home() {
     >
       <h1>{SITE_NAME}</h1>
       <p className="lede">{t.lede}</p>
-      <div className="start">
-        <Link className="btn" href="/start">
-          {t.start}
-          <Icon name="arrow-right" />
-        </Link>
-        <p>{t.startNote}</p>
-      </div>
+      <HomeStart lessonIds={lessonIds} titles={titles} arrow={<Icon name="arrow-right" />} />
 
       <section className="modules" aria-labelledby="modules-title">
         <div className="sec">
@@ -79,6 +69,7 @@ export default function Home() {
                 <div className="what">
                   <h3>{m.title}</h3>
                   <p>{plainText(m.summary)}</p>
+                  {lesson ? <ModuleProgress moduleId={m.id} lessonIds={lessonIds} /> : null}
                 </div>
                 {lesson ? (
                   <Link className="go" href={`/learn/${lesson}`} aria-label={`${chapterLabel(m.id)} ${m.title} — ${t.openLesson}`}>

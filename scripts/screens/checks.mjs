@@ -180,3 +180,32 @@ export function layoutDirection(boxes) {
 export function expectedDirection(sizeName) {
   return sizeName === 'desktop' ? 'horizontal' : 'vertical';
 }
+
+/**
+ * 홈 진도 검사(4단계, DB 없음). 시나리오마다 새 브라우저 컨텍스트에서 홈을 열어 '이어서 하기'/'시작하기'와 1장 진도를 봐요.
+ * - storage: 열기 전에 localStorage에 넣을 값(키 → 값). 'blocked'면 localStorage 접근이 throw.
+ * - account: 로그인한 것처럼 /api/auth/me·/api/me/profile·/api/me/progress를 가짜 200으로 돌려줄 기록.
+ * - want: 'continue'면 href(이어서 하기 대상)와 module1(1장 진도 글자), 'start'면 시작하기.
+ */
+export const HOME_SEEN = {
+  '1-1': { seenAt: '2026-01-02T09:00:00.000Z', doneAt: null },
+  '1-2': { seenAt: '2026-01-03T09:00:00.000Z', doneAt: null },
+};
+export const HOME_PROFILE = { level: 'beginner', ais: [{ ai: 'chatgpt', plan: 'free' }], updatedAt: '2026-01-01T09:00:00.000Z' };
+
+export function homeScenarios(module1Total) {
+  const both = { 'ait:profile': HOME_PROFILE, 'ait:progress': HOME_SEEN };
+  return [
+    { slug: 'home-continue', title: '① 비로그인 + 설문·1-1·1-2 seen', storage: both, want: { kind: 'continue', href: '/learn/1-2', module1: `2/${module1Total}` } },
+    {
+      slug: 'home-account',
+      title: '② 로그인(가짜 /api/me 200) + 같은 기록',
+      storage: {},
+      account: { profile: HOME_PROFILE, progress: HOME_SEEN },
+      want: { kind: 'continue', href: '/learn/1-2', module1: `2/${module1Total}` },
+    },
+    { slug: 'home-fresh', title: '③ 설정만 있고 레슨 안 봄', storage: { 'ait:profile': HOME_PROFILE }, want: { kind: 'continue', href: '/learn/1-1', module1: `0/${module1Total}` } },
+    { slug: 'home-start', title: '④ 설정 없음', storage: {}, want: { kind: 'start', href: '/start' } },
+    { slug: 'home-blocked', title: '⑤ localStorage 막힘', storage: 'blocked', want: { kind: 'start', href: '/start' } },
+  ];
+}

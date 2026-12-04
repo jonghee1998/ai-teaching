@@ -100,6 +100,8 @@ export function createSettingsStore(deps: SettingsStoreDeps = {}) {
   }
 
   return {
+    /** 이 저장소가 쓰는 서버 저장(진도 저장소가 같은 세션 티켓·epoch를 쓰게 함께 써요). */
+    server,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
       return () => listeners.delete(listener);

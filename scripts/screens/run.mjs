@@ -1,6 +1,6 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 12장. 검사가 하나라도 어긋나면 종료 코드 1.
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 12장 + 시트 2장 + 홈 진도 10장. 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -22,6 +22,7 @@ import {
   sheetPlacement,
   documentWidth,
   expectedDirection,
+  homeScenarios,
   expectedPracticeBlocks,
   expectedLedes,
   hasHorizontalScroll,
@@ -178,7 +179,28 @@ async function fakeLoggedInProfile(page) {
       body: JSON.stringify({ profile: null, progressEpoch: 0, startedAt: null, loginId: 'sample01', sessionTicket: FAKE_TICKET }),
     });
   });
+  await fakeAccountProgress(page, {});
   return puts;
+}
+
+// 로그인 상태의 진도·퀴즈(4단계)도 DB 없이 가짜로 돌려줘요: GET은 주어진 기록, 쓰기는 200.
+async function fakeAccountProgress(page, progress) {
+  await page.route((url) => url.pathname === '/api/me/progress', (route) => {
+    const req = route.request();
+    if (req.method() === 'POST') {
+      const body = JSON.parse(req.postData() || '{}');
+      const now = new Date().toISOString();
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ lessonId: body.lessonId, progress: { seenAt: now, doneAt: body.done ? now : null } }),
+      });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ progress, progressEpoch: 0, startedAt: null }) });
+  });
+  await page.route((url) => url.pathname === '/api/me/quiz', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, added: true }) }),
+  );
 }
 
 async function checkStartFlow(page, base, label) {
@@ -527,6 +549,133 @@ async function checkSheetFlow(context, base, size, sheetShots) {
   }
 }
 
+// 홈 진도(4단계): 시나리오마다 새 컨텍스트(저장값이 섞이지 않게)에서 홈을 열어
+// '이어서 하기' href·1장 진도 글자 또는 '시작하기'를 보고, 가로 스크롤·콘솔 오류 없음을 확인한 뒤 한 장씩 찍어요.
+// 로그인 상태(②)는 DB 없이 /api/auth/me·/api/me/profile·/api/me/progress를 가짜 200으로 돌려줘요(try 흐름의 가입 뒤 상태).
+async function checkHomeProgress(browser, base, size, homeShots) {
+  const module1Total = allLessons().filter((l) => l.id.startsWith('1-')).length;
+  for (const sc of homeScenarios(module1Total)) {
+    const label = `${size.name} 홈 진도 ${sc.title}`;
+    console.log(`\n${label}`);
+    const context = await browser.newContext({
+      viewport: { width: size.width, height: size.height },
+      isMobile: size.name === 'mobile',
+      hasTouch: size.name === 'mobile',
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+    page.on('pageerror', (err) => errors.push(`pageerror: ${err?.message ?? err}`));
+    try {
+      if (sc.storage === 'blocked') {
+        await page.addInitScript(() => {
+          Object.defineProperty(window, 'localStorage', {
+            configurable: true,
+            get() {
+              throw new DOMException('저장이 막혀 있어요', 'SecurityError');
+            },
+          });
+        });
+      } else {
+        await page.addInitScript((items) => {
+          if (sessionStorage.getItem('ait-test-seeded')) return;
+          sessionStorage.setItem('ait-test-seeded', '1');
+          for (const [k, v] of Object.entries(items)) localStorage.setItem(k, JSON.stringify(v));
+        }, sc.storage);
+      }
+      if (sc.account) {
+        await page.route((url) => url.pathname === ME_PATH, (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LONG_NAME_ME) }),
+        );
+        await page.route((url) => url.pathname === '/api/me/profile', (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ profile: sc.account.profile, progressEpoch: 0, startedAt: null, loginId: 'sample01', sessionTicket: FAKE_TICKET }),
+          }),
+        );
+        await fakeAccountProgress(page, sc.account.progress);
+      }
+      await page.goto(base + '/', { waitUntil: 'networkidle' });
+      const box = page.locator(`[data-home-start="${sc.want.kind}"]`);
+      await box.waitFor({ state: 'visible', timeout: WAIT_MS });
+      const link = box.locator('a.btn');
+      const href = await link.getAttribute('href');
+      const text = (await link.innerText()).trim();
+      if (sc.want.kind === 'continue') {
+        check(href === sc.want.href && text.includes('이어서 하기'), `${label}: '이어서 하기' → ${sc.want.href} (${text}, ${href})`);
+        const m1 = (await page.locator('[data-module-progress="1"]').innerText()).trim();
+        check(m1 === sc.want.module1, `${label}: 1장 진도 '${sc.want.module1}' (${m1})`);
+      } else {
+        check(href === '/start' && text.includes('시작하기'), `${label}: '시작하기' → /start (${text}, ${href})`);
+        const n = await page.locator('[data-module-progress]').count();
+        check(n === 0, `${label}: 설정이 없으면 모듈 진도 없음 (${n}개)`);
+      }
+      await noHorizontalScroll(page, size, label);
+      check(errors.length === 0, `${label}: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
+      const file = join(OUT, shotName(size.name, sc.slug));
+      await page.screenshot({ path: file, fullPage: true });
+      homeShots.push(file);
+    } catch (err) {
+      fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+// 레슨 진도·퀴즈(4단계, 로그인 전): 보기를 누르면 바로 해설, 세 문제를 다 풀면 결과 한 번 저장,
+// 레슨을 열면 seen, '다 봤어요'를 누르면 done과 목차 완료 표시. 첫 렌더만으로는 done이 아니에요.
+async function checkLessonProgress(context, base, size) {
+  const label = `${size.name} 레슨 진도·퀴즈`;
+  console.log(`\n${label}`);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err?.message ?? err}`));
+  const readStore = (key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), key);
+  try {
+    await page.goto(base + '/learn/1-2?level=beginner&ai=chatgpt:free', { waitUntil: 'networkidle' });
+    await page.evaluate(() => {
+      for (const k of ['ait:progress', 'ait:quiz', 'ait:visits', 'ait:started-at']) localStorage.removeItem(k);
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForFunction(() => !!JSON.parse(localStorage.getItem('ait:progress') || '{}')['1-2']?.seenAt, null, { timeout: WAIT_MS });
+    const p1 = await readStore('ait:progress');
+    check(!!p1?.['1-2']?.seenAt && !p1['1-2'].doneAt, `${label}: 열면 seen, 첫 렌더만으로는 done 아님`);
+
+    const qz = page.locator('section.quiz .qz');
+    const n = await qz.count();
+    for (let i = 0; i < n; i++) {
+      await qz.nth(i).locator('button.qz-c').first().click();
+      const why = (await qz.nth(i).locator('.qz-why').innerText()).trim();
+      if (i === 0) check(why.length > 0, `${label}: 보기를 누르면 바로 정답·해설 (${why.slice(0, 20)}…)`);
+    }
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('ait:quiz') || '[]')).length > 0, null, { timeout: WAIT_MS });
+    const quiz = await readStore('ait:quiz');
+    check(Array.isArray(quiz) && quiz.length === 1 && quiz[0].lessonId === '1-2' && quiz[0].total === n, `${label}: ${n}문제를 다 풀면 결과 한 번 저장 (${quiz?.length}개)`);
+
+    // 퀴즈를 누르는 사이(입력 뒤) 끝 표시가 화면에 들어오면 자동으로 done일 수 있어요. 아니면 버튼을 눌러요.
+    const end = page.locator('.lesson-end');
+    if ((await end.getAttribute('data-done')) !== 'true') await end.locator('button').click();
+    await page.locator('.lesson-end[data-done="true"]').waitFor({ state: 'visible', timeout: WAIT_MS });
+    const p2 = await readStore('ait:progress');
+    check(!!p2?.['1-2']?.doneAt, `${label}: 사용자 입력 뒤 끝 표시 또는 '다 봤어요'로 done`);
+    const doneToc = await page.locator('[data-toc-lesson="1-2"].done').count();
+    check(doneToc >= 1, `${label}: 목차에 완료 표시 (${doneToc}곳)`);
+    await noHorizontalScroll(page, size, label);
+    check(errors.length === 0, `${label}: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
+  } catch (err) {
+    fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+  } finally {
+    await page.close();
+  }
+}
+
 // 로그인이 필요한 화면(/me)에 비로그인으로 가면 로그인 화면으로 옮겨지는지 확인해요.
 // 캡처는 하지 않아요(스크린샷 장수 SIZES.length × PAGES.length에 들어가지 않음).
 async function checkLoginRedirects(context, base, size) {
@@ -638,6 +787,7 @@ async function main() {
   let browser;
   const saved = [];
   const sheetShots = [];
+  const homeShots = [];
   try {
     await waitReady(base, server);
     browser = await chromium.launch();
@@ -683,6 +833,8 @@ async function main() {
       }
       await checkLongName(context, base, size);
       await checkSheetFlow(context, base, size, sheetShots);
+      await checkLessonProgress(context, base, size);
+      await checkHomeProgress(browser, base, size, homeShots);
       await checkLoginRedirects(context, base, size);
       console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
       await checkAllLessons(page, base, size.name);
@@ -699,6 +851,9 @@ async function main() {
   if (saved.length !== SIZES.length * PAGES.length) fail(`스크린샷 ${SIZES.length * PAGES.length}장이어야 해요(${saved.length}장)`);
   console.log(`'내 AI' 시트 스크린샷 ${sheetShots.length}장`);
   if (sheetShots.length !== SIZES.length) fail(`시트 스크린샷 ${SIZES.length}장이어야 해요(${sheetShots.length}장)`);
+  const homeWant = SIZES.length * homeScenarios(0).length;
+  console.log(`홈 진도 스크린샷 ${homeShots.length}장`);
+  if (homeShots.length !== homeWant) fail(`홈 진도 스크린샷 ${homeWant}장이어야 해요(${homeShots.length}장)`);
   if (failures.length > 0) {
     console.log(`\n실패 ${failures.length}개:`);
     for (const f of failures) console.log(`  - ${f}`);

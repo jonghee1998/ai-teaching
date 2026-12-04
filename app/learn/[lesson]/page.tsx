@@ -5,6 +5,7 @@ import { Diagram } from '../../../components/Diagram';
 import { Icon } from '../../../components/Icon';
 import { KeepQueryLink } from '../../../components/KeepQueryLink';
 import { PageFrame } from '../../../components/PageFrame';
+import { TocItem } from '../../../components/TocItem';
 import type { Lesson, Module } from '../../../lib/curriculum';
 import type { Term } from '../../../lib/glossary';
 import { loadGlossary, loadLessons, loadModules, loadProviders } from '../../../lib/lesson-files';
@@ -20,6 +21,7 @@ import { LessonFromQuery } from './LessonFromQuery';
 // 수준과 무관한 부분(머리 장 이름·진도·제목·도식·3줄 요약·목차·용어 패널·이전/다음)은 여기서,
 // 수준·내 AI에 따라 바뀌는 부분은 LessonFromQuery(클라이언트, Suspense)에서 그려요.
 // 헤더 알약(SiteHeader → MyAiControl)과 본문은 같은 훅(useLearnerSettings: 유효한 쿼리 > 저장값 > 기본값)을 읽어요.
+// 진도 기록(seen·done)·퀴즈 저장은 LessonFromQuery 안에서만 하고, 목차의 끝낸 표시는 TocItem(클라이언트)이 그려요.
 
 export const dynamicParams = false;
 
@@ -46,14 +48,14 @@ function Toc({ lesson, lessons, modules, firstOf }: { lesson: Lesson; lessons: L
       <p className="ct">{`${chapterLabel(lesson.module)} · ${mod?.title ?? ''}`}</p>
       <ol>
         {inChapter.map((l) => (
-          <li key={l.id} className={l.id === lesson.id ? 'now' : undefined}>
+          <TocItem key={l.id} lessonId={l.id} now={l.id === lesson.id}>
             <b>{lessonNumber(l.id)}</b>
             {l.id === lesson.id ? (
               <span aria-current="page">{l.title}</span>
             ) : (
               <KeepQueryLink href={`/learn/${l.id}`}>{l.title}</KeepQueryLink>
             )}
-          </li>
+          </TocItem>
         ))}
       </ol>
       {others.length > 0 ? (
@@ -161,7 +163,7 @@ export default async function LessonPage({ params }: { params: Promise<Params> }
         <h1>{lesson.title}</h1>
 
         <Suspense fallback={<LessonBody {...shared} level={DEFAULT_LEVEL} profile={null} />}>
-          <LessonFromQuery {...shared} />
+          <LessonFromQuery {...shared} doneIcon={<Icon name="check-circle" />} />
         </Suspense>
 
         {terms.length > 0 ? (

@@ -466,6 +466,21 @@ button {
   white-space: nowrap;
 }
 
+.start p b {
+  color: var(--ink);
+  font-weight: 650;
+}
+.modules .what p.mprog {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--faint);
+}
+.mprog b {
+  font: 700 13.5px/1.5 var(--hf);
+  color: var(--spot);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── 한 열 페이지(첫 설문, 시안 comp-account-signup .page·.block) ── */
 .page {
   max-width: 760px;
@@ -1230,7 +1245,7 @@ button {
   color: var(--spot);
 }
 
-/* 확인 문제(채점은 4단계 — 보기는 누르는 버튼이 아니라 목록) */
+/* 확인 문제(4단계: 보기를 누르면 바로 채점하고 해설을 보여 줘요) */
 .qz {
   margin: 0 0 30px;
 }
@@ -1253,14 +1268,47 @@ button {
   display: grid;
   gap: 10px;
 }
-.qz li {
+.qz-c {
   display: flex;
   gap: 14px;
   align-items: baseline;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--sheet);
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
   padding: 14px 18px;
   line-height: 1.6;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.qz-c:hover {
+  border-color: var(--dg-line);
+}
+.qz-c[aria-disabled='true'] {
+  cursor: default;
+}
+.qz-c[aria-disabled='true']:hover {
+  border-color: var(--rule);
+}
+.qz-c.is-answer,
+.qz-c.is-answer:hover {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+.qz-c.is-wrong,
+.qz-c.is-wrong:hover {
+  border-color: var(--noteink);
+  background: var(--note);
+}
+.qz-c.is-off {
+  color: var(--sub);
+}
+.qz-t {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .qz-l {
   font: 700 14px var(--hf);
@@ -1268,32 +1316,66 @@ button {
   width: 18px;
   flex: none;
 }
-.qz details {
-  margin-top: 12px;
+.qz-c.is-answer .qz-l {
+  color: var(--ok);
 }
-.qz summary {
-  display: inline-flex;
-  font: 600 14px/1.4 var(--hf);
-  color: var(--spot);
-  cursor: pointer;
-  padding: 4px 0;
+.qz-c.is-wrong .qz-l {
+  color: var(--noteink);
 }
-.qz summary:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.lesson .qz details p {
-  margin: 8px 0 0;
+.lesson .qz-why p {
+  margin: 12px 0 0;
   padding: 16px 20px;
   border-radius: var(--r-box);
   background: var(--ground);
   font-size: 15.5px;
   line-height: 1.75;
 }
-.qz details p b {
+.qz-why p b {
   display: block;
   color: var(--ink);
   margin-bottom: 4px;
+}
+.qz[data-answered='right'] .qz-why p b {
+  color: var(--ok);
+}
+.lesson p.qz-score {
+  margin: 0;
+  font: 700 15px/1.6 var(--hf);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.lesson p.qz-score:empty {
+  display: none;
+}
+
+/* 레슨 끝 표시('다 봤어요') */
+.lesson-end {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 8px 0 40px;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--rule);
+}
+.lesson .lesson-end p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--sub);
+  flex: 1 1 14em;
+}
+.lesson .lesson-end p.lesson-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 650 15px/1.6 var(--hf);
+  color: var(--ok);
+}
+.lesson-done svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
 }
 
 /* 용어(데스크톱 패널 · 모바일 본문 끝) */
@@ -1715,6 +1797,39 @@ button {
   font-size: 14.5px;
   line-height: 1.7;
   margin: 0;
+}
+.acct-progress {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+.acct-progress li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.mp-name {
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mp-name b {
+  font: 700 14px/1.6 var(--hf);
+  color: var(--spot);
+}
+.mp-count {
+  color: var(--sub);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.mp-count b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 .acct-soon {
   display: inline-block;
