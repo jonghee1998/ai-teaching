@@ -14,6 +14,7 @@ import {
   redirectTarget,
   type CodeFlow,
 } from '../../lib/account-flow';
+import { finishAuth } from '../../lib/learner-actions';
 import { postJson } from '../../lib/post-json';
 import { withNext } from '../../lib/safe-next';
 import { UI_TEXT } from '../../lib/ui-text';
@@ -33,9 +34,12 @@ export function RecoverForm({ next }: { next: string }) {
   const [pwError, setPwError] = useState('');
   const errorRef = useRef<HTMLParagraphElement>(null);
 
+  // 이관은 응답을 받자마자 뒤에서 시작하고(복구 코드 화면은 그대로), '확인했어요' 뒤 이동할 때 남은 시간만큼만 기다려요.
+  const importing = useRef<Promise<unknown>>(Promise.resolve());
   const target = redirectTarget(flow);
   useEffect(() => {
-    if (target) window.location.assign(target);
+    if (!target) return;
+    void importing.current.then(() => window.location.assign(target));
   }, [target]);
 
   useEffect(() => {
@@ -57,6 +61,7 @@ export function RecoverForm({ next }: { next: string }) {
     try {
       const res = await postJson('/api/auth/recover', { loginId, recoveryCode: code, newPassword: password });
       if (res.status === 200) {
+        importing.current = finishAuth(res.body);
         setCode('');
         setPassword('');
         setFlow((f) => onSuccess(f, res.body?.recoveryCode, next));

@@ -8,7 +8,36 @@ export const UI_TEXT = {
     myAiEmpty: '아직 안 골랐어요',
     myAiOpen: '내 AI 구성을 열어요',
     change: '바꾸기',
+    changeLabel: '내 AI 구성과 수준을 바꿔요',
     feedback: '의견 보내기',
+  },
+  /** 상단 '내 AI' 시트(docs/design/comp-account-sheet-d.png) */
+  sheet: {
+    title: '내 AI 구성',
+    lede: '실습 안내가 이 구성에 맞춰 바뀌어요.',
+    close: '닫기',
+    remove: '빼기',
+    removeLabel: '구성에서 빼요',
+    add: 'AI 추가하기',
+    addTitle: '더할 AI를 골라요',
+    none: '안 써봄',
+    noneNote: '실습할 때 무료로 가입하는 법을 알려 드려요. 다른 AI를 더하면 안 써봄은 빠져요.',
+    addNoneNote: '안 써봄을 더하면 다른 AI는 빠져요.',
+    empty: '아직 고른 AI가 없어요. 아래에서 더해 주세요.',
+    planPending: '일부 요금제 이름과 포함 기능은 아직 확인 중이라 조금 다를 수 있어요.',
+    levelTitle: '내 수준',
+    levelLede: '설명의 깊이가 이 수준에 맞춰 바뀌어요.',
+    sharedNote: '지금은 공유 링크에 담긴 설정으로 보고 있어요. 저장하면 내 설정이 되고 주소에서 빠져요.',
+    loading: '저장된 설정을 불러오고 있어요.',
+    save: '저장',
+    saving: '저장하고 있어요',
+    cancel: '취소',
+    needAi: 'AI를 하나 이상 골라 주세요.',
+    needPlan: '고른 AI마다 요금제를 골라 주세요. 모르면 잘 모르겠음을 골라요.',
+    savedAccount: '계정에 저장했어요.',
+    savedBrowser: '이 브라우저에 저장했어요. 로그인하면 계정으로 옮겨져요.',
+    dropped: '그사이 다른 계정으로 바뀌어서 저장하지 않았어요. 새로 고친 뒤 다시 해 주세요.',
+    failed: '저장하지 못했어요. 잠시 뒤 다시 해 주세요.',
   },
   tabs: {
     label: '화면 이동',
@@ -56,9 +85,22 @@ export const UI_TEXT = {
     promptLabel: '복사해서 붙여 넣을 프롬프트',
     quiz: '확인 문제',
     quizCount: '3문제',
-    quizReveal: '정답과 해설 보기',
     quizAnswer: '정답',
-    quizLater: '맞혔는지 채점하는 기능은 곧 열려요. 먼저 골라 보고 정답을 펼쳐 봐요.',
+    quizHint: '보기를 고르면 바로 정답과 해설이 나와요. 한 번 고르면 바꿀 수 없어요.',
+    quizRight: '맞았어요.',
+    quizWrong: '아쉬워요.',
+    quizPicked: '내가 고른 답',
+    quizSaving: '결과를 저장하고 있어요.',
+    quizSaved: '결과를 저장했어요.',
+    quizSaveFailed: '결과를 저장하지 못했어요. 다시 눌러 주세요.',
+    quizRetry: '다시 저장하기',
+    endTitle: '이 레슨을 끝까지 봤나요?',
+    endLede: '다 읽었으면 눌러 주세요. 왼쪽 목차와 처음 화면에 표시돼요.',
+    done: '다 봤어요',
+    doneSaving: '저장하고 있어요',
+    doneSaved: '이 레슨을 다 봤어요.',
+    doneFailed: '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+    tocDone: '(다 봤어요)',
     prev: '이전',
     next: '다음',
     lastLesson: '지금 있는 레슨은 여기까지예요. 처음 화면으로 가요',
@@ -116,10 +158,22 @@ export const UI_TEXT = {
     rail: '용어와 실습',
     skip: '본문으로 바로 가요',
   },
+  /** 내용 변경 표시(레슨 '업데이트됨'·'다시 보기 권장', 홈 '새 소식') */
+  updates: {
+    updated: '업데이트됨',
+    updatedLabel: '지난번에 본 뒤로 이 레슨이 조금 바뀌었어요',
+    reviewTitle: '다시 보기 권장',
+    reviewLede: '이 레슨을 끝낸 뒤에 중요한 내용이 바뀌었어요. 바뀐 점만 읽어 봐도 돼요.',
+    newsTitle: '새 소식',
+    newsLede: '공부를 시작한 뒤에 새로 생긴 레슨이에요. 원할 때 골라 봐요.',
+    newsOpen: '읽어 보기',
+  },
   home: {
     lede: '코딩을 몰라도 AI를 자유자재로 쓰는 법을 배우는 곳이에요.',
     start: '시작하기',
     startNote: '내 수준과 쓰는 AI를 고르면, 거기에 맞춰 설명과 실습을 보여 드려요. 1분이면 돼요.',
+    continue: '이어서 하기',
+    seenSuffix: '봤어요',
     modulesTitle: '배울 순서',
     modulesLede: '1장부터 차례로 읽으면 돼요. 앞 장을 알면 다음 장이 쉬워져요.',
     openLesson: '첫 레슨 읽기',
@@ -145,7 +199,8 @@ export const UI_TEXT = {
     planNone: '안 써봄을 골랐으니 요금제는 고를 필요가 없어요. 실습할 때 무료로 가입하는 법을 알려 드려요.',
     done: '이대로 시작해요',
     needMore: '세 가지를 모두 고르면 시작할 수 있어요.',
-    saveLater: '고른 내용은 아직 저장되지 않고, 첫 레슨 주소에만 담겨요.',
+    saveLater: '고른 내용은 저장돼요. 로그인했으면 계정에, 아니면 이 브라우저에 남아요.',
+    saving: '저장하고 있어요',
     /** 수준 선택지: 이름과 '이런 사람' 예시. 순서는 LEVELS와 같아요. */
     levels: {
       beginner0: { label: '왕초보', who: '파일·폴더도 헷갈리고, AI는 거의 안 써 봤어요.' },
@@ -153,7 +208,21 @@ export const UI_TEXT = {
       intermediate: { label: '보통', who: 'AI를 일이나 공부에 자주 쓰고, 질문 요령도 알아요.' },
       advanced: { label: '숙련자', who: '코딩 에이전트나 자동화를 써 봤거나, 개발해 본 적이 있어요.' },
     },
-    unsure: { label: '잘 모르겠어요', who: '헷갈리면 일단 왕초보로 시작해요. 나중에 바꿀 수 있어요.' },
+    unsure: { label: '잘 모르겠어요', who: '다섯 문제를 풀면 알맞은 수준을 추천해 드려요. 나중에 바꿀 수 있어요.' },
+    /** 수준 진단('잘 모르겠어요'를 고르면 열려요 — app/start/DiagnosisPanel.tsx) */
+    diagnosis: {
+      title: '다섯 문제로 수준 찾기',
+      hint: '아는 만큼만 골라요. 틀려도 괜찮아요. 고르면 바로 정답과 해설이 나와요.',
+      progress: '문제를 다 풀면 추천 수준이 나와요.',
+      recommendLead: '추천 수준은',
+      recommendTail: '이에요.',
+      recommendTag: '추천',
+      pickHint: '추천은 참고예요. 다른 수준이 더 맞을 것 같으면 골라서 정해도 돼요.',
+      confirm: '이 수준으로 정해요',
+      confirmed: '수준을 정했어요. 아래에서 쓰는 AI를 고르면 시작할 수 있어요.',
+      retry: '처음부터 다시 풀어요',
+      needConfirm: '진단을 마치고 수준을 정하면 시작할 수 있어요.',
+    },
     /** AI 선택지 표시 이름. 순서는 AI_IDS와 같아요. */
     ais: {
       chatgpt: 'ChatGPT',
@@ -167,6 +236,21 @@ export const UI_TEXT = {
 /** 장 번호를 화면 문구로 바꿔요. 예: 1 → '1장' */
 export function chapterLabel(n: number): string {
   return `${n}장`;
+}
+
+/** 확인 문제 점수 문구. 예: (2, 3) → '3문제 중 2문제를 맞혔어요.' */
+export function quizScoreText(correct: number, total: number): string {
+  return `${total}문제 중 ${correct}문제를 맞혔어요.`;
+}
+
+/** 홈 '이어서 하기' 옆 안내. 본 적이 있으면 이어서, 없으면 처음부터. 예: '레슨 1.2 브라우저와 인터넷부터 이어서 봐요.' */
+export function continueNote(number: string, title: string, seenBefore: boolean): string {
+  return seenBefore ? `레슨 ${number} ${title}부터 이어서 봐요.` : `레슨 ${number} ${title}부터 차근차근 시작해요.`;
+}
+
+/** 모듈 진도를 읽어 주는 글. 예: '1장 레슨 4개 중 2개를 봤어요' */
+export function moduleCountLabel(chapter: string, seen: number, total: number): string {
+  return `${chapter} 레슨 ${total}개 중 ${seen}개를 봤어요`;
 }
 
 /** 객체 안의 모든 문자열 값을 모아요(테스트용). */

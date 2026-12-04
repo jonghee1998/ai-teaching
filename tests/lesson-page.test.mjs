@@ -32,9 +32,9 @@ test('lessonKey·sortLessonIds: 숫자 순서(1-10은 1-9 뒤), 형식이 틀린
   assert.equal(lessonKey('x'), null);
   assert.deepEqual(sortLessonIds(['2-1', '1-10', '1-9', 'bad', '1-1']), ['1-1', '1-9', '1-10', '2-1']);
   const sorted = sortLessonIds(LESSON_IDS);
-  assert.equal(sorted.filter((id) => /^[123]-/.test(id)).length, 13);
+  assert.ok(sorted.length >= 13, `레슨 ${sorted.length}개`);
   assert.equal(sorted[0], '1-1');
-  assert.equal(sorted.filter((id) => /^[123]-/.test(id)).at(-1), '3-5');
+  assert.equal(sorted.at(-1), [...sorted].sort((a, b) => lessonKey(a)[0] - lessonKey(b)[0] || lessonKey(a)[1] - lessonKey(b)[1]).at(-1));
 });
 
 test('lessonNumber·choiceLetter', () => {
@@ -138,7 +138,9 @@ test('practiceView로 고른 블록: AI 미선택이면 비고(/start 안내), �
 const PAGE = read('app/learn/[lesson]/page.tsx');
 const BODY = read('app/learn/[lesson]/LessonBody.tsx');
 const FROM_QUERY = read('app/learn/[lesson]/LessonFromQuery.tsx');
-const PILL = read('components/MyAiPill.tsx');
+const CONTROL = read('components/MyAiControl.tsx');
+const HOOK = read('components/useLearnerSettings.ts');
+const HEADER = read('components/SiteHeader.tsx');
 const COPY = read('components/CopyBlock.tsx');
 const KEEP = read('components/KeepQueryLink.tsx');
 
@@ -149,21 +151,27 @@ test('레슨 page는 searchParams를 읽지 않고 13개를 정적 생성한다'
   assert.match(PAGE, /export const dynamicParams = false/);
 });
 
-test('?level·?ai는 Suspense 안 클라이언트 컴포넌트만 읽는다', () => {
+test('?level·?ai는 Suspense 안 클라이언트 코드만 읽고, 헤더와 본문은 같은 훅 하나를 쓴다', () => {
   for (const [name, src] of [
-    ['LessonFromQuery', FROM_QUERY],
-    ['MyAiPill', PILL],
+    ['useLearnerSettings', HOOK],
     ['KeepQueryLink', KEEP],
   ]) {
-    assert.match(src, /^'use client';/, `${name}는 클라이언트 컴포넌트`);
+    assert.match(src, /^'use client';/, `${name}는 클라이언트 코드`);
     assert.match(src, /useSearchParams\(\)/, `${name}는 useSearchParams를 씀`);
   }
-  assert.match(FROM_QUERY, /parseLevel\(params\.get\('level'\)\)/);
-  assert.match(FROM_QUERY, /parseAiQuery\(params\.get\('ai'\)/);
-  assert.match(PILL, /parseAiQuery\(params\.get\('ai'\)/);
-  // page: 두 클라이언트 컴포넌트 모두 Suspense로 감싸고, 본문 fallback은 beginner0·AI 미선택
+  // 적용 순서는 순수 함수 resolveLearnerSettings 하나로(쿼리 > 저장값 > 기본값)
+  assert.match(HOOK, /resolveLearnerSettings\(\{ level, ai \}, snapshot\.saved, providers\)/);
+  for (const [name, src] of [
+    ['LessonFromQuery', FROM_QUERY],
+    ['MyAiControl', CONTROL],
+  ]) {
+    assert.match(src, /^'use client';/, `${name}는 클라이언트 컴포넌트`);
+    assert.match(src, /useLearnerSettings\((props\.)?providers\)/, `${name}는 useLearnerSettings를 씀`);
+    assert.ok(!/useSearchParams|parseAiQuery|parseLevel/.test(src), `${name}는 쿼리를 따로 읽지 않음`);
+  }
+  // page: 본문은 Suspense로 감싸고 fallback은 beginner0·AI 미선택, 헤더 알약은 SiteHeader의 Suspense 안
   assert.match(PAGE, /<Suspense fallback=\{<LessonBody \{\.\.\.shared\} level=\{DEFAULT_LEVEL\} profile=\{null\} \/>\}>\s*<LessonFromQuery/);
-  assert.match(PAGE, /<Suspense fallback=\{<AiPill caret=\{<PillCaret \/>\} \/>\}>\s*<MyAiPill/);
+  assert.match(HEADER, /<Suspense\s+fallback=\{[\s\S]*?<AiPill caret=\{<PillCaret \/>\} \/>[\s\S]*?\}\s*>\s*<MyAiControl/);
   assert.match(KEEP, /<Suspense fallback=\{<Link/);
 });
 

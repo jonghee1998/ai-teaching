@@ -52,14 +52,14 @@ function walk(node, path, out) {
 }
 
 const root = new URL('../content/', import.meta.url);
-const files = ['glossary.json'];
+const files = ['glossary.json', 'diagnosis.json'];
 for (const dir of readdirSync(new URL('lessons/', root))) {
   for (const f of readdirSync(new URL(`lessons/${dir}/`, root))) {
     if (f.endsWith('.json')) files.push(`lessons/${dir}/${f}`);
   }
 }
 
-test('레슨·용어사전 문장은 해요체다', () => {
+test('레슨·용어사전·수준 진단 문장은 해요체다', () => {
   const problems = [];
   for (const f of files) {
     const out = [];

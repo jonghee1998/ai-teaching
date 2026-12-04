@@ -550,5 +550,12 @@
     "file",
     "context-window",
     "hallucination"
+  ],
+  "updates": [
+    {
+      "date": "2026-12-04",
+      "level": "added",
+      "note": "긴 글을 붙여 넣을지, 파일로 올릴지 고르는 법을 담은 새 레슨이에요."
+    }
   ]
 }

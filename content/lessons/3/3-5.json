@@ -524,5 +524,12 @@
     "context-window",
     "reasoning-model",
     "follow-up"
+  ],
+  "updates": [
+    {
+      "date": "2026-12-04",
+      "level": "added",
+      "note": "무료 한도 안에서 AI를 아껴 쓰는 법을 담은 새 레슨이에요."
+    }
   ]
 }

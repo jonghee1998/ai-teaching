@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import {
   LEVEL_KEYS,
   LOGIN_REDIRECTS,
@@ -9,8 +9,15 @@ import {
   ME_PATH,
   OVERFLOW_PROBE,
   PAGES,
+  SHEET_FLOW,
   SIZES,
   boxInside,
+  homeFlows,
+  homeMatches,
+  expectedNewsIds,
+  updateFlows,
+  UPDATES_STARTED_AT,
+  sheetPlacement,
   documentWidth,
   expectedDirection,
   expectedLedes,
@@ -23,6 +30,7 @@ import {
   shotName,
 } from '../scripts/screens/checks.mjs';
 import { LEVELS } from '../lib/curriculum.ts';
+import { homeNews, lessonNotice } from '../lib/lesson-updates.ts';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -177,4 +185,63 @@ test('isLoginRedirect: 경로와 next 값이 같아야 통과(인코딩 차이�
   assert.equal(isLoginRedirect(`${base}/login`, '/login?next=/me'), false);
   assert.equal(isLoginRedirect(`${base}/login?next=/`, '/login?next=/me'), false);
   assert.equal(isLoginRedirect('not a url', '/login?next=/me'), false);
+});
+
+test("'내 AI' 시트 검사: 자리 판정(데스크톱 오른쪽·모바일 아래)과 run.mjs 연결", () => {
+  const d = { width: 1280, height: 800 };
+  assert.ok(sheetPlacement({ left: 840, top: 0, right: 1280, bottom: 800, width: 440 }, d, 'desktop'));
+  assert.ok(!sheetPlacement({ left: 864, top: 0, right: 1304, bottom: 800, width: 440 }, d, 'desktop'), '화면 밖으로 밀리면 실패');
+  assert.ok(!sheetPlacement({ left: 0, top: 0, right: 1280, bottom: 800, width: 1280 }, d, 'desktop'), '화면 전체면 실패');
+  const m = { width: 390, height: 844 };
+  assert.ok(sheetPlacement({ left: 0, top: 185, right: 390, bottom: 844, width: 390 }, m, 'mobile'));
+  assert.ok(!sheetPlacement({ left: 0, top: 209, right: 390, bottom: 868, width: 390 }, m, 'mobile'));
+  assert.ok(!sheetPlacement(null, m, 'mobile'));
+  // 공유 쿼리와 다른 값으로 저장하고, 다음 레슨 링크는 쿼리 없는 주소
+  assert.ok(SHEET_FLOW.from.includes(`level=${SHEET_FLOW.startLevel}`));
+  assert.notEqual(SHEET_FLOW.startLevel, SHEET_FLOW.saveLevel);
+  assert.ok(!SHEET_FLOW.next.includes('?'));
+  const run = read('scripts/screens/run.mjs');
+  assert.match(run, /await checkSheetFlow\(context, base, size, sheetShots\)/);
+  assert.match(run, /sheetShots\.length !== SIZES\.length/);
+});
+
+test('내용 변경 표시 검사: 두 상태 × 두 크기 = 4장, 실제 콘텐츠로 새 소식·다시 보기 권장이 보이는 값', () => {
+  const flows = updateFlows();
+  assert.deepEqual(flows.map((f) => [f.slug, f.path]), [['updates-news', '/'], ['updates-review', '/learn/1-1']]);
+  assert.equal(new Set(SIZES.flatMap((s) => flows.map((f) => shotName(s.name, f.slug)))).size, 4);
+  const lessons = ['1', '2', '3'].flatMap((m) =>
+    readdirSync(new URL(`../content/lessons/${m}/`, import.meta.url))
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => JSON.parse(read(`content/lessons/${m}/${f}`))),
+  );
+  const { storage } = flows[0];
+  assert.equal(storage['ait:started-at'], UPDATES_STARTED_AT);
+  const want = expectedNewsIds(lessons, storage['ait:progress'], storage['ait:started-at']);
+  assert.deepEqual(want, ['3-3', '3-4', '3-5']);
+  // 화면 검사의 기대값과 lib 판정이 같아요.
+  assert.deepEqual(homeNews(lessons, storage['ait:progress'], storage['ait:started-at']).map((n) => n.lessonId).sort(), want);
+  const l11 = lessons.find((l) => l.id === '1-1');
+  const p = storage['ait:progress']['1-1'];
+  assert.equal(lessonNotice(l11.updates, p.seenAt, !!p.doneAt).kind, 'review');
+  const run = read('scripts/screens/run.mjs');
+  assert.match(run, /await checkUpdateFlows\(browser, base, size, updateShots\)/);
+  assert.match(run, /updateShots\.length !== updateWant/);
+});
+
+test('홈 진도 검사: 다섯 상태(로컬 기록·계정 기록·설정만·설정 없음·저장소 막힘)와 기대 값', () => {
+  const flows = homeFlows(4);
+  assert.deepEqual(flows.map((f) => f.slug), ['home-local', 'home-account', 'home-fresh', 'home-new', 'home-blocked']);
+  assert.equal(new Set(SIZES.flatMap((s) => flows.map((f) => shotName(s.name, f.slug)))).size, 10);
+  assert.deepEqual(flows[0].expect, { action: 'continue', href: '/learn/1-2', module1: '2/4' });
+  assert.deepEqual(flows[1].expect, flows[0].expect, '계정 기록도 같은 결과');
+  assert.deepEqual(flows[1].account.progress, flows[0].storage['ait:progress']);
+  assert.equal(flows[2].expect.href, '/learn/1-1');
+  assert.equal(flows[4].blockStorage, true);
+  for (const f of flows.slice(3)) assert.deepEqual(f.expect, { action: 'start', href: '/start' });
+  assert.equal(homeMatches({ action: 'continue', href: '/learn/1-2', module1: '2/4' }, flows[0].expect), true);
+  assert.equal(homeMatches({ action: 'continue', href: '/learn/1-1', module1: '2/4' }, flows[0].expect), false);
+  assert.equal(homeMatches({ action: 'continue', href: '/learn/1-2', module1: '1/4' }, flows[0].expect), false);
+  assert.equal(homeMatches({ action: 'start', href: '/start', module1: null }, flows[3].expect), true);
+  assert.equal(homeMatches({ action: 'start', href: '/start', module1: '0/4' }, flows[3].expect), false);
+  assert.equal(homeMatches(null, flows[3].expect), false);
 });

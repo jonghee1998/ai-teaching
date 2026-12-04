@@ -97,7 +97,7 @@ export const LEVEL_OPTIONS: readonly LevelOption[] = LEVELS.map((value) => ({
   ...UI_TEXT.survey.levels[value],
 }));
 
-/** '잘 모르겠어요' → 지금은 왕초보로 시작(수준 진단은 4단계) */
+/** '잘 모르겠어요' 선택지. 고르면 수준 진단(lib/diagnosis.ts)으로 수준을 정해요. value는 진단 전 기본값(왕초보). */
 export const UNSURE_LEVEL: LevelOption = { value: DEFAULT_LEVEL, ...UI_TEXT.survey.unsure };
 
 export type AiOption = { value: AiId; label: string };
