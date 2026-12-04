@@ -7,6 +7,7 @@ import {
   blend,
   contrastFailures,
   contrastRatio,
+  focusState,
   focusVisible,
   headingProblems,
   kb,
@@ -70,6 +71,48 @@ test('focusVisible: 바깥선(none 아님, 굵기>0)이나 그림자가 있어�
   assert.equal(focusVisible({ outlineStyle: 'none', outlineWidth: '2px', boxShadow: 'none' }), false);
   assert.equal(focusVisible({ outlineStyle: 'solid', outlineWidth: '0px', boxShadow: 'none' }), false);
   assert.equal(focusVisible(null), false);
+});
+
+test('focusState: 감춘 입력(1px·opacity 0)은 자기 바깥선 대신 감싼 칸의 링만 봐요', () => {
+  const ring = { outlineStyle: 'solid', outlineWidth: '2px', boxShadow: 'none', opacity: '1' };
+  const none = { outlineStyle: 'none', outlineWidth: '0px', boxShadow: 'none', opacity: '1' };
+  const node = (style, rect, extra = {}) => ({
+    style,
+    tagName: 'INPUT',
+    className: 'x',
+    textContent: '',
+    getAttribute: () => null,
+    getBoundingClientRect: () => rect,
+    closest: () => null,
+    querySelectorAll: () => [],
+    ...extra,
+  });
+  const run = (el) => {
+    const saved = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle };
+    globalThis.document = { activeElement: el, body: {} };
+    globalThis.getComputedStyle = (n) => n.style;
+    try {
+      return focusState();
+    } finally {
+      globalThis.document = saved.document;
+      globalThis.getComputedStyle = saved.getComputedStyle;
+    }
+  };
+  const tiny = { width: 1, height: 1 };
+  const big = { width: 100, height: 40 };
+  const span = (style) => ({ style });
+  const wrapped = (wrapStyle, spanStyle) => node({ ...ring, opacity: '0' }, tiny, {
+    closest: () => ({ style: wrapStyle, querySelectorAll: () => [span(spanStyle)] }),
+  });
+  // 감싼 칸에 링이 없으면, 감춘 입력 자신의 2px 바깥선이 있어도 안 보임으로 봐요.
+  assert.equal(run(wrapped(none, none)).candidates.some(focusVisible), false);
+  // 감싼 label이나 그 안 span이 링을 그리면 보여요.
+  assert.equal(run(wrapped(ring, none)).candidates.some(focusVisible), true);
+  assert.equal(run(wrapped(none, ring)).candidates.some(focusVisible), true);
+  // 감싼 칸이 없는 감춘 입력은 후보가 없어요.
+  assert.deepEqual(run(node({ ...ring, opacity: '0' }, tiny)).candidates, []);
+  // 보이는 요소는 자기 바깥선을 봐요.
+  assert.equal(run(node(ring, big)).candidates.some(focusVisible), true);
 });
 
 test('성능 예산과 접근성 추가 페이지(404 포함)', () => {

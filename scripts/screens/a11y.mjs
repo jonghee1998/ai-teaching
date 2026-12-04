@@ -251,9 +251,12 @@ export function focusState() {
   const tag = el.tagName.toLowerCase();
   const cls = typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).join('.') : '';
   const label = (el.textContent || el.getAttribute('aria-label') || el.getAttribute('value') || '').replace(/\s+/g, ' ').trim().slice(0, 30);
-  const candidates = [pick(el)];
   const r = el.getBoundingClientRect();
-  if (r.width <= 1 || r.height <= 1 || parseFloat(getComputedStyle(el).opacity) === 0) {
+  const hidden = r.width <= 1 || r.height <= 1 || parseFloat(getComputedStyle(el).opacity) === 0;
+  // 감춘 입력의 바깥선은 눈에 안 보여요. 그때는 감싼 칸의 링만 봐요(감싼 칸이 없으면 후보 0개 → 안 보임).
+  const candidates = [];
+  if (!hidden) candidates.push(pick(el));
+  else {
     const wrap = el.closest('label');
     if (wrap) {
       candidates.push(pick(wrap));
