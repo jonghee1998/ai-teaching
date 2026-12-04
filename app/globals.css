@@ -2418,6 +2418,119 @@ button.feedback {
 .acct-block > p.admin-empty {
   margin-top: 10px;
 }
+/* 관리 화면 표(가입자 목록·레슨별 기록). 넓은 화면은 표, 720px 이하는 줄마다 카드(칸 이름은 data-label) */
+.acct-block > p.admin-note {
+  margin: 6px 0 14px;
+  font-size: 13.5px;
+}
+.admin-back {
+  margin: -6px 0 16px;
+  font-size: 14.5px;
+}
+.admin-back a {
+  color: var(--spot);
+  text-underline-offset: 3px;
+}
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 10px 8px;
+  border-top: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.admin-table thead th {
+  border-top: 0;
+  padding-top: 4px;
+  font: 600 12.5px/1.4 var(--bf);
+  color: var(--sub);
+  white-space: nowrap;
+}
+.admin-table tbody th {
+  font-weight: 650;
+  color: var(--ink);
+}
+.admin-table .num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.admin-table .nw {
+  white-space: nowrap;
+}
+.admin-table a {
+  color: var(--spot);
+  text-underline-offset: 3px;
+}
+.admin-table small {
+  display: block;
+  color: var(--sub);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.admin-dim {
+  color: var(--sub);
+}
+.admin-rows .acct-row {
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+@media (max-width: 720px) {
+  .admin-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .admin-table,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table th,
+  .admin-table td {
+    display: block;
+    width: auto;
+  }
+  .admin-table tr {
+    border: 1px solid var(--rule);
+    border-radius: var(--r-box);
+    padding: 10px 14px;
+    margin: 0 0 10px;
+  }
+  .admin-table tbody th,
+  .admin-table td {
+    border-top: 0;
+    padding: 3px 0;
+  }
+  .admin-table tbody th {
+    font-size: 15px;
+    padding-bottom: 6px;
+  }
+  .admin-table td {
+    display: grid;
+    grid-template-columns: 7.5em minmax(0, 1fr);
+    gap: 8px;
+    white-space: normal;
+  }
+  .admin-table td::before {
+    content: attr(data-label);
+    color: var(--sub);
+    font-size: 13px;
+  }
+  .admin-table td small {
+    display: inline;
+    margin-left: 6px;
+  }
+  .admin-rows .acct-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 /* 상단 바 '관리' 링크(관리자에게만, components/AccountLink.tsx). 이름 링크 앞 코발트 글자. */
 .me .admin-link {
   flex-shrink: 0;

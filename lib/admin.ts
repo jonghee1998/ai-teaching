@@ -163,7 +163,15 @@ export const ADMIN_ROUTES: readonly AdminRoute[] = Object.freeze([
     kind: 'page',
     params: Object.freeze({}),
     request: ADMIN_GET_REQUEST,
-    expect: Object.freeze({ status: 200, change: '없음(읽기만) — 관리 화면 가입자 탭(빈 상태 안내)' }),
+    expect: Object.freeze({ status: 200, change: '없음(읽기만) — 관리 화면 가입자 탭(가입자 목록, 없으면 빈 상태 안내)' }),
+  }),
+  Object.freeze({
+    method: 'GET',
+    path: '/admin/users/[id]',
+    kind: 'page',
+    params: Object.freeze({ id: '가짜 대상 사용자 id(검증 환경에 공개 가입으로 만든 가짜 일반 사용자의 users.id)' }),
+    request: ADMIN_GET_REQUEST,
+    expect: Object.freeze({ status: 200, change: '없음(읽기만) — 그 가입자의 레슨별 진도·퀴즈 정답률·멈춘 레슨' }),
   }),
   Object.freeze({
     method: 'GET',
