@@ -84,19 +84,24 @@ button {
   outline-offset: 3px;
 }
 
+/* '본문으로 바로 가요': 키보드로 Tab을 눌렀을 때(:focus-visible)만 보여요.
+   터치·마우스·페이지 로드·시트 닫기 뒤의 포커스(:focus만)로는 나오지 않아요.
+   보일 때는 위쪽 바 가운데에 겹치는 작은 칩이라 사이트 이름(왼쪽)을 덮지 않아요. */
 .skip {
   position: absolute;
-  left: 16px;
+  left: 50%;
   top: -60px;
+  transform: translateX(-50%);
   z-index: 10;
+  white-space: nowrap;
   background: var(--ink);
   color: #fff;
   border-radius: var(--r-btn);
-  padding: 8px 14px;
-  font: 600 14px/1.4 var(--hf);
+  padding: 4px 12px;
+  font: 600 13px/1.4 var(--hf);
 }
-.skip:focus {
-  top: 12px;
+.skip:focus-visible {
+  top: 8px;
 }
 
 /* ── 상단 머리 ── */

@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { returnFocus } from '../lib/focus-return';
 import { hasSettingsQuery, withoutSettingsQuery } from '../lib/learner-settings';
 import { aiPillLabel } from '../lib/lesson-page';
 import type { Providers } from '../lib/providers';
@@ -38,9 +39,10 @@ export function MyAiControl({
   const openerRef = useRef<HTMLButtonElement | null>(null);
   const wasOpen = useRef(false);
 
-  // 닫히면 연 버튼으로 포커스를 돌려줘요.
+  // 닫히면 연 버튼으로 포커스를 돌려줘요. 그 버튼이 숨겨졌으면(화면 크기가 바뀜) 같은 시트를 여는 다른 버튼으로 —
+  // 건너뛰기 링크(.skip)로는 보내지 않아요.
   useEffect(() => {
-    if (wasOpen.current && !open) openerRef.current?.focus();
+    if (wasOpen.current && !open) returnFocus([openerRef.current, pillRef.current, changeRef.current]);
     wasOpen.current = open;
   }, [open]);
 
