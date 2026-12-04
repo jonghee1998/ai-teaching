@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { AiId, Level, RealAiId } from '../../lib/curriculum';
 import { AI_OPTIONS, LEVEL_OPTIONS, UNSURE_LEVEL } from '../../lib/lesson-view';
 import type { Providers } from '../../lib/providers';
-import { planDisplayLabel, plansFor, surveyHref, surveyProfile, toggleAi } from '../../lib/survey';
+import { aiHasUnverifiedPlan, planDisplayLabel, plansFor, surveyHref, surveyProfile, toggleAi } from '../../lib/survey';
 import { UI_TEXT } from '../../lib/ui-text';
 
 // 첫 설문: ① 내 수준 ② 쓰는 AI(여러 개, 안 써봄은 단독) ③ 고른 AI마다 요금제.
@@ -103,10 +103,15 @@ export function StartSurvey({ providers }: { providers: Providers }) {
                           checked={plans[ai] === pl.id}
                           onChange={() => setPlans((cur) => ({ ...cur, [ai]: pl.id }))}
                         />
-                        <span>{planDisplayLabel(pl.label)}</span>
+                        <span>{planDisplayLabel(pl.label).text}</span>
                       </label>
                     ))}
                   </div>
+                  {aiHasUnverifiedPlan(providers, ai) ? (
+                    <p className="hint plan-pending" data-plan-pending={ai}>
+                      {t.planPendingNote}
+                    </p>
+                  ) : null}
                 </div>
               );
             })}

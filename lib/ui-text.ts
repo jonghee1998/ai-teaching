@@ -42,6 +42,9 @@ export const UI_TEXT = {
     check: '확인할 것',
     selfCheck: '스스로 점검해요',
     via: '무료로 가입해서 해 봐요',
+    unverifiedNote:
+      '화면 이름·위치, 요금제에서 쓸 수 있는 기능, 이용 한도는 서비스 업데이트로 조금 다를 수 있어요. 화면이 다르면 비슷한 메뉴를 찾아보고, 기능이 안 보이거나 한도 안내가 뜨면 이 단계는 건너뛰어도 돼요.',
+    planPending: '(요금제 이름 확인 중이에요)',
     freeAltTitle: '내 요금제로는 그대로 하기 어려워요',
     freeAltLead: '대신 이렇게 해 봐요.',
     noAiTitle: '아직 내 AI를 안 골랐어요',
@@ -137,6 +140,7 @@ export const UI_TEXT = {
     aiHint: '쓰는 AI를 모두 골라요. 안 써봄을 고르면 다른 AI는 빠져요.',
     planTitle: '요금제',
     planHint: '고른 AI마다 요금제를 골라요. 모르면 잘 모르겠음을 골라요.',
+    planPendingNote: '일부 요금제 이름과 포함 기능은 아직 확인 중이라 조금 다를 수 있어요.',
     planEmpty: '쓰는 AI를 먼저 고르면 여기에 나와요.',
     planNone: '안 써봄을 골랐으니 요금제는 고를 필요가 없어요. 실습할 때 무료로 가입하는 법을 알려 드려요.',
     done: '이대로 시작해요',

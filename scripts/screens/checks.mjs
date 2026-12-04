@@ -1,4 +1,29 @@
 // 화면 테스트(run.mjs)가 쓰는 순수 함수. 브라우저·서버 없이 tests/screens.test.mjs에서 검사해요.
+import { aiName, aiPlanUnverified, aiWithPlan } from '../../lib/lesson-page.ts';
+import { parseAiQuery, practiceView } from '../../lib/lesson-view.ts';
+import { practiceNoteReasons } from '../../lib/practice-note.ts';
+import { UI_TEXT } from '../../lib/ui-text.ts';
+import { displayUnverified } from '../../lib/unverified.ts';
+
+/**
+ * 레슨 데이터·수준·ai 쿼리로 실습 블록 기대 목록을 계산해요(practiceView와 같은 규칙).
+ * 각 항목: ai, title(aiWithPlan 글자), via(글자 또는 null), noteCount(0 또는 1), reasons(안내 이유 또는 null)
+ */
+export function expectedPracticeBlocks(lesson, level, aiQuery, providers) {
+  const profile = parseAiQuery(aiQuery, providers);
+  if (!profile) return [];
+  const practice = lesson.byLevel[level].practice;
+  return practiceView(practice, profile, providers).map((item) => {
+    const reasons = practiceNoteReasons(item, aiPlanUnverified(profile, providers, item.ai));
+    return {
+      ai: item.ai,
+      title: displayUnverified(aiWithPlan(profile, providers, item.ai)).text,
+      via: item.ai === 'none' && item.block.via ? `${aiName(item.block.via)} ${UI_TEXT.lesson.via}` : null,
+      noteCount: reasons.length > 0 ? 1 : 0,
+      reasons: reasons.length > 0 ? reasons.join(' ') : null,
+    };
+  });
+}
 
 /** 찍을 두 크기 */
 export const SIZES = [
