@@ -1,7 +1,11 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
 // 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 14장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
-//       + 의견 시트 5장(feedback-*: 데스크톱 상단 바·레슨 버튼, 모바일 하단 메뉴·상단 바 모바일 버튼·레슨 버튼).
+//       + 의견 시트 5장(feedback-*: 데스크톱 상단 바·레슨 버튼, 모바일 하단 메뉴·상단 바 모바일 버튼·레슨 버튼)
+//       + 404·오류 화면 4장(*-not-found·*-error: 본문 '의견 보내기' 검사 뒤).
+// 본문 '의견 보내기'(inline) 검사는 서버 세 개로 해요: 기본 서버(/about·404), DATABASE_URL을 빈 값으로 띄운 두 번째 서버
+// (/login = 저장 준비 중), 별도 프로젝트 scripts/screens/error-fixture를 빌드해 띄운 세 번째 서버(/boom = app/error,
+// /layout-boom = app/global-error). 두·세 번째 서버는 spawn env로 최소 값만 넘기고(isolatedServerEnv), 끝나면 셋 다 꺼요.
 // 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
@@ -23,6 +27,9 @@ import {
   boxInside,
   FEEDBACK_ENTRY_PAGES,
   FEEDBACK_FLOW,
+  INLINE_FEEDBACK_PAGES,
+  errorBoundaryOk,
+  isolatedServerEnv,
   expectedFeedbackEntry,
   feedbackEntryOk,
   feedbackShots,
@@ -56,6 +63,7 @@ import {
   kb,
 } from './a11y.mjs';
 import { gzipSync } from 'node:zlib';
+import { STATUS_TEXT } from '../../lib/status-text.ts';
 
 const ROOT = process.cwd();
 // --quality: 접근성·성능 점검만 돌려요(개발 중 빠르게 보기). CI는 플래그 없이 전부 돌려요.
@@ -118,12 +126,72 @@ function stopServer(child) {
   }
 }
 
-async function waitReady(base, child, timeoutMs = 60000) {
+const NEXT_BIN = join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next');
+// 오류 화면 검사용 별도 Next 프로젝트(배포 안 함). 루트 app/ 아래에는 테스트용 경로를 만들지 않아요.
+const ERROR_FIXTURE = join('scripts', 'screens', 'error-fixture');
+const PRERENDER_ERROR = /Error occurred prerendering|Export encountered errors|Build error occurred/;
+
+/**
+ * 두 번째(저장 준비 중)·세 번째(오류 fixture) 서버. 셸에서 환경변수를 붙이지 않고 spawn의 env로 최소 값만 넘겨요
+ * (isolatedServerEnv — process.env를 펼치지 않음, DATABASE_URL은 빈 문자열).
+ */
+function startIsolatedServer(port, dir, tag) {
+  const args = [NEXT_BIN, 'start', ...(dir ? [dir] : []), '-p', String(port), '-H', '127.0.0.1'];
+  const child = spawn(process.execPath, args, {
+    cwd: ROOT,
+    env: isolatedServerEnv(process.env),
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: process.platform !== 'win32',
+  });
+  child.stdout.on('data', (d) => process.stdout.write(`[${tag}] ${d}`));
+  child.stderr.on('data', (d) => process.stderr.write(`[${tag}] ${d}`));
+  return child;
+}
+
+/** 오류 fixture를 빌드해요(최소 env). 끝난 코드와 출력(사전 렌더링 오류 확인용)을 돌려줘요. */
+function buildErrorFixture() {
+  return new Promise((res) => {
+    const child = spawn(process.execPath, [NEXT_BIN, 'build', ERROR_FIXTURE], {
+      cwd: ROOT,
+      env: isolatedServerEnv(process.env),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let out = '';
+    const log = (d) => {
+      out += d;
+      process.stdout.write(`[fixture build] ${d}`);
+    };
+    child.stdout.on('data', log);
+    child.stderr.on('data', log);
+    child.on('error', (err) => res({ code: -1, out: out + String(err) }));
+    child.on('exit', (code) => res({ code, out }));
+  });
+}
+
+/** 서버를 끄고 정말 끝났는지 기다려요(안 끝나면 SIGKILL). 끝났으면 true. */
+async function stopServerAndWait(child, timeoutMs = 10000) {
+  if (!child) return true;
+  const done = () => child.exitCode !== null || child.signalCode !== null;
+  if (done()) return true;
+  const exited = new Promise((r) => child.once('exit', () => r(true)));
+  const timeout = (ms) => new Promise((r) => setTimeout(() => r(false), ms));
+  stopServer(child);
+  if (await Promise.race([exited, timeout(timeoutMs)])) return true;
+  try {
+    if (process.platform !== 'win32') process.kill(-child.pid, 'SIGKILL');
+    else child.kill('SIGKILL');
+  } catch {
+    /* 이미 끝남 */
+  }
+  return Promise.race([exited, timeout(3000)]);
+}
+
+async function waitReady(base, child, timeoutMs = 60000, path = '/') {
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
     if (child.exitCode !== null) throw new Error(`next start가 종료됐어요(코드 ${child.exitCode})`);
     try {
-      const r = await fetch(base + '/');
+      const r = await fetch(base + path);
       if (r.ok) return;
     } catch {
       /* 아직 준비 안 됨 */
@@ -805,7 +873,8 @@ async function checkUpdateFlows(browser, base, size, updateShots) {
 const visibleFeedbackEntries = (page) =>
   page.evaluate(() =>
     [...document.querySelectorAll('[data-feedback-entry]')]
-      .filter((el) => el.getAttribute('data-feedback-entry') !== 'lesson')
+      // 레슨 '이해 안 돼요'와 본문 글자 버튼(inline — 빈·오류·저장 준비 중·소개)은 상단 바·하단 탭 진입점이 아니라 빼요.
+      .filter((el) => !['lesson', 'inline'].includes(el.getAttribute('data-feedback-entry')))
       .filter((el) => {
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -943,6 +1012,137 @@ async function checkFeedbackEntries(browser, base, size, shots) {
     fail(`${label}: 확인 실패 (${err?.message ?? err})`);
   } finally {
     await page2.close();
+    await context.close();
+  }
+}
+
+// 본문 글자 버튼(entry 'inline' — 빈·오류·저장 준비 중·소개): 보이는 버튼이 하나이고, 눌러 대화상자가 정확히 하나 열리며,
+// Esc로 닫히면 그 버튼으로 포커스가 돌아오고, 열림·닫힘 모두 가로 넘침이 없는지 봐요. 실제 전송은 누르지 않아요.
+// headerWant: 상단 바·하단 탭 진입점 기대값('header'·'header-mobile'), 오류 화면(StatusShell 머리)은 null(진입점 없음).
+async function checkInlineOn(page, size, label, headerWant) {
+  const visible = await visibleFeedbackEntries(page);
+  if (headerWant) check(feedbackEntryOk(visible, headerWant), `${label}: 상단 바·하단 탭 진입점 하나(${headerWant}) (${JSON.stringify(visible)})`);
+  else check(visible.length === 0, `${label}: StatusShell 머리에는 진입점 없음 (${JSON.stringify(visible)})`);
+  const inline = page.locator('main [data-feedback-entry="inline"]:visible');
+  const n = await inline.count();
+  check(n === 1, `${label}: 본문 '의견 보내기' 버튼 하나 (${n}개)`);
+  if (n < 1) return;
+  const info = await inline.first().evaluate((el) => {
+    el.setAttribute('data-screens-opener', '1');
+    return { tag: el.tagName, popup: el.getAttribute('aria-haspopup'), cls: String(el.className), href: el.getAttribute('href') };
+  });
+  check(info.tag === 'BUTTON' && info.popup === 'dialog' && /\blinkbtn\b/.test(info.cls) && info.href === null, `${label}: 링크가 아닌 시트 버튼 (${JSON.stringify(info)})`);
+  await noHorizontalScroll(page, size, label);
+  const dialog = await openFeedback(page, 'inline');
+  await page.waitForTimeout(300); // 여는 움직임(0.2초)이 끝난 뒤 재요
+  const dialogs = await page.locator('[role="dialog"]').count();
+  const sheets = await page.locator('#feedback-sheet').count();
+  check(dialogs === 1 && sheets === 1, `${label}: 대화상자 정확히 하나 열림 (role=dialog ${dialogs}개, #feedback-sheet ${sheets}개)`);
+  await noHorizontalScroll(page, size, `${label}(열림)`);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached', timeout: WAIT_MS });
+  const left = await page.locator('[role="dialog"]').count();
+  check(left === 0, `${label}: Esc로 닫힘 (남은 대화상자 ${left}개)`);
+  const back = await page.evaluate(() => {
+    const a = document.activeElement;
+    return a ? { entry: a.getAttribute('data-feedback-entry'), same: a.getAttribute('data-screens-opener') === '1' } : null;
+  });
+  check(!!back && back.same && back.entry === 'inline', `${label}: 닫으면 같은 본문 버튼으로 포커스 (${JSON.stringify(back)})`);
+  await noHorizontalScroll(page, size, `${label}(닫힘)`);
+}
+
+// 서버 세 개(기본·저장 준비 중·오류 fixture)의 본문 '의견 보내기' 검사. bases[그룹]이 없으면(서버를 못 띄움) 그 화면은 실패로 남겨요.
+async function checkInlineFeedback(browser, size, bases, shots) {
+  const context = await browser.newContext({
+    viewport: { width: size.width, height: size.height },
+    isMobile: size.name === 'mobile',
+    hasTouch: size.name === 'mobile',
+  });
+  const page = await context.newPage();
+  try {
+    for (const [group, list] of Object.entries(INLINE_FEEDBACK_PAGES)) {
+      for (const p of list) {
+        const label = `${size.name} 본문 의견 버튼 ${p.path} (${p.frame})`;
+        console.log(`\n${label}`);
+        const base = bases[group];
+        if (!base) {
+          fail(`${label}: 서버를 띄우지 못해 확인하지 못했어요`);
+          continue;
+        }
+        const browserErrors = [];
+        const onPageError = (err) => browserErrors.push(`pageerror: ${err?.message ?? err}`);
+        const onConsole = (msg) => {
+          if (msg.type() === 'error') browserErrors.push(`console: ${msg.text()}`);
+        };
+        const onRequestFailed = (req) => browserErrors.push(`requestfailed: ${new URL(req.url()).pathname} ${req.failure()?.errorText ?? ''}`);
+        page.on('pageerror', onPageError);
+        page.on('console', onConsole);
+        page.on('requestfailed', onRequestFailed);
+        // 어느 단계에서 실패했는지 메시지에 남겨요(탐색 → 오류 경계 표시 → 시트 조작).
+        let stage = '탐색';
+        try {
+          if (group === 'error') {
+            // 오류 fixture는 마운트 뒤에 일부러 깨져요 — networkidle을 기다리지 않고 문서가 읽히면 바로 다음 단계로 가요.
+            await page.goto(base + p.path, { waitUntil: 'domcontentloaded', timeout: WAIT_MS * 2 });
+          } else {
+            await page.goto(base + p.path, { waitUntil: 'networkidle' });
+          }
+          if (group === 'saveUnavailable') {
+            // 먼저 저장 준비 중 분기인지 봐요 — 아니면 .env* 등에서 DATABASE_URL이 들어간 것이라 검사 실패예요.
+            const want = STATUS_TEXT.saveUnavailable.title;
+            const h1 = ((await page.locator('h1').first().textContent()) ?? '').trim();
+            check(h1 === want, `${label}: 제목 '${want}' (${h1})`);
+            if (h1 !== want) continue;
+          }
+          if (group === 'error') {
+            // 마운트 뒤에 깨지므로 오류 화면이 뜰 때까지 기다려요. 두 경계 제목이 같아 body 표시로 구분해요 —
+            // 제목과 body 표시(/boom은 main 남음, /layout-boom은 속성 없음)가 '함께' 맞을 때까지 제한 시간 안에서 기다려요.
+            stage = '오류 경계 표시';
+            const title = STATUS_TEXT.error.title;
+            const readSeen = () =>
+              page.evaluate(() => ({
+                title: document.querySelector('h1')?.textContent.trim() ?? null,
+                fixtureRoot: document.body ? document.body.getAttribute('data-fixture-root') : null,
+              }));
+            try {
+              await page.waitForFunction(
+                ({ t, root }) => {
+                  const h1 = document.querySelector('h1');
+                  if (!h1 || h1.textContent.trim() !== t || !document.body) return false;
+                  return document.body.getAttribute('data-fixture-root') === root;
+                },
+                { t: title, root: p.fixtureRoot },
+                { timeout: WAIT_MS },
+              );
+            } catch {
+              /* 아래에서 본 값으로 실패를 남겨요 */
+            }
+            const seen = await readSeen();
+            const where = p.fixtureRoot ? `body[data-fixture-root="${p.fixtureRoot}"] 남음` : 'body에 data-fixture-root 없음';
+            const okBoundary = errorBoundaryOk(seen, p, title);
+            check(okBoundary, `${label}: 제목 '${title}' · ${where} (${JSON.stringify(seen)})`);
+            if (!okBoundary) {
+              fail(`${label}: 오류 경계 표시 단계 실패 — 브라우저 오류 ${JSON.stringify(browserErrors.slice(0, 5))}`);
+              continue;
+            }
+          }
+          stage = '시트 조작';
+          await checkInlineOn(page, size, label, group === 'error' ? null : expectedFeedbackEntry(size.name, p));
+          if (p.shot) {
+            const file = join(OUT, shotName(size.name, p.shot));
+            await page.screenshot({ path: file, fullPage: true });
+            shots.push(file);
+          }
+        } catch (err) {
+          fail(`${label}: ${stage} 단계에서 확인 실패 (${err?.message ?? err}) — 브라우저 오류 ${JSON.stringify(browserErrors.slice(0, 5))}`);
+        } finally {
+          page.off('pageerror', onPageError);
+          page.off('console', onConsole);
+          page.off('requestfailed', onRequestFailed);
+        }
+      }
+    }
+  } finally {
     await context.close();
   }
 }
@@ -1136,7 +1336,9 @@ async function main() {
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const server = startServer(port);
-  const cleanup = () => stopServer(server);
+  // 기본 서버 + (전체 검사 때) 저장 준비 중 서버·오류 fixture 서버. 끝나면(실패해도) 모두 꺼요.
+  const servers = [server];
+  const cleanup = () => servers.forEach(stopServer);
   process.on('exit', cleanup);
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => (cleanup(), process.exit(1)));
 
@@ -1147,6 +1349,7 @@ async function main() {
   const diagShots = [];
   const updateShots = [];
   const feedbackShotFiles = [];
+  const inlineShots = [];
   try {
     await waitReady(base, server);
     browser = await chromium.launch();
@@ -1215,11 +1418,44 @@ async function main() {
       await checkAllLessons(page, base, size.name);
       await context.close();
     }
+    if (!QUALITY_ONLY) {
+      const bases = { main: base, saveUnavailable: null, error: null };
+      // (b) 저장 준비 중: 같은 빌드를 DATABASE_URL 빈 값(최소 env)으로 다른 포트에 띄워요.
+      console.log('\n저장 준비 중 서버(DATABASE_URL 빈 값) 시작');
+      try {
+        const port2 = await freePort();
+        const saveServer = startIsolatedServer(port2, null, 'next:save');
+        servers.push(saveServer);
+        await waitReady(`http://127.0.0.1:${port2}`, saveServer);
+        bases.saveUnavailable = `http://127.0.0.1:${port2}`;
+      } catch (err) {
+        fail(`저장 준비 중 서버: 시작 실패 (${err?.message ?? err})`);
+      }
+      // (c) 오류 화면: 별도 프로젝트 scripts/screens/error-fixture를 빌드해 띄워요(루트 app/ 아래에 경로를 만들지 않아요).
+      console.log('\n오류 화면 fixture 빌드');
+      const built = await buildErrorFixture();
+      const builtOk = built.code === 0 && !PRERENDER_ERROR.test(built.out);
+      check(builtOk, `오류 화면 fixture: next build가 사전 렌더링 오류 없이 끝남 (종료 코드 ${built.code})`);
+      if (builtOk) {
+        try {
+          const port3 = await freePort();
+          const fixtureServer = startIsolatedServer(port3, ERROR_FIXTURE, 'next:fixture');
+          servers.push(fixtureServer);
+          // fixture에는 '/' 페이지가 없어요 — 정상으로 사전 렌더링되는 /boom으로 준비를 확인해요.
+          await waitReady(`http://127.0.0.1:${port3}`, fixtureServer, 60000, '/boom');
+          bases.error = `http://127.0.0.1:${port3}`;
+        } catch (err) {
+          fail(`오류 화면 fixture 서버: 시작 실패 (${err?.message ?? err})`);
+        }
+      }
+      for (const size of SIZES) await checkInlineFeedback(browser, size, bases, inlineShots);
+    }
   } catch (err) {
     fail(`실행 오류: ${err?.message ?? err}`);
   } finally {
     if (browser) await browser.close();
-    cleanup();
+    const stopped = await Promise.all(servers.map((s) => stopServerAndWait(s)));
+    check(stopped.every(Boolean), `next 서버 ${servers.length}개 모두 꺼짐 (${stopped.filter(Boolean).length}개 꺼짐)`);
   }
 
   if (QUALITY_ONLY) {
@@ -1243,6 +1479,9 @@ async function main() {
   const feedbackWant = SIZES.reduce((n, s) => n + feedbackShots(s.name).length, 0);
   console.log(`의견 시트 스크린샷 ${feedbackShotFiles.length}장`);
   if (feedbackShotFiles.length !== feedbackWant) fail(`의견 시트 스크린샷 ${feedbackWant}장이어야 해요(${feedbackShotFiles.length}장)`);
+  const inlineWant = SIZES.length * Object.values(INLINE_FEEDBACK_PAGES).flat().filter((p) => p.shot).length;
+  console.log(`404·오류 화면 스크린샷 ${inlineShots.length}장`);
+  if (inlineShots.length !== inlineWant) fail(`404·오류 화면 스크린샷 ${inlineWant}장이어야 해요(${inlineShots.length}장)`);
   if (failures.length > 0) {
     console.log(`\n실패 ${failures.length}개:`);
     for (const f of failures) console.log(`  - ${f}`);

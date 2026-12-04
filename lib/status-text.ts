@@ -2,11 +2,10 @@
 // 오류 화면에는 오류 내용(message·digest·stack)을 보여 주지 않아요 — 내부 정보가 새지 않게(tests/status-pages.test.mjs).
 // 클라이언트 컴포넌트(app/error.tsx 등)도 쓰므로 서버 전용 코드를 import하지 않아요.
 
-/** 화면 이동 링크(홈·레슨 목록·의견 보내기). 레슨 목록은 홈의 '배울 순서' 칸이에요. */
+/** 화면 이동 링크(홈·레슨 목록). 레슨 목록은 홈의 '배울 순서' 칸이에요. '의견 보내기'는 링크가 아니라 시트를 여는 버튼이에요. */
 export const STATUS_LINKS = Object.freeze({
   home: '/',
   lessons: '/#modules-title',
-  feedback: '#feedback',
 });
 
 export const STATUS_TEXT = {

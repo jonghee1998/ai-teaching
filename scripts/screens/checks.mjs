@@ -288,6 +288,43 @@ export const FEEDBACK_ENTRY_PAGES = [
   { path: '/start', frame: 'start', mobile: 'header-mobile' },
 ];
 
+/**
+ * 본문 글자 버튼(entry 'inline') 검사 — 상단 바·하단 탭 진입점 수에는 세지 않아요.
+ * - main: 기본 서버(빌드 결과)의 소개·404(AccountShell). 상단 바 진입점도 크기별로 정확히 하나여야 해요.
+ * - saveUnavailable: DATABASE_URL을 빈 값으로 띄운 두 번째 서버의 /login(저장 준비 중 안내, AccountShell).
+ * - error: 오류 화면 fixture 서버(scripts/screens/error-fixture). 같은 제목이라 body 표시로 경계를 구분해요 —
+ *   /boom은 그룹 layout 안의 app/error.tsx(body[data-fixture-root="main"] 남음),
+ *   /layout-boom은 app/global-error.tsx(직접 그린 html·body라 data-fixture-root 없음). StatusShell 머리에는 진입점이 없어요.
+ * shot: 크기별로 404 한 장, 오류 화면 한 장만 찍어요.
+ */
+export const INLINE_FEEDBACK_PAGES = {
+  main: [
+    { path: '/about', frame: 'about', mobile: 'header-mobile' },
+    { path: '/no-such-page', frame: 'not-found', mobile: 'header-mobile', shot: 'not-found' },
+  ],
+  saveUnavailable: [{ path: '/login', frame: 'save-unavailable', mobile: 'header-mobile' }],
+  error: [
+    { path: '/boom', frame: 'app/error', fixtureRoot: 'main', shot: 'error' },
+    { path: '/layout-boom', frame: 'app/global-error', fixtureRoot: null },
+  ],
+};
+
+/** 오류 화면 fixture 결과가 기대한 경계인지: 제목이 같고, body 표시가 기대(main 남음 / 없음)와 같아야 해요. */
+export function errorBoundaryOk(seen, page, title) {
+  return !!seen && seen.title === title && seen.fixtureRoot === page.fixtureRoot;
+}
+
+/**
+ * 두 번째(저장 준비 중)·세 번째(오류 fixture) next 서버의 env. process.env를 펼치지 않고 꼭 필요한 값만 담아요 —
+ * 자리 표시 DB 주소·다른 비밀 값은 넘기지 않아요. DATABASE_URL은 빈 문자열로 '정의'해서,
+ * Next가 프로젝트 폴더의 .env* 파일 값으로 채우지 못하게 해요(이미 정의된 값은 덮어쓰지 않아요).
+ */
+export function isolatedServerEnv(env) {
+  const out = { NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1', DATABASE_URL: '' };
+  for (const k of ['PATH', 'HOME', 'TMPDIR']) if (typeof env?.[k] === 'string' && env[k]) out[k] = env[k];
+  return out;
+}
+
 /** 크기별로 보여야 할 진입점 종류(data-feedback-entry 값) */
 export function expectedFeedbackEntry(sizeName, page) {
   return sizeName === 'desktop' ? 'header' : page.mobile;

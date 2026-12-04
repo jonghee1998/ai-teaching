@@ -47,6 +47,8 @@ test('소개 페이지는 정적이고 DB·세션을 쓰지 않으며 홈에서 
   assert.match(page, /force-static/);
   assert.doesNotMatch(page, /lib\/db|lib\/auth|server-session|next\/headers|cookies\(\)/);
   assert.match(page, /HomeStart/);
-  assert.match(page, /href="#feedback"/);
+  assert.match(page, /import \{ FeedbackButton \} from '\.\.\/\.\.\/components\/FeedbackButton'/);
+  assert.match(page, /<FeedbackButton entry="inline" className="textlink linkbtn">/, "연락은 의견 시트를 여는 본문 글자 버튼");
+  assert.doesNotMatch(page, /#feedback/, '자리만 있던 #feedback 링크는 없음');
   assert.match(read('app/page.tsx'), /href="\/about"/);
 });
