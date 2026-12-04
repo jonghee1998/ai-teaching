@@ -166,7 +166,7 @@
             ],
             [
               "레슨·퀴즈·용어",
-              "저장소 파일 · content/curriculum.json(모듈 목록) · content/lessons/<모듈>/<id>.json(레슨, 검사 lib/curriculum.ts)"
+              "저장소 파일 · content/curriculum.json(모듈 목록) · content/lessons/<모듈>/<id>.json(레슨, 검사 lib/curriculum.ts · 새 형식 format 2는 공통 실습 + AI별 차이 블록, 분량·금지 표현 검사 lib/lesson-style.ts — 옛 형식은 2~10장 개편 때 없앰)"
             ],
             [
               "계정·진도",

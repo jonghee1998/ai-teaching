@@ -6,7 +6,7 @@ export type NoteReason = 'content' | 'plan';
 
 /** 블록 안 문자열(단계·프롬프트·무료 대안)에 TODO가 있으면 'content', 제목 요금제가 확인 안 됐으면 'plan' */
 export function practiceNoteReasons(item: Pick<PracticeItem, 'block' | 'freeAlt'>, titleUnverified: boolean): NoteReason[] {
-  const strings = [...item.block.steps, item.block.prompt ?? '', item.freeAlt ?? ''];
+  const strings = [...item.block.steps, item.block.prompt ?? '', item.block.note ?? '', item.freeAlt ?? ''];
   const reasons: NoteReason[] = [];
   if (strings.some((s) => displayUnverified(s).unverified)) reasons.push('content');
   if (titleUnverified) reasons.push('plan');

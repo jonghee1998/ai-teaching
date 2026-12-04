@@ -6,22 +6,28 @@
 - 모듈 목록: `content/curriculum.json` — `{ id, title, summary }` 10개(id 1~10 연속). `docs/PROJECT_PLAN.md` 커리큘럼 표와 같아야 한다(`validateCurriculum` + `tests/curriculum.test.mjs`).
 - 레슨: `content/lessons/<모듈>/<id>.json` — 예 `content/lessons/1/1-1.json`. 파일 하나에 레슨 하나.
 
+## 새 형식과 옛 형식
+- **새 형식**: 레슨에 `"format": 2`. [CONTENT_GUIDE.md](CONTENT_GUIDE.md) 새 기준(성인 초보·짧게·실습 중복 금지)으로 쓴 레슨. 실습은 공통 `steps`·`prompt`·`check`를 한 번만 쓰고 `byAi`에는 AI별 차이만 둔다(아래 '새 형식 실습'). 도식·예시 자료·실습 소개는 선택.
+- **옛 형식**: `format` 없음. 2~10장 레슨이 아직 이 형식이다. 당분간 그대로 읽고 검사하며, **2~10장 개편 때 새 형식으로 옮기고 옛 형식은 없앤다**.
+- 한 레슨 안에서 섞지 않는다: `format: 2`면 네 수준 모두 새 형식 실습, 없으면 모두 옛 형식 실습(옛 형식 실습에 공통 `steps`가 있으면 오류).
+
 ## 필드
 | 필드 | 형식 | 설명 |
 | --- | --- | --- |
+| `format` | `2`(선택) | 새 형식 표시. 없으면 옛 형식. 다른 값은 오류 |
 | `id` | `'모듈-번호'` | 예 `'1-1'`. 앞 숫자는 `module`과 같아야 함 |
 | `module` | 1~10 | 모듈 번호 |
 | `title` | 문자열 | 공통 제목 |
 | `summary` | 문자열 정확히 3줄 | 공통 3줄 요약 |
-| `diagram` | 객체(선택) | 공통 아이콘 도식. 아래 '도식' |
+| `diagram` | 객체(선택) | 공통 아이콘 도식. 아래 '도식'. 새 형식은 구조·흐름이 있는 개념에만 둔다 |
 | `byLevel` | 네 수준 모두 | `beginner0`(왕초보)·`beginner`(초보)·`intermediate`(보통)·`advanced`(숙련자) |
 | `terms` | 문자열 배열 | 용어사전 id. 용어사전에 있어야 함 |
 | `updates` | 배열(선택) | `{ date:'YYYY-MM-DD', level:'minor'\|'added'\|'major', note, summary? }` — 사소·추가·중요. `summary`는 **major일 때 필수**(비어 있지 않은 문자열 1~3줄, 해요체, 바뀐 점 요약), 다른 등급에는 쓰지 않음. 아래 'updates 표시 규칙' |
 
 ### 수준별 내용 `byLevel.<수준>`
-- `explain`: 문단 배열. 수준 차이는 말투가 아니라 내용 깊이로.
+- `explain`: 문단 배열. 수준 차이는 말투가 아니라 내용 깊이로. 새 형식은 문단 최대 4개·문단당 최대 2문장(아래 '새 형식 분량·금지 표현 검사').
 - `misconception`: 흔한 오해 하나(공백만이면 안 됨).
-- `practice`:
+- `practice`(옛 형식 — 새 형식은 아래 '새 형식 실습'):
   - `common`: 모든 AI에 공통인 실습 설명.
   - `check`: 학습자가 결과에서 **확인·비교할 것**(필수, 공백 금지). 복붙하고 끝나는 실습 금지.
   - `selfCheck`: 잘했는지 스스로 판단하는 기준. **숙련자(`advanced`)는 2개 이상 필수**.
@@ -29,6 +35,32 @@
   - `minPlan`: `'free'` | `'paid'`. `load`: `'light'` | `'medium'` | `'heavy'`.
   - `byAi`: `chatgpt`·`claude`·`gemini`·`none` **네 키 모두 필수**. 각 블록 `{ steps: string[], prompt?, paidOnly?, via? }`.
   - `freeAlt`: 무료 대안. `minPlan:'paid'`이거나 어느 블록이든 `paidOnly:true`면 **공백이 아닌 문자열 필수**(`minPlan:'free'`에 `paidOnly`만 있어도 필요).
+### 새 형식 실습 `byLevel.<수준>.practice` (`format: 2`)
+같은 실습을 AI마다 복사하지 않는다. 공통은 한 번, AI별 블록은 차이만.
+
+| 필드 | 형식 | 설명 |
+| --- | --- | --- |
+| `common` | 문자열(선택) | 실습 소개 한 줄. 쓰면 공백 금지 |
+| `steps` | 문자열 배열(필수) | **공통 단계**, 1개 이상, 공백 금지. 모든 AI에 한 번만 보인다 |
+| `prompt` | 문자열(선택) | **공통 복붙 프롬프트**. 쓰면 공백 금지 |
+| `check` | 문자열(필수) | 결과에서 확인·비교할 것 |
+| `selfCheck`·`material`·`minPlan`·`load`·`freeAlt` | | 옛 형식과 같은 규칙(숙련자 `selfCheck` 2개 이상, 유료 실습이면 `freeAlt`). `material`(예시 자료)은 필요할 때만 |
+| `byAi` | 객체(선택) | 키는 `chatgpt`·`claude`·`gemini`·`none` 중 **필요한 것만**. 블록은 `{ note?, steps?, paidOnly?, via? }` |
+
+- **AI별 차이 블록** `byAi.<AI>`: 그 AI에서만 다른 점만 쓴다 — `note`(앱 이름·기능 이름·요금제 차이 한 줄), `steps`(그 AI에서만 필요한 단계), `paidOnly`, `via`(`none`만). `prompt`·`check` 같은 다른 키는 오류(공통에 한 번 쓴다). 네 값이 모두 없는 빈 블록도 오류(차이가 없으면 블록을 두지 않는다).
+- `none.via`는 선택이다. 있으면 옛 형식과 같은 규칙(실제 AI 이름, via AI 블록이 `paidOnly`면 `none.paidOnly: true`). 가입 안내는 1장 첫 실습에만 둔다.
+- **`canDo`**(아래)에서 새 형식 실습의 `none`에 `via`가 없으면: `minPlan:'free'`이고 어느 AI 블록도 `paidOnly`가 아닐 때만 `true`.
+- **화면**: 공통 `steps`·`prompt`를 실습 칸에 한 번 그리고, 내 AI마다 차이 블록(`note`·`steps`)과 필요하면 `freeAlt`를 그린다. 차이 블록은 `lib/lesson-view.ts` `aiBlockOf`가 `AiBlock` 모양(`{ steps, note?, paidOnly?, via? }`, 공통 prompt는 넣지 않음)으로 바꿔 넘긴다.
+
+### 새 형식 분량·금지 표현 검사
+`lib/lesson-style.ts` `lessonStyleProblems(lesson)` — `format: 2` 레슨만 검사하고 옛 형식이면 빈 배열. `tests/lesson-v2.test.mjs`가 실제 새 형식 레슨 전부에 오류 0건을 요구한다.
+- `explain` 문단 ≤ 4(`EXPLAIN_MAX_PARAGRAPHS`), 문단당 문장 ≤ 2(`PARAGRAPH_MAX_SENTENCES`, `. ? !` 뒤 공백으로 나눔).
+- 이모지 0(프롬프트·예시 자료 포함).
+- `!` 0(`EXCLAMATION_MAX`, 프롬프트·예시 자료 원문 제외).
+- 금지 비유(`BANNED_METAPHORS`: 서랍장·장난감·동화 등)·과한 칭찬(`BANNED_PRAISE`) 단어 0(프롬프트 포함).
+- '볼까요?' 수준당 ≤ 1(`SUGGESTION_MAX`).
+
+### 확인 문제
 - `quiz`: **정확히 3개**, `kind`가 `situation`(상황 판단)·`misconception`(오해 잡기)·`apply`(적용) 각 1개.
   - `choices`: 3~4개, 중복 금지, '모두 정답'·'정답 없음' 금지.
   - `answer`: **0부터 시작하는** `choices` 인덱스(첫 보기 = 0). 0 이상 `choices.length` 미만 정수.
@@ -46,7 +78,7 @@
   - `via`는 `none` 블록에서만 쓴다. 다른 블록에 있으면 오류.
 
 ## 실제 레슨의 필수 요소
-실제 레슨 초안(`content/lessons/**`)은 형식상 선택인 것도 갖춰야 한다: **`diagram`**, 그리고 수준마다 네 AI 블록 모두의 **`steps`(비어 있지 않음)·`prompt`**. 이 규칙은 `validateLesson`이 아니라 `tests/lessons.test.mjs`(레슨 파일 테스트)가 검사한다. 이 테스트는 `content/lessons/**/*.json` 전부에 대해 `validateLesson` 오류 0건(용어사전·Phosphor 아이콘 포함), id 전체 유일, 폴더 번호 = `module`, 파일명 = `<id>.json`, 필수 레슨(`REQUIRED_LESSON_IDS`) 존재, 도식 노드 2개 이상, 네 수준 × 네 AI의 `steps`·`prompt` 공백 아님을 확인한다. 또 2-3(환각) 레슨은 네 수준 모두 `practice.material`(지어낸 기준 자료)이 비어 있지 않아야 하고, 3모듈 레슨(3-1~3-5)은 네 수준 × 네 AI의 `prompt`에 나쁜 예와 좋은 예가 함께 있어야 한다. 3-1·3-2·3-5는 일반 대화만 쓰므로 `minPlan:'free'`·`paidOnly` 없음이어야 한다(3-1·3-2는 `none.via`도 확인). 3-3(긴 자료)은 네 수준 모두 '지어낸' 표시가 있는 `practice.material`과, `common`에 '예시 자료'를 쓰라는 안내가 있어야 한다. 3-3~3-5에서 `paidOnly` 블록(파일 첨부·메모리·프로젝트처럼 무료 제공이 확실하지 않은 기능)은 `steps`에 `TODO(확인 필요)`가 있어야 하고, 그 수준에는 `freeAlt`와 `none.via`가 있어야 한다. 2·3모듈 레슨의 문장은 해요체여야 한다('합니다·습니다·입니다·됩니다'로 끝나는 문장 금지).
+실제 **옛 형식** 레슨 초안(`content/lessons/**`, `format` 없음)은 형식상 선택인 것도 갖춰야 한다: **`diagram`**, 그리고 수준마다 네 AI 블록 모두의 **`steps`(비어 있지 않음)·`prompt`**. 이 규칙은 `validateLesson`이 아니라 `tests/lessons.test.mjs`(레슨 파일 테스트)가 검사한다. 이 테스트는 `content/lessons/**/*.json` 전부에 대해 `validateLesson` 오류 0건(용어사전·Phosphor 아이콘 포함), id 전체 유일, 폴더 번호 = `module`, 파일명 = `<id>.json`, 필수 레슨(`REQUIRED_LESSON_IDS`) 존재, 옛 형식 레슨의 도식 노드 2개 이상, 옛 형식 레슨의 네 수준 × 네 AI의 `steps`·`prompt` 공백 아님을 확인한다. 새 형식 레슨은 도식·AI별 블록이 선택이라 이 두 검사에서 빠진다. 또 2-3(환각) 레슨은 네 수준 모두 `practice.material`(지어낸 기준 자료)이 비어 있지 않아야 하고, 3모듈 레슨(3-1~3-5)은 네 수준 × 네 AI의 `prompt`에 나쁜 예와 좋은 예가 함께 있어야 한다. 3-1·3-2·3-5는 일반 대화만 쓰므로 `minPlan:'free'`·`paidOnly` 없음이어야 한다(3-1·3-2는 `none.via`도 확인). 3-3(긴 자료)은 네 수준 모두 '지어낸' 표시가 있는 `practice.material`과, `common`에 '예시 자료'를 쓰라는 안내가 있어야 한다. 3-3~3-5에서 `paidOnly` 블록(파일 첨부·메모리·프로젝트처럼 무료 제공이 확실하지 않은 기능)은 `steps`에 `TODO(확인 필요)`가 있어야 하고, 그 수준에는 `freeAlt`와 `none.via`가 있어야 한다. 2·3모듈 레슨의 문장은 해요체여야 한다('합니다·습니다·입니다·됩니다'로 끝나는 문장 금지).
 
 ## updates 표시 규칙 (판정: `lib/lesson-updates.ts`)
 - **날짜**: `date`는 한국 시간(Asia/Seoul) 그날 0시로 본다. 비교는 한국 날짜끼리만 하고, 기준 날짜와 **같은 날** 변경은 보이지 않는다.
@@ -106,6 +138,7 @@ type Profile = { ais: ProfileEntry[] };
   4. `byAi[via].paidOnly`가 `true`가 아님
 
   그 밖(minPlan `'paid'`, `none.paidOnly`, via 없음·잘못됨, via 블록 `paidOnly`)은 `false`.
+  - 예외(새 형식 실습, `byAi.none.via` 없음): `minPlan === 'free'`이고 `none`을 포함해 어느 AI 블록도 `paidOnly`가 아니면 `true`.
 
 ### 화면 판정 규칙
 1. 실습 영역에는 `practiceAis(profile, providers)`에 든 AI마다 (그 순서대로) `byAi.<AI>` 안내 블록을 보여 준다.
@@ -167,3 +200,32 @@ type Profile = { ais: ProfileEntry[] };
 }
 ```
 (실제 파일은 네 수준 모두와 quiz 3개가 필요하다.)
+
+### 새 형식 짧은 예시 (가짜 내용, 일부 생략)
+```json
+{
+  "format": 2,
+  "id": "1-2",
+  "module": 1,
+  "title": "예시 레슨",
+  "summary": ["첫 줄", "둘째 줄", "셋째 줄"],
+  "byLevel": {
+    "beginner": {
+      "explain": ["회사 공유 폴더에서 파일을 못 찾은 적이 있을 거예요. 파일은 있는데 위치를 모를 뿐이에요."],
+      "misconception": "AI가 내 컴퓨터 파일을 알아서 본다고 생각하기 쉬워요. 실제로는 내가 골라 올려야 봐요.",
+      "practice": {
+        "steps": ["아래 프롬프트를 보내요.", "답을 레슨 설명과 비교해요."],
+        "prompt": "파일과 폴더의 차이를 세 줄로 설명해 줘.",
+        "check": "답의 설명이 레슨과 같은지 봐요.",
+        "minPlan": "free",
+        "load": "light",
+        "byAi": {
+          "claude": { "note": "Claude에서만 다른 점 한 줄" }
+        }
+      },
+      "quiz": []
+    }
+  },
+  "terms": []
+}
+```

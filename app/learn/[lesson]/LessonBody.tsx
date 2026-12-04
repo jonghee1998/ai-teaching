@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CopyBlock } from '../../../components/CopyBlock';
 import { FeedbackButton } from '../../../components/FeedbackButton';
-import type { Lesson, Level, Practice } from '../../../lib/curriculum';
+import { isPracticeV2, type Lesson, type Level, type Practice } from '../../../lib/curriculum';
 import { aiName, aiPlanUnverified, aiWithPlan, practiceTags } from '../../../lib/lesson-page';
 import { levelView, practiceView, type PracticeItem } from '../../../lib/lesson-view';
 import type { Profile, Providers } from '../../../lib/providers';
@@ -39,6 +39,7 @@ function AiPractice({ item, profile, providers }: { item: PracticeItem; profile:
   const freeAlt = !item.canDo && item.freeAlt ? u(item.freeAlt) : '';
   const steps = block.steps.map(u).filter((x) => x !== '');
   const prompt = block.prompt ? u(block.prompt) : '';
+  const note = block.note ? u(block.note) : '';
   return (
     <div className="pr-ai">
       <h3>
@@ -51,6 +52,7 @@ function AiPractice({ item, profile, providers }: { item: PracticeItem; profile:
           {`${t.freeAltLead} ${freeAlt}`}
         </div>
       ) : null}
+      {note ? <p>{note}</p> : null}
       {steps.length > 0 ? (
         <ol className="steps">
           {steps.map((s, i) => (
@@ -65,6 +67,24 @@ function AiPractice({ item, profile, providers }: { item: PracticeItem; profile:
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** 새 형식 실습의 공통 단계·프롬프트(모든 AI에 한 번만) */
+function CommonSteps({ steps, prompt }: { steps: string[]; prompt?: string }) {
+  const shown = steps.map(u).filter((x) => x !== '');
+  const text = prompt ? u(prompt) : '';
+  return (
+    <>
+      {shown.length > 0 ? (
+        <ol className="steps">
+          {shown.map((s, i) => (
+            <li key={i}>{s}</li>
+          ))}
+        </ol>
+      ) : null}
+      {text ? <CopyBlock text={text} label={t.promptLabel} /> : null}
+    </>
   );
 }
 
@@ -83,7 +103,7 @@ function PracticeSection({ practice, profile, providers }: { practice: Practice;
           </span>
         ))}
       </div>
-      <p>{u(practice.common)}</p>
+      {practice.common ? <p>{u(practice.common)}</p> : null}
       {practice.material ? (
         <div className="pr-material">
           <h3>{t.material}</h3>
@@ -91,6 +111,7 @@ function PracticeSection({ practice, profile, providers }: { practice: Practice;
           <CopyBlock text={u(practice.material)}label={t.material} kind="material" />
         </div>
       ) : null}
+      {isPracticeV2(practice) ? <CommonSteps steps={practice.steps} prompt={practice.prompt} /> : null}
       {profile && items.length > 0 ? (
         items.map((item) => <AiPractice key={item.ai} item={item} profile={profile} providers={providers} />)
       ) : (

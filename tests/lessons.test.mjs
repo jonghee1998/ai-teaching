@@ -65,8 +65,11 @@ test('필수 레슨이 모두 있다', () => {
   for (const id of REQUIRED_LESSON_IDS) assert.ok(ids.has(id), `필수 레슨 '${id}'가 없습니다`);
 });
 
-test('모든 레슨에 도식(diagram)이 있고 노드가 2개 이상이다', () => {
-  for (const l of LESSONS) {
+/** 옛 형식 레슨(format 없음). 새 형식(format 2)은 도식·AI별 블록이 선택이라 아래 두 검사에서 빠지고 tests/lesson-v2.test.mjs가 봐요. */
+const LEGACY = LESSONS.filter((l) => l.data.format === undefined);
+
+test('옛 형식 레슨에는 도식(diagram)이 있고 노드가 2개 이상이다', () => {
+  for (const l of LEGACY) {
     const d = l.data.diagram;
     assert.ok(d && typeof d === 'object', `${l.rel}: diagram이 없습니다`);
     assert.ok(Array.isArray(d.nodes) && d.nodes.length >= 2, `${l.rel}: diagram.nodes가 2개 미만입니다`);
@@ -96,12 +99,12 @@ function practiceProblems(data, label) {
   return problems;
 }
 
-test('모든 레슨의 네 수준 × 네 AI에 steps(1개 이상, 공백 아님)와 prompt(공백 아님)가 있다', () => {
-  assert.deepEqual(LESSONS.flatMap((l) => practiceProblems(l.data, l.rel)), []);
+test('옛 형식 레슨의 네 수준 × 네 AI에 steps(1개 이상, 공백 아님)와 prompt(공백 아님)가 있다', () => {
+  assert.deepEqual(LEGACY.flatMap((l) => practiceProblems(l.data, l.rel)), []);
 });
 
 test('빈 steps·prompt가 있으면 어느 레슨·수준·AI인지 알려 준다(가짜 변형)', () => {
-  const l = structuredClone(LESSONS[0].data);
+  const l = structuredClone(LEGACY[0].data);
   l.byLevel.beginner.practice.byAi.gemini.steps = ['  '];
   l.byLevel.intermediate.practice.byAi.claude.steps = [];
   l.byLevel.advanced.practice.byAi.none.prompt = '';
