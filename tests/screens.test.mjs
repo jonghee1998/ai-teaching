@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   LEVEL_KEYS,
+  OVERFLOW_PROBE,
   PAGES,
   SIZES,
+  documentWidth,
   expectedDirection,
   expectedLedes,
   hasHorizontalScroll,
@@ -39,9 +41,23 @@ test('수준 목록은 curriculum의 LEVELS와 같고 levelPath가 쿼리를 만
   assert.equal(levelPath('1-3', 'advanced'), '/learn/1-3?level=advanced&ai=chatgpt:free');
 });
 
-test('가로 스크롤 판정', () => {
+test('가로 스크롤 판정은 설정한 화면 폭과 비교한다', () => {
   assert.equal(hasHorizontalScroll(390, 390), false);
   assert.equal(hasHorizontalScroll(391, 390), true);
+  // 측정 실패(NaN)는 통과로 보지 않아요.
+  assert.equal(hasHorizontalScroll(NaN, 390), true);
+  assert.equal(hasHorizontalScroll(390, NaN), true);
+  assert.equal(documentWidth([390, 900]), 900);
+  assert.equal(documentWidth([]), NaN);
+});
+
+test('run.mjs: 넘침은 window.innerWidth가 아니라 viewportSize 폭과 비교하고 시험 페이지로 먼저 확인한다', () => {
+  const src = read('scripts/screens/run.mjs');
+  assert.doesNotMatch(src, /window\.innerWidth\s*[,;)]/, '창 폭을 innerWidth로 재면 모바일 넘침을 놓쳐요');
+  assert.match(src, /page\.viewportSize\(\)/);
+  assert.match(src, /probeOverflowCheck\(page, size\)/);
+  assert.match(OVERFLOW_PROBE.wide, /width:2000px/);
+  assert.match(OVERFLOW_PROBE.fit, /width:100%/);
 });
 
 test('expectedLedes는 수준별 explain[0]을 고른다(레슨 1-3 실제 파일)', () => {

@@ -20,10 +20,31 @@ export function shotName(size, slug) {
   return `${size}-${slug}.png`;
 }
 
-/** 문서 폭이 창 폭보다 넓으면 가로 스크롤이 생겨요. */
-export function hasHorizontalScroll(docWidth, winWidth) {
-  return docWidth > winWidth;
+/**
+ * 문서 폭이 설정한 화면 폭(viewport, 예: 390)보다 넓으면 가로 스크롤이 생겨요.
+ * window.innerWidth와 비교하면 안 돼요: 모바일(isMobile) 창에서는 넘치는 내용에 맞춰
+ * innerWidth도 같이 커져서 넘침을 놓쳐요. 그래서 고정된 설정 폭과 비교해요.
+ */
+export function hasHorizontalScroll(docWidth, viewportWidth) {
+  if (!Number.isFinite(docWidth) || !Number.isFinite(viewportWidth) || viewportWidth <= 0) return true;
+  return docWidth > viewportWidth;
 }
+
+/** 브라우저에서 잰 폭들 중 가장 넓은 값(문서 폭) */
+export function documentWidth(widths) {
+  const nums = (widths ?? []).filter((n) => Number.isFinite(n));
+  return nums.length ? Math.max(...nums) : NaN;
+}
+
+/** 넘침 판정이 실제 브라우저에서 동작하는지 먼저 확인하는 시험 페이지 */
+export const OVERFLOW_PROBE = {
+  wide:
+    '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>' +
+    '<body style="margin:0"><div style="width:2000px;height:20px">넓은 칸</div></body></html>',
+  fit:
+    '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>' +
+    '<body style="margin:0"><div style="width:100%;height:20px">맞는 칸</div></body></html>',
+};
 
 /** 레슨 1-3 수준별 주소(AI는 chatgpt:free로 고정) */
 export function levelPath(lessonId, level, ai = 'chatgpt:free') {

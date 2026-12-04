@@ -9,8 +9,10 @@ import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import {
   LEVEL_KEYS,
+  OVERFLOW_PROBE,
   PAGES,
   SIZES,
+  documentWidth,
   expectedDirection,
   expectedLedes,
   hasHorizontalScroll,
@@ -91,12 +93,30 @@ async function waitReady(base, child, timeoutMs = 60000) {
   throw new Error('next start가 준비되지 않았어요(시간 초과)');
 }
 
-async function noHorizontalScroll(page, label) {
-  const { doc, win } = await page.evaluate(() => ({
-    doc: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
-    win: window.innerWidth,
-  }));
-  check(!hasHorizontalScroll(doc, win), `${label}: 가로 스크롤 없음 (문서 ${doc}px, 창 ${win}px)`);
+// 창 폭은 window.innerWidth가 아니라 컨텍스트에 설정한 폭(390·1280)을 기준으로 해요.
+// isMobile 창에서는 넘치는 내용에 맞춰 innerWidth도 커지기 때문이에요.
+async function measureWidths(page, size) {
+  const widths = await page.evaluate(() => [
+    document.documentElement.scrollWidth,
+    document.body ? document.body.scrollWidth : 0,
+  ]);
+  const viewport = page.viewportSize()?.width ?? NaN;
+  return { doc: documentWidth(widths), viewport: Math.min(viewport, size.width) };
+}
+
+async function noHorizontalScroll(page, size, label) {
+  const { doc, viewport } = await measureWidths(page, size);
+  check(!hasHorizontalScroll(doc, viewport), `${label}: 가로 스크롤 없음 (문서 ${doc}px, 화면 ${viewport}px)`);
+}
+
+// 넘침 판정 자체가 이 브라우저 설정에서 통하는지 시험 페이지로 먼저 확인해요.
+async function probeOverflowCheck(page, size) {
+  await page.setContent(OVERFLOW_PROBE.wide);
+  const wide = await measureWidths(page, size);
+  check(hasHorizontalScroll(wide.doc, wide.viewport), `${size.name} 시험: 넓은 칸(2000px)을 넘침으로 잡음 (문서 ${wide.doc}px, 화면 ${wide.viewport}px)`);
+  await page.setContent(OVERFLOW_PROBE.fit);
+  const fit = await measureWidths(page, size);
+  check(!hasHorizontalScroll(fit.doc, fit.viewport), `${size.name} 시험: 맞는 칸은 넘침 아님 (문서 ${fit.doc}px, 화면 ${fit.viewport}px)`);
 }
 
 async function ledeShows(page, text) {
@@ -189,11 +209,13 @@ async function main() {
         hasTouch: size.name === 'mobile',
       });
       const page = await context.newPage();
+      console.log(`\n${size.name} 넘침 판정 시험`);
+      await probeOverflowCheck(page, size);
       for (const p of PAGES) {
         const label = `${size.name} ${p.path}`;
         console.log(`\n${label}`);
         await page.goto(base + p.path, { waitUntil: 'networkidle' });
-        await noHorizontalScroll(page, label);
+        await noHorizontalScroll(page, size, label);
         if (p.slug === 'home') await checkHome(page, label);
         if (p.slug === 'start') await checkStart(page, label);
         if (p.lesson === '3-1') await checkLesson31(page, label, size.name);
