@@ -12,6 +12,8 @@ import {
   SHEET_FLOW,
   SIZES,
   boxInside,
+  homeFlows,
+  homeMatches,
   sheetPlacement,
   documentWidth,
   expectedDirection,
@@ -197,4 +199,22 @@ test("'내 AI' 시트 검사: 자리 판정(데스크톱 오른쪽·모바일 �
   const run = read('scripts/screens/run.mjs');
   assert.match(run, /await checkSheetFlow\(context, base, size, sheetShots\)/);
   assert.match(run, /sheetShots\.length !== SIZES\.length/);
+});
+
+test('홈 진도 검사: 다섯 상태(로컬 기록·계정 기록·설정만·설정 없음·저장소 막힘)와 기대 값', () => {
+  const flows = homeFlows(4);
+  assert.deepEqual(flows.map((f) => f.slug), ['home-local', 'home-account', 'home-fresh', 'home-new', 'home-blocked']);
+  assert.equal(new Set(SIZES.flatMap((s) => flows.map((f) => shotName(s.name, f.slug)))).size, 10);
+  assert.deepEqual(flows[0].expect, { action: 'continue', href: '/learn/1-2', module1: '2/4' });
+  assert.deepEqual(flows[1].expect, flows[0].expect, '계정 기록도 같은 결과');
+  assert.deepEqual(flows[1].account.progress, flows[0].storage['ait:progress']);
+  assert.equal(flows[2].expect.href, '/learn/1-1');
+  assert.equal(flows[4].blockStorage, true);
+  for (const f of flows.slice(3)) assert.deepEqual(f.expect, { action: 'start', href: '/start' });
+  assert.equal(homeMatches({ action: 'continue', href: '/learn/1-2', module1: '2/4' }, flows[0].expect), true);
+  assert.equal(homeMatches({ action: 'continue', href: '/learn/1-1', module1: '2/4' }, flows[0].expect), false);
+  assert.equal(homeMatches({ action: 'continue', href: '/learn/1-2', module1: '1/4' }, flows[0].expect), false);
+  assert.equal(homeMatches({ action: 'start', href: '/start', module1: null }, flows[3].expect), true);
+  assert.equal(homeMatches({ action: 'start', href: '/start', module1: '0/4' }, flows[3].expect), false);
+  assert.equal(homeMatches(null, flows[3].expect), false);
 });
