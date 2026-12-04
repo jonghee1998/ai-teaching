@@ -5,6 +5,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import {
@@ -14,6 +15,7 @@ import {
   SIZES,
   documentWidth,
   expectedDirection,
+  expectedPracticeBlocks,
   expectedLedes,
   hasHorizontalScroll,
   layoutDirection,
@@ -183,6 +185,78 @@ async function checkLesson31(page, label, sizeName) {
   await checkDiagram(page, label, sizeName);
 }
 
+function allLessons() {
+  const dir = join(ROOT, 'content/lessons');
+  const out = [];
+  for (const d of readdirSync(dir).sort()) {
+    for (const f of readdirSync(join(dir, d)).sort()) if (f.endsWith('.json')) out.push(JSON.parse(readFileSync(join(dir, d, f), 'utf8')));
+  }
+  return out;
+}
+
+// 13개 레슨 x 수준 x AI 쿼리를 열어 실습 블록(수·제목·via·안내)과 TODO 없음을 검사해요. 스크린샷은 찍지 않아요.
+async function checkAllLessons(page, base, sizeName) {
+  const providers = JSON.parse(readFileSync(join(ROOT, 'content/providers.json'), 'utf8'));
+  const queries = ['chatgpt:free,claude:free,gemini:free', 'none'];
+  let bad = 0;
+  let total = 0;
+  const report = (msg) => {
+    bad++;
+    fail(msg);
+  };
+  for (const lesson of allLessons()) {
+    const ledes = expectedLedes(lesson);
+    for (const lv of LEVEL_KEYS) {
+      for (const q of queries) {
+        total++;
+        const label = `${sizeName} ${lesson.id} ${lv} ai=${q}`;
+        await page.goto(base + levelPath(lesson.id, lv, q), { waitUntil: 'networkidle' });
+        if (!(await ledeShows(page, ledes[lv]))) {
+          report(`${label}: explain[0]이 안 보여요`);
+          continue;
+        }
+        const want = expectedPracticeBlocks(lesson, lv, q, providers);
+        const blocks = page.locator('section.practice .pr-ai');
+        if (want.length > 0) {
+          try {
+            await page.waitForFunction((n) => document.querySelectorAll('section.practice .pr-ai').length === n, want.length, { timeout: WAIT_MS });
+          } catch {
+            /* 아래 개수 비교에서 실패로 잡혀요 */
+          }
+        }
+        const got = await blocks.evaluateAll((els) =>
+          els.map((el) => {
+            const h3 = el.querySelector('h3');
+            const title = h3 ? [...h3.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('') : '';
+            const small = h3?.querySelector('small');
+            const notes = [...el.querySelectorAll('.pr-unverified')];
+            return {
+              title: title.replace(/\s+/g, ' ').trim(),
+              via: small ? small.textContent.replace(/\s+/g, ' ').trim() : null,
+              noteCount: notes.length,
+              reasons: notes.length ? notes[0].getAttribute('data-unverified') : null,
+            };
+          }),
+        );
+        if (got.length !== want.length) {
+          report(`${label}: 블록 ${got.length}개, 기대 ${want.length}개`);
+          continue;
+        }
+        want.forEach((w, i) => {
+          const g = got[i];
+          if (g.title !== normalizeText(w.title)) report(`${label} #${i}: 제목 '${g.title}' ≠ '${w.title}'`);
+          if (g.via !== w.via) report(`${label} #${i}: via '${g.via}' ≠ '${w.via}'`);
+          if (g.noteCount !== w.noteCount) report(`${label} #${i}: 안내 ${g.noteCount}개, 기대 ${w.noteCount}개`);
+          else if (w.noteCount === 1 && g.reasons !== w.reasons) report(`${label} #${i}: 안내 이유 '${g.reasons}' ≠ '${w.reasons}'`);
+        });
+        const text = await page.evaluate(() => document.body.innerText);
+        if (text.includes('TODO')) report(`${label}: 화면 글자에 TODO가 있어요`);
+      }
+    }
+  }
+  check(bad === 0, `${sizeName}: 레슨 실습 블록 순회 ${total}곳 (어긋남 ${bad}곳)`);
+}
+
 async function main() {
   if (!existsSync(join(ROOT, '.next', 'BUILD_ID'))) {
     console.error('빌드 결과(.next)가 없어요. 먼저 npm run build를 실행해요.');
@@ -228,6 +302,8 @@ async function main() {
         saved.push(file);
         if (p.lesson === '1-3') await checkLesson13(page, base, label, size.name);
       }
+      console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
+      await checkAllLessons(page, base, size.name);
       await context.close();
     }
   } catch (err) {
