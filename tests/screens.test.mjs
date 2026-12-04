@@ -3,13 +3,20 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   LEVEL_KEYS,
+  LOGIN_REDIRECTS,
+  LONG_NAME_ME,
+  LONG_NAME_PAGES,
+  ME_PATH,
   OVERFLOW_PROBE,
   PAGES,
   SIZES,
+  boxInside,
   documentWidth,
   expectedDirection,
   expectedLedes,
   hasHorizontalScroll,
+  isLoggedOutMe,
+  isLoginRedirect,
   layoutDirection,
   levelPath,
   normalizeText,
@@ -19,7 +26,7 @@ import { LEVELS } from '../lib/curriculum.ts';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('두 크기 × 네 페이지 = 스크린샷 8장, 이름은 desktop-*/mobile-*', () => {
+test('두 크기 × 여섯 페이지 = 스크린샷 12장, 이름은 desktop-*/mobile-*', () => {
   assert.deepEqual(
     SIZES.map((s) => [s.name, s.width, s.height]),
     [
@@ -29,10 +36,10 @@ test('두 크기 × 네 페이지 = 스크린샷 8장, 이름은 desktop-*/mobil
   );
   assert.deepEqual(
     PAGES.map((p) => p.path),
-    ['/', '/start', '/learn/1-3?level=beginner&ai=chatgpt:free', '/learn/3-1?level=advanced&ai=claude:pro'],
+    ['/', '/start', '/learn/1-3?level=beginner&ai=chatgpt:free', '/learn/3-1?level=advanced&ai=claude:pro', '/signup', '/login'],
   );
   const names = SIZES.flatMap((s) => PAGES.map((p) => shotName(s.name, p.slug)));
-  assert.equal(new Set(names).size, 8);
+  assert.equal(new Set(names).size, 12);
   assert.ok(names.every((n) => /^(desktop|mobile)-[a-z0-9-]+\.png$/.test(n)));
 });
 
@@ -95,4 +102,79 @@ test('run.mjs: SCREENS_DIR 기본값 .screens, 서버 종료, 실패 시 종료 
   assert.match(src, /finally\s*\{[\s\S]*cleanup\(\)/);
   assert.match(src, /process\.exitCode = 1/);
   assert.match(src, /chromium\.launch/);
+});
+
+test('계정 화면 캡처는 가입·로그인 입력 폼 상태, run.mjs 주석 장수도 맞다', () => {
+  const account = PAGES.filter((p) => p.account);
+  assert.deepEqual(account.map((p) => [p.slug, p.path, p.account]), [
+    ['signup', '/signup', 'signup'],
+    ['login', '/login', 'login'],
+  ]);
+  const src = read('scripts/screens/run.mjs');
+  assert.match(src, new RegExp(`${SIZES.length * PAGES.length}장`));
+  assert.match(src, /SIZES\.length \* PAGES\.length/);
+});
+
+test('/api/auth/me 응답 판정: 200 + user:null만 로그인 안 함', () => {
+  assert.equal(ME_PATH, '/api/auth/me');
+  assert.equal(isLoggedOutMe(200, { user: null }), true);
+  assert.equal(isLoggedOutMe(200, { user: { loginId: 'a', displayName: 'b' } }), false);
+  assert.equal(isLoggedOutMe(200, {}), false);
+  assert.equal(isLoggedOutMe(200, null), false);
+  assert.equal(isLoggedOutMe(500, { user: null }), false);
+});
+
+test('run.mjs: 페이지마다 /api/auth/me 응답과 콘솔 오류를 확인한다', () => {
+  const src = read('scripts/screens/run.mjs');
+  assert.match(src, /waitForResponse\([\s\S]*ME_PATH/);
+  assert.match(src, /checkMeResponse\(mePromise, label\)/);
+  assert.match(src, /page\.on\('console'/);
+  assert.match(src, /page\.on\('pageerror'/);
+  assert.match(src, /콘솔 오류 없음/);
+});
+
+test('긴 이름(20자) 로그인 상태 상단 바 검사: 가짜 응답·판정 함수·run.mjs 연결', () => {
+  const name = LONG_NAME_ME.user.displayName;
+  assert.equal([...name].length, 20);
+  assert.match(name, /^[가-힣]+$/);
+  assert.equal(isLoggedOutMe(200, LONG_NAME_ME), false);
+  assert.ok(LONG_NAME_PAGES.includes('/'));
+  assert.ok(LONG_NAME_PAGES.some((p) => p.startsWith('/learn/')));
+  assert.equal(boxInside({ left: 18, right: 372 }, 390), true);
+  assert.equal(boxInside({ left: 18, right: 391 }, 390), false);
+  assert.equal(boxInside({ left: -1, right: 100 }, 390), false);
+  assert.equal(boxInside(null, 390), false);
+  assert.equal(boxInside({ left: NaN, right: 10 }, 390), false);
+  const src = read('scripts/screens/run.mjs');
+  assert.match(src, /page\.route\([\s\S]*ME_PATH[\s\S]*LONG_NAME_ME/);
+  assert.match(src, /await checkLongName\(context, base, size\)/);
+});
+
+test('상단 바 이름 링크는 폭을 묶고 말줄임한다(모바일에서 머리가 넘치지 않게)', () => {
+  const css = read('app/globals.css');
+  const who = css.match(/\n\.me \.who \{[^}]*\}/)?.[0] ?? '';
+  assert.match(who, /max-width:/);
+  assert.match(who, /overflow: hidden/);
+  assert.match(who, /text-overflow: ellipsis/);
+  assert.match(css, /\.me \{\s*min-width: 0;/);
+  assert.match(css, /grid-template-columns: auto minmax\(0, 1fr\)/);
+});
+
+test('/me 비로그인 이동 검사: 캡처 목록(PAGES)에는 없고 run.mjs에 별도 검사로 있다', () => {
+  assert.deepEqual(LOGIN_REDIRECTS, [{ from: '/me', to: '/login?next=/me' }]);
+  assert.ok(!PAGES.some((p) => p.path.startsWith('/me')), '/me는 캡처 장수에 넣지 않아요');
+  assert.equal(SIZES.length * PAGES.length, 12, '스크린샷 장수는 5단계 그대로');
+  const src = read('scripts/screens/run.mjs');
+  assert.match(src, /await checkLoginRedirects\(context, base, size\)/);
+  assert.match(src, /isLoginRedirect\(url, to\)/);
+});
+
+test('isLoginRedirect: 경로와 next 값이 같아야 통과(인코딩 차이는 같게 봄)', () => {
+  const base = 'http://127.0.0.1:3000';
+  assert.equal(isLoginRedirect(`${base}/login?next=/me`, '/login?next=/me'), true);
+  assert.equal(isLoginRedirect(`${base}/login?next=%2Fme`, '/login?next=/me'), true);
+  assert.equal(isLoginRedirect(`${base}/me`, '/login?next=/me'), false);
+  assert.equal(isLoginRedirect(`${base}/login`, '/login?next=/me'), false);
+  assert.equal(isLoginRedirect(`${base}/login?next=/`, '/login?next=/me'), false);
+  assert.equal(isLoginRedirect('not a url', '/login?next=/me'), false);
 });
