@@ -226,10 +226,13 @@ test('requireAdminRequest: 익명·형식 틀린 쿠키·없는 세션·일반 �
 test('만료된 일반·관리자 세션: requireAdminRequest 404이고 sessions 행이 그대로 남음(가드는 DB에 쓰지 않음)', async () => {
   const adminId = newId();
   const userId = newId();
-  setAdmins(adminId, userId);
+  // 일반 계정은 공개 가입으로 먼저 만든다(설정에 든 아이디는 가입이 예약되므로)
+  setAdmins(adminId);
   await issueAdminAccount({ loginId: adminId });
   const su = await signup(userId);
   assert.equal(su.status, 201, su.text);
+  // 그 뒤 일반 계정 아이디도 설정에 넣어 '설정에만 든 일반 계정'의 만료 세션까지 확인
+  setAdmins(adminId, userId);
   const admin = await userRow(adminId);
   const user = await userRow(userId);
 
