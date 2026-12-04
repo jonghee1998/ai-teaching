@@ -289,9 +289,12 @@ test('진도 상세: 재응시는 최근 시도 기준 정답률(시도 횟수 �
 
 // ---------- 로더(가드) ----------
 test('가입자 목록·상세 로더: 익명·일반·만료·설정만 된 일반 계정이면 null, 조회 없음, DB 쓰기 없음(만료 세션 행 유지)', async () => {
-  const acc = await makeAccounts();
+  // 가입(세션 만들기)은 만료 세션 행을 정리하므로, 학습자를 먼저 만들고 만료 세션은 맨 마지막(makeAccounts 안)에 넣어요.
   const { rows: learners } = await makeLearners();
+  const acc = await makeAccounts();
   const target = String(learners.busy.id);
+  const expiredBefore = await query('SELECT count(*)::int AS n FROM sessions WHERE token_hash = ANY($1)', [acc.expiredHashes]);
+  assert.equal(expiredBefore.rows[0].n, 3, '시작할 때 만료 세션 행 세 개');
   const allIds = [...Object.values(acc.rows), ...Object.values(learners)].map((r) => r.id);
   const before = await snapshot(allIds);
   const calls = [];
@@ -325,8 +328,8 @@ test('가입자 목록·상세 로더: 익명·일반·만료·설정만 된 일
 });
 
 test('가입자 목록·상세 로더: 관리자 쿠키로 데이터 반환(해시 없음, 읽기만), 렌더 결과에도 해시 없음, 없는 사용자는 null', async () => {
-  const acc = await makeAccounts();
   const { ids, rows: learners } = await makeLearners();
+  const acc = await makeAccounts();
   const allRows = [...Object.values(acc.rows), ...Object.values(learners)];
   const before = await snapshot(allRows.map((r) => r.id));
 
