@@ -15,6 +15,7 @@ import { ADMIN_PAGE_LOADERS, ADMIN_TAB_FETCHERS, loadAdminFeedback, loadAdminHom
 import { ADMIN_TABS, AdminView } from '../components/AdminView.ts';
 import { ADMIN_LINK, adminLinkView } from '../lib/account-flow.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
+import { DEFAULT_FEEDBACK_FILTER } from '../lib/admin-feedback-calc.ts';
 
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -112,7 +113,7 @@ test('로더: 쿠키 없음·형식 틀림·설정 비어 있음이면 DB에 닿
   await withAdminIds('fakeboss01', async () => {
     for (const cookie of [undefined, null, '', 'sid=not-a-token', 'other=1']) {
       assert.equal(await loadAdminHome(cookie, spy('users')), null);
-      assert.equal(await loadAdminFeedback(cookie, spy('feedback')), null);
+      assert.equal(await loadAdminFeedback(cookie, undefined, spy('feedback')), null);
       assert.equal(await loadAdminUser(cookie, '1', spy('user')), null);
     }
     for (const load of Object.values(ADMIN_PAGE_LOADERS)) assert.equal(await load(undefined, { id: '1' }), null);
@@ -121,27 +122,27 @@ test('로더: 쿠키 없음·형식 틀림·설정 비어 있음이면 DB에 닿
     await withAdminIds(ids, async () => {
       // 모양이 맞는 쿠키여도 설정이 비면 DB에 묻지 않아요
       assert.equal(await loadAdminHome(fakeSid, spy('users')), null);
-      assert.equal(await loadAdminFeedback(fakeSid, spy('feedback')), null);
+      assert.equal(await loadAdminFeedback(fakeSid, undefined, spy('feedback')), null);
       assert.equal(await loadAdminUser(fakeSid, '1', spy('user')), null);
     });
   }
   assert.deepEqual(calls, []);
 });
 
-test('기본 탭 데이터 읽기: 피드백 탭은 아직 빈 목록, 자기 이름·아이디만(해시 없음). 가입자 탭은 DB 조회(tests/db/admin-progress.test.mjs)', async () => {
-  const admin = { userId: '7', loginId: 'fakeboss01', displayName: '가짜관리자', tokenHash: 'h'.repeat(64), expiresAt: new Date(), adminIssuedAt: new Date() };
-  const feedback = await ADMIN_TAB_FETCHERS.feedback(admin);
-  assert.deepEqual(feedback, { tab: 'feedback', viewer: { displayName: '가짜관리자', loginId: 'fakeboss01' }, items: [] });
-  assert.doesNotMatch(JSON.stringify(feedback), /hhhh|tokenHash|hash/i);
+test('기본 탭 데이터 읽기: 두 탭 모두 DB 조회 함수(가입자 tests/db/admin-progress.test.mjs, 피드백 tests/db/admin-feedback.test.mjs)', () => {
   assert.equal(typeof ADMIN_TAB_FETCHERS.users, 'function');
+  assert.equal(typeof ADMIN_TAB_FETCHERS.feedback, 'function');
 });
 
 test('AdminView: 가짜 데이터로 두 탭 틀을 그린다(지금 탭 표시·빈 상태 안내·자기 이름)', () => {
   const t = UI_TEXT.admin;
   for (const tab of ['users', 'feedback']) {
-    const html = renderToStaticMarkup(
-      createElement(AdminView, { data: { tab, viewer: { displayName: '가짜관리자', loginId: 'fakeboss01' }, items: [] } }),
-    );
+    const viewer = { displayName: '가짜관리자', loginId: 'fakeboss01' };
+    const data =
+      tab === 'users'
+        ? { tab, viewer, items: [] }
+        : { tab, viewer, items: [], filter: { ...DEFAULT_FEEDBACK_FILTER }, total: 0, pageCount: 1, lessons: [], ranking: [] };
+    const html = renderToStaticMarkup(createElement(AdminView, { data }));
     assert.match(html, new RegExp(`<h1>${t.title}</h1>`));
     assert.match(html, /<p class="lede">/);
     assert.match(html, /<b>가짜관리자<\/b>/);

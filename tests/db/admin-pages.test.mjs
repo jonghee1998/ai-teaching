@@ -221,7 +221,7 @@ test('/admin 로더: 익명·일반·만료·설정만 된 일반 계정이면 n
   };
   for (const [kind, cookie] of Object.entries(denied)) {
     assert.equal(await loadAdminHome(cookie, spy('users')), null, kind);
-    assert.equal(await loadAdminFeedback(cookie, spy('feedback')), null, kind);
+    assert.equal(await loadAdminFeedback(cookie, undefined, spy('feedback')), null, kind);
     // ADMIN_ROUTES의 모든 페이지 항목의 로더도
     for (const r of ADMIN_ROUTES.filter((x) => x.kind === 'page')) {
       const load = ADMIN_PAGE_LOADERS[r.path];
@@ -249,7 +249,12 @@ test('/admin 로더: 발급된 관리자 쿠키로는 탭 데이터를 돌려주
   const listed = new Set(home.items.map((u) => u.loginId));
   for (const id of Object.values(ids)) assert.ok(listed.has(id), id);
   const fb = await loadAdminFeedback(cookies.admin);
-  assert.deepEqual(fb, { tab: 'feedback', viewer: { displayName: acc.rows.admin.display_name, loginId: ids.adminId }, items: [] });
+  // 피드백 탭(Step 7): 기본 필터(미처리 1쪽)로 의견 목록·레슨 선택지·순위를 돌려줘요(내용은 tests/db/admin-feedback.test.mjs)
+  assert.equal(fb.tab, 'feedback');
+  assert.deepEqual(fb.viewer, { displayName: acc.rows.admin.display_name, loginId: ids.adminId });
+  assert.deepEqual(fb.filter, { kind: null, lesson: null, status: 'open', page: 1 });
+  assert.ok(Array.isArray(fb.items) && Array.isArray(fb.lessons) && Array.isArray(fb.ranking));
+  assert.ok(fb.items.every((i) => i.handledAt === null), '기본은 미처리만');
   // 경로 변수는 ADMIN_ROUTES params 설명대로 가짜 대상 사용자 id로 채워요
   const params = { id: String(acc.rows.normal.id) };
   for (const r of ADMIN_ROUTES.filter((x) => x.kind === 'page')) {

@@ -4,10 +4,19 @@
 // 표(.admin-table)는 넓은 화면에서 표, 좁은 화면(720px 이하)에서 줄마다 카드로 접혀요(칸 이름은 data-label).
 
 import { Fragment, createElement as h, type ReactElement, type ReactNode } from 'react';
-import type { AdminTab, AdminTabData, AdminUserPageData, AdminUserSummary, AdminViewer } from '../lib/admin-pages.ts';
+import type { AdminFeedbackTabData, AdminTab, AdminTabData, AdminUserPageData, AdminUserSummary, AdminViewer } from '../lib/admin-pages.ts';
 import { EMPTY_MARK, formatKst, formatKstDate, lessonLabel, rateText } from '../lib/admin-progress-calc.ts';
+import {
+  DEFAULT_FEEDBACK_FILTER,
+  FEEDBACK_KINDS,
+  FEEDBACK_STATUSES,
+  feedbackFilterHref,
+  type AdminFeedbackFilter,
+  type AdminFeedbackItem,
+} from '../lib/admin-feedback-calc.ts';
+import { FEEDBACK_KIND_LABELS, isFeedbackKind } from '../lib/feedback.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
-import type { Level } from '../lib/curriculum.ts';
+import { LEVELS, type Level } from '../lib/curriculum.ts';
 
 /** 관리 화면 탭 순서와 주소. ADMIN_ROUTES(lib/admin.ts)의 페이지 항목과 같아야 해요(tests/admin-pages.test.mjs). */
 export const ADMIN_TABS: readonly { key: AdminTab; href: string }[] = Object.freeze([
@@ -106,9 +115,13 @@ function UsersTable({ items }: { items: readonly AdminUserSummary[] }) {
   });
 }
 
-export function AdminView({ data }: { data: AdminTabData }): ReactElement {
-  const section = UI_TEXT.admin[data.tab];
-  const users = data.tab === 'users' ? data.items : null;
+/** 피드백 탭에서 미처리 의견마다 '처리 완료' 칸을 그리는 함수. 페이지는 클라이언트 칸(AdminFeedbackHandled)을 넣어요. */
+export type RenderHandled = (item: AdminFeedbackItem) => ReactNode;
+
+export function AdminView({ data, renderHandled }: { data: AdminTabData; renderHandled?: RenderHandled }): ReactElement {
+  if (data.tab === 'feedback') return h(AdminFeedbackView, { data, renderHandled });
+  const section = UI_TEXT.admin.users;
+  const users = data.items;
   return h(
     Fragment,
     null,
@@ -117,8 +130,8 @@ export function AdminView({ data }: { data: AdminTabData }): ReactElement {
       'section',
       { className: 'acct-block admin-sec', 'data-admin-tab': data.tab, 'aria-labelledby': `admin-${data.tab}-h` },
       h('h2', { id: `admin-${data.tab}-h` }, section.heading),
-      data.items.length === 0 ? h('p', { className: 'admin-empty', 'data-admin-empty': data.tab }, section.empty) : null,
-      users && users.length > 0
+      users.length === 0 ? h('p', { className: 'admin-empty', 'data-admin-empty': data.tab }, section.empty) : null,
+      users.length > 0
         ? h(
             Fragment,
             null,
@@ -126,6 +139,193 @@ export function AdminView({ data }: { data: AdminTabData }): ReactElement {
             h(UsersTable, { items: users }),
           )
         : null,
+    ),
+  );
+}
+
+// ---------- 피드백 탭(/admin/feedback) ----------
+// 본문은 React 글자 노드로만 넣어요(HTML로 해석하지 않음 — dangerouslySetInnerHTML 금지). 줄바꿈은 CSS(pre-wrap)로만 살려요.
+
+const kindLabel = (kind: string): string => (isFeedbackKind(kind) ? FEEDBACK_KIND_LABELS[kind] : kind);
+const feedbackLevelText = (level: string | null): string =>
+  level && (LEVELS as readonly string[]).includes(level) ? UI_TEXT.survey.levels[level as Level].label : EMPTY_MARK;
+function aiText(ai: string | null): string {
+  if (!ai) return EMPTY_MARK;
+  const names = UI_TEXT.survey.ais as Readonly<Record<string, string>>;
+  return ai
+    .split(',')
+    .filter(Boolean)
+    .map((id) => names[id] ?? id)
+    .join(', ');
+}
+const isDefaultFilter = (f: AdminFeedbackFilter): boolean =>
+  f.kind === DEFAULT_FEEDBACK_FILTER.kind && f.lesson === DEFAULT_FEEDBACK_FILTER.lesson && f.status === DEFAULT_FEEDBACK_FILTER.status;
+
+/** 처리 상태 칸(서버 렌더 기본값 겸 클라이언트 칸 AdminFeedbackHandled의 그림). */
+export type AdminHandledViewProps = {
+  handledAt: string | null;
+  busy?: boolean;
+  message?: { kind: 'ok' | 'err'; text: string } | null;
+  onMark?: () => void;
+};
+
+/** 처리 완료 API 응답 → 다음 상태. 200이면 처리 시각, 그 밖은 안내 문구. */
+export function adminHandledResult(
+  status: number,
+  body: Record<string, unknown> | null,
+): { kind: 'done'; handledAt: string } | { kind: 'err'; text: string } {
+  const t = UI_TEXT.admin.feedback;
+  const at = body?.handledAt;
+  if (status === 200 && typeof at === 'string' && at) return { kind: 'done', handledAt: at };
+  if (status === 404) return { kind: 'err', text: t.errNotFound };
+  return { kind: 'err', text: t.errFailed };
+}
+
+export function AdminHandledView(p: AdminHandledViewProps): ReactElement {
+  const t = UI_TEXT.admin.feedback;
+  const msg = p.message
+    ? h('span', { className: p.message.kind === 'ok' ? 'acct-notice' : 'form-msg err', role: p.message.kind === 'ok' ? 'status' : 'alert' }, p.message.text)
+    : null;
+  if (p.handledAt) {
+    return h(
+      'div',
+      { className: 'admin-fb-act', 'data-handled': 'true' },
+      h('span', { className: 'admin-fb-state done' }, t.handledAt(formatKst(p.handledAt))),
+      msg,
+    );
+  }
+  return h(
+    'div',
+    { className: 'admin-fb-act', 'data-handled': 'false' },
+    h('span', { className: 'admin-fb-state' }, t.open),
+    h(
+      'button',
+      { type: 'button', className: 'btn outline', onClick: p.onMark, disabled: p.busy, 'aria-busy': p.busy || undefined },
+      p.busy ? t.busy : t.mark,
+    ),
+    msg,
+  );
+}
+
+function FeedbackFilterForm({ filter, lessons }: { filter: AdminFeedbackFilter; lessons: readonly string[] }) {
+  const t = UI_TEXT.admin.feedback;
+  const select = (name: string, label: string, value: string, options: readonly (readonly [string, string])[]) =>
+    h(
+      'div',
+      { className: 'admin-fb-field' },
+      h('label', { htmlFor: `fb-${name}` }, label),
+      h('select', { id: `fb-${name}`, name, defaultValue: value }, ...options.map(([v, text]) => h('option', { key: v, value: v }, text))),
+    );
+  return h(
+    'form',
+    { className: 'admin-fb-filter', method: 'get', action: '/admin/feedback', role: 'search', 'aria-label': t.filter.label },
+    select('kind', t.filter.kind, filter.kind ?? '', [['', t.filter.allKinds], ...FEEDBACK_KINDS.map((k) => [k, FEEDBACK_KIND_LABELS[k]] as const)]),
+    select('lesson', t.filter.lesson, filter.lesson ?? '', [['', t.filter.allLessons], ...lessons.map((l) => [l, lessonLabel(l)] as const)]),
+    select('status', t.filter.status, filter.status, FEEDBACK_STATUSES.map((s) => [s, t.status[s]] as const)),
+    h(
+      'div',
+      { className: 'admin-fb-filter-act' },
+      h('button', { type: 'submit', className: 'btn' }, t.filter.submit),
+      isDefaultFilter(filter) ? null : h('a', { href: feedbackFilterHref({}) }, t.filter.reset),
+    ),
+  );
+}
+
+function FeedbackItemView({ item, renderHandled }: { item: AdminFeedbackItem; renderHandled?: RenderHandled }) {
+  const t = UI_TEXT.admin.feedback;
+  const meta: [string, string, string][] = [
+    ['page', t.meta.page, item.page],
+    ['lesson', t.meta.lesson, lessonLabel(item.lessonId)],
+    ['level', t.meta.level, feedbackLevelText(item.level)],
+    ['ai', t.meta.ai, aiText(item.ai)],
+    ['who', t.meta.who, item.signedIn ? t.meta.signedIn : t.meta.anonymous],
+  ];
+  return h(
+    'li',
+    { className: 'admin-fb', 'data-feedback-id': item.id },
+    h(
+      'div',
+      { className: 'admin-fb-head' },
+      h('span', { className: 'admin-fb-kind', 'data-kind': item.kind }, kindLabel(item.kind)),
+      h('time', { dateTime: item.createdAt }, formatKst(item.createdAt)),
+    ),
+    h('p', { className: 'admin-fb-body' }, item.body),
+    h(
+      'dl',
+      { className: 'admin-fb-meta' },
+      ...meta.map(([key, label, value]) => h('div', { key }, h('dt', null, label), h('dd', { 'data-fb-meta': key }, value))),
+    ),
+    item.handledAt || !renderHandled ? h(AdminHandledView, { handledAt: item.handledAt }) : renderHandled(item),
+  );
+}
+
+function FeedbackPager({ filter, pageCount }: { filter: AdminFeedbackFilter; pageCount: number }) {
+  const t = UI_TEXT.admin.feedback.pager;
+  if (pageCount <= 1) return null;
+  const link = (page: number, text: string, rel: string) =>
+    page >= 1 && page <= pageCount
+      ? h('a', { href: feedbackFilterHref({ ...filter, page }), rel }, text)
+      : h('span', { 'aria-disabled': 'true' }, text);
+  return h(
+    'nav',
+    { className: 'admin-pager', 'aria-label': t.label },
+    link(filter.page - 1, t.prev, 'prev'),
+    h('span', { className: 'admin-pager-at' }, t.at(filter.page, pageCount)),
+    link(filter.page + 1, t.next, 'next'),
+  );
+}
+
+function ConfusedRanking({ ranking }: { ranking: AdminFeedbackTabData['ranking'] }) {
+  const t = UI_TEXT.admin.feedback.rank;
+  return h(
+    'section',
+    { className: 'acct-block admin-sec admin-rank', 'aria-labelledby': 'admin-rank-h' },
+    h('h2', { id: 'admin-rank-h' }, t.heading),
+    h('p', { className: 'admin-note' }, t.note),
+    ranking.length === 0
+      ? h('p', { className: 'admin-empty', 'data-admin-empty': 'rank' }, t.empty)
+      : h(
+          'ol',
+          { className: 'admin-rank-list' },
+          ...ranking.map((r) =>
+            h(
+              'li',
+              { key: r.lessonId, 'data-rank-lesson': r.lessonId },
+              h(
+                'a',
+                { href: feedbackFilterHref({ kind: 'confused', lesson: r.lessonId, status: 'open' }), 'aria-label': t.view(lessonLabel(r.lessonId)) },
+                lessonLabel(r.lessonId),
+              ),
+              h('span', { className: 'admin-rank-n' }, t.count(r.count)),
+            ),
+          ),
+        ),
+  );
+}
+
+/** 피드백 탭: '이해 안 돼요' 순위 칸 + 의견 목록 칸(거르기·목록·쪽 넘기기). */
+export function AdminFeedbackView({ data, renderHandled }: { data: AdminFeedbackTabData; renderHandled?: RenderHandled }): ReactElement {
+  const t = UI_TEXT.admin.feedback;
+  const { filter, items, total, pageCount } = data;
+  return h(
+    Fragment,
+    null,
+    h(AdminHead, { viewer: data.viewer, current: 'feedback', currentIsPage: true }),
+    h(ConfusedRanking, { ranking: data.ranking }),
+    h(
+      'section',
+      { className: 'acct-block admin-sec', 'data-admin-tab': 'feedback', 'aria-labelledby': 'admin-feedback-h' },
+      h('h2', { id: 'admin-feedback-h' }, t.heading),
+      h(FeedbackFilterForm, { filter, lessons: data.lessons }),
+      items.length === 0
+        ? h('p', { className: 'admin-empty', 'data-admin-empty': 'feedback' }, total === 0 && isDefaultFilter(filter) ? t.empty : t.emptyFiltered)
+        : h(
+            Fragment,
+            null,
+            h('p', { className: 'admin-note' }, `${t.count(total, filter.page, pageCount)} ${t.note}`),
+            h('ol', { className: 'admin-fb-list', 'aria-label': t.listLabel }, ...items.map((item) => h(FeedbackItemView, { key: item.id, item, renderHandled }))),
+            h(FeedbackPager, { filter, pageCount }),
+          ),
     ),
   );
 }

@@ -18,11 +18,13 @@ import * as loginRoute from '../../app/api/auth/login/route.ts';
 import * as meRoute from '../../app/api/auth/me/route.ts';
 import * as recoverRoute from '../../app/api/auth/recover/route.ts';
 import * as resetRoute from '../../app/api/admin/users/[id]/reset-password/route.ts';
+import * as handledRoute from '../../app/api/admin/feedback/[id]/handled/route.ts';
 
 const BASE = 'http://localhost:3000';
 const RESET_PATH = '/api/admin/users/[id]/reset-password';
 /** ADMIN_ROUTES의 API 항목 → 핸들러. 새 관리자 API를 더하면 여기에도 더해요(아래 테스트가 빠진 걸 잡아요). */
-const API_HANDLERS = { [`POST ${RESET_PATH}`]: resetRoute.POST };
+// 처리 완료(POST /api/admin/feedback/[id]/handled)의 의견 쪽 무변화는 tests/db/admin-feedback.test.mjs가 따로 확인해요.
+const API_HANDLERS = { [`POST ${RESET_PATH}`]: resetRoute.POST, 'POST /api/admin/feedback/[id]/handled': handledRoute.POST };
 
 const uid = (prefix = 'tars') => `${prefix}${randomBytes(6).toString('hex')}`.slice(0, 20);
 const uaddr = () => `2001:db8:${randomBytes(6).toString('hex').match(/.{4}/g).join(':')}::a`;
