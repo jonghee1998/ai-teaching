@@ -342,6 +342,299 @@ button {
   color: #4a3d1e;
 }
 
+/* ── 버튼(시안 comp-account-signup .btn) ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 700 16px/1.4 var(--hf);
+  color: #fff;
+  background: var(--ink);
+  border: 0;
+  border-radius: var(--r-box);
+  padding: 14px 22px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.btn:hover {
+  background: #000;
+}
+.btn svg {
+  width: 18px;
+  height: 18px;
+}
+.btn:disabled {
+  background: var(--rule);
+  color: var(--faint);
+  cursor: not-allowed;
+}
+
+/* ── 절 머리(시안 .sec) ── */
+.sec {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 14px;
+}
+.sec h2 {
+  margin: 0;
+}
+.sec-lede {
+  color: var(--sub);
+  margin: -6px 0 18px;
+  font-size: 15.5px;
+}
+
+/* ── 홈 ── */
+.toc li a:hover {
+  color: var(--ink);
+}
+.start {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 0 0 52px;
+}
+.start p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--sub);
+  max-width: 24em;
+}
+.modules ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.modules li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: baseline;
+  padding: 16px 0;
+  border-top: 1px solid var(--rule);
+}
+.modules li:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+.modules .num {
+  font: 700 14px/1.5 var(--hf);
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.modules li.open .num {
+  color: var(--spot);
+}
+.modules h3 {
+  font: 700 17px/1.5 var(--hf);
+  color: var(--ink);
+  margin: 0;
+}
+.modules .what p {
+  margin: 2px 0 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--sub);
+}
+.modules .go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 650 14px/1.5 var(--hf);
+  color: var(--spot);
+  white-space: nowrap;
+}
+.modules .go:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.modules .go svg {
+  width: 14px;
+  height: 14px;
+}
+.modules .soon {
+  font-size: 13.5px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+/* ── 한 열 페이지(첫 설문, 시안 comp-account-signup .page·.block) ── */
+.page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 40px 20px 90px;
+}
+.page h1 {
+  font: 800 36px/1.2 var(--hf);
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  margin: 0 0 6px;
+  text-wrap: balance;
+}
+.page > .lede {
+  color: var(--sub);
+  font-size: 16px;
+  margin: 0 0 30px;
+}
+.block {
+  background: var(--sheet);
+  border: 0;
+  border-radius: var(--r-sheet);
+  box-shadow: var(--shadow-sheet);
+  padding: 28px 32px;
+  margin: 0 0 20px;
+  min-width: 0;
+}
+.block legend {
+  float: left;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  font: 750 19px/1.4 var(--hf);
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+.block legend + * {
+  clear: both;
+}
+.step {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--spot-soft);
+  color: var(--spot);
+  font: 700 13px/1 var(--hf);
+}
+.block .hint {
+  color: var(--sub);
+  font-size: 14.5px;
+  line-height: 1.65;
+  margin: 0 0 18px;
+}
+.block .hint:last-child {
+  margin-bottom: 0;
+}
+.choices {
+  display: grid;
+  gap: 10px;
+}
+.choice {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  padding: 14px 18px;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.choice:hover {
+  border-color: var(--spot);
+}
+.choice.unsure {
+  margin-top: 6px;
+  border-style: dashed;
+}
+.choice input,
+.seg input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+.choice .mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 4px;
+  border-radius: 50%;
+  border: 1.5px solid #c3c9d3;
+  background: var(--sheet);
+}
+.choice .txt {
+  display: grid;
+  line-height: 1.55;
+}
+.choice b {
+  font: 700 16px/1.5 var(--hf);
+  color: var(--ink);
+}
+.choice small {
+  font-size: 14.5px;
+  color: var(--sub);
+}
+.choice:has(input:checked) {
+  border-color: var(--spot);
+  background: var(--spot-soft);
+}
+.choice input:checked + .mark {
+  border: 5px solid var(--spot);
+}
+.choice:has(input:focus-visible),
+.seg label:has(input:focus-visible) span {
+  outline: 2px solid var(--spot);
+  outline-offset: 3px;
+}
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.seg span {
+  display: inline-block;
+  font: 600 13.5px/1.4 var(--bf);
+  border: 1px solid #d5dae2;
+  background: var(--sheet);
+  color: var(--text);
+  border-radius: var(--r-pill);
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.seg label {
+  position: relative;
+}
+.seg span:hover {
+  border-color: var(--spot);
+}
+.seg input:checked + span {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.block .ai {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--rule);
+}
+.block .ai b {
+  font: 700 16px var(--hf);
+  color: var(--ink);
+}
+.end {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 30px;
+}
+.end-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+
 /* ── 하단 탭(모바일) ── */
 .tabs {
   display: none;
@@ -398,6 +691,46 @@ button {
   }
   .sum {
     padding: 18px;
+  }
+  .start {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 40px;
+  }
+  .start .btn {
+    width: 100%;
+  }
+  .modules li {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .modules .go,
+  .modules .soon {
+    grid-column: 2;
+  }
+  .page {
+    padding: 24px 16px 90px;
+  }
+  .page h1 {
+    font-size: 28px;
+  }
+  .block {
+    padding: 22px 18px;
+    box-shadow: none;
+    border: 1px solid var(--rule);
+  }
+  .block .ai {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .end {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .end .btn {
+    width: 100%;
   }
   .mobile-foot {
     display: block;

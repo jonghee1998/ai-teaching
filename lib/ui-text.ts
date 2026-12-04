@@ -24,8 +24,12 @@ export const UI_TEXT = {
   },
   home: {
     lede: '코딩을 몰라도 AI를 자유자재로 쓰는 법을 배우는 곳이에요.',
-    status: '지금은 화면을 만드는 중이에요. 레슨은 곧 여기서 읽을 수 있어요.',
+    start: '시작하기',
+    startNote: '내 수준과 쓰는 AI를 고르면, 거기에 맞춰 설명과 실습을 보여 드려요. 1분이면 돼요.',
     modulesTitle: '배울 순서',
+    modulesLede: '1장부터 차례로 읽으면 돼요. 앞 장을 알면 다음 장이 쉬워져요.',
+    openLesson: '첫 레슨 읽기',
+    soon: '준비 중이에요',
     railTitle: '이렇게 공부해요',
     railBody: [
       '레슨 하나는 10분 안팎이에요.',
@@ -34,6 +38,19 @@ export const UI_TEXT = {
     ],
   },
   survey: {
+    title: '시작하기 전에 세 가지만 골라요',
+    lede: '고른 내용에 맞춰 설명의 깊이와 실습 안내가 달라져요. 나중에 언제든 바꿀 수 있어요.',
+    levelTitle: '내 수준',
+    levelHint: '가장 가까운 것 하나를 골라요.',
+    aiTitle: '쓰는 AI',
+    aiHint: '쓰는 AI를 모두 골라요. 안 써봄을 고르면 다른 AI는 빠져요.',
+    planTitle: '요금제',
+    planHint: '고른 AI마다 요금제를 골라요. 모르면 잘 모르겠음을 골라요.',
+    planEmpty: '쓰는 AI를 먼저 고르면 여기에 나와요.',
+    planNone: '안 써봄을 골랐으니 요금제는 고를 필요가 없어요. 실습할 때 무료로 가입하는 법을 알려 드려요.',
+    done: '이대로 시작해요',
+    needMore: '세 가지를 모두 고르면 시작할 수 있어요.',
+    saveLater: '고른 내용은 아직 저장되지 않고, 첫 레슨 주소에만 담겨요.',
     /** 수준 선택지: 이름과 '이런 사람' 예시. 순서는 LEVELS와 같아요. */
     levels: {
       beginner0: { label: '왕초보', who: '파일·폴더도 헷갈리고, AI는 거의 안 써 봤어요.' },
