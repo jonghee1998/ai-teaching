@@ -11,7 +11,7 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ADMIN_ROUTES } from '../lib/admin.ts';
-import { ADMIN_PAGE_LOADERS, ADMIN_TAB_FETCHERS, loadAdminFeedback, loadAdminHome } from '../lib/admin-pages.ts';
+import { ADMIN_PAGE_LOADERS, ADMIN_TAB_FETCHERS, loadAdminFeedback, loadAdminHome, loadAdminUser } from '../lib/admin-pages.ts';
 import { ADMIN_TABS, AdminView } from '../components/AdminView.ts';
 import { ADMIN_LINK, adminLinkView } from '../lib/account-flow.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
@@ -84,7 +84,9 @@ test('각 페이지: force-dynamic, requireAdminPage → 데이터 로더 → nu
 test('ADMIN_PAGE_LOADERS·탭 주소가 ADMIN_ROUTES 페이지 항목과 같다', () => {
   const routes = PAGE_ROUTES.map((r) => r.path).sort();
   assert.deepEqual(Object.keys(ADMIN_PAGE_LOADERS).sort(), routes);
-  assert.deepEqual(ADMIN_TABS.map((t) => t.href).sort(), routes);
+  // 탭은 경로 변수가 없는 페이지(목록)만. 상세(/admin/users/[id])는 가입자 탭 아래 화면이에요.
+  assert.deepEqual(ADMIN_TABS.map((t) => t.href).sort(), routes.filter((r) => !r.includes('[')));
+  assert.ok(routes.includes('/admin/users/[id]'), '가입자 상세가 ADMIN_ROUTES에 있음');
   assert.deepEqual(ADMIN_TABS.map((t) => t.key), ['users', 'feedback']);
 });
 
@@ -111,26 +113,27 @@ test('로더: 쿠키 없음·형식 틀림·설정 비어 있음이면 DB에 닿
     for (const cookie of [undefined, null, '', 'sid=not-a-token', 'other=1']) {
       assert.equal(await loadAdminHome(cookie, spy('users')), null);
       assert.equal(await loadAdminFeedback(cookie, spy('feedback')), null);
+      assert.equal(await loadAdminUser(cookie, '1', spy('user')), null);
     }
-    for (const load of Object.values(ADMIN_PAGE_LOADERS)) assert.equal(await load(undefined), null);
+    for (const load of Object.values(ADMIN_PAGE_LOADERS)) assert.equal(await load(undefined, { id: '1' }), null);
   });
   for (const ids of [undefined, '', ' , ']) {
     await withAdminIds(ids, async () => {
       // 모양이 맞는 쿠키여도 설정이 비면 DB에 묻지 않아요
       assert.equal(await loadAdminHome(fakeSid, spy('users')), null);
       assert.equal(await loadAdminFeedback(fakeSid, spy('feedback')), null);
+      assert.equal(await loadAdminUser(fakeSid, '1', spy('user')), null);
     });
   }
   assert.deepEqual(calls, []);
 });
 
-test('기본 탭 데이터 읽기: 화면에 쓰는 값(자기 이름·아이디, 빈 목록)만, 해시 없음', async () => {
+test('기본 탭 데이터 읽기: 피드백 탭은 아직 빈 목록, 자기 이름·아이디만(해시 없음). 가입자 탭은 DB 조회(tests/db/admin-progress.test.mjs)', async () => {
   const admin = { userId: '7', loginId: 'fakeboss01', displayName: '가짜관리자', tokenHash: 'h'.repeat(64), expiresAt: new Date(), adminIssuedAt: new Date() };
-  const users = await ADMIN_TAB_FETCHERS.users(admin);
   const feedback = await ADMIN_TAB_FETCHERS.feedback(admin);
-  assert.deepEqual(users, { tab: 'users', viewer: { displayName: '가짜관리자', loginId: 'fakeboss01' }, items: [] });
   assert.deepEqual(feedback, { tab: 'feedback', viewer: { displayName: '가짜관리자', loginId: 'fakeboss01' }, items: [] });
-  assert.doesNotMatch(JSON.stringify([users, feedback]), /hhhh|tokenHash|hash/i);
+  assert.doesNotMatch(JSON.stringify(feedback), /hhhh|tokenHash|hash/i);
+  assert.equal(typeof ADMIN_TAB_FETCHERS.users, 'function');
 });
 
 test('AdminView: 가짜 데이터로 두 탭 틀을 그린다(지금 탭 표시·빈 상태 안내·자기 이름)', () => {

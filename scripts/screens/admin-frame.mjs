@@ -3,6 +3,8 @@
 // 서버 렌더한 HTML로 바꿔 찍어요. 상단 바는 /api/auth/me를 가짜로 돌려줘 관리자 상태('관리' 링크)로 그려요.
 // 사용: npm run build && npm run screens:admin   결과: SCREENS_DIR(기본 .screens)에 admin-*.png 4장.
 // 검사: 가로 스크롤 없음, 상단 바 항목이 화면 안, '관리' 링크 보임(관리자 상태), 탭 두 개·지금 탭 하나, 콘솔 오류 없음.
+// Step 5: 가입자 목록(가짜 가입자 표)·가입자 진도 상세도 찍어요. 표는 1280에서 표, 390에서 줄마다 카드로 접혀야 해요
+// (thead 숨김, 칸이 표 밖으로 넘치지 않음). 결과: admin-{users,feedback,users-list,user-detail}.png × 두 크기 = 8장.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -10,13 +12,45 @@ import { join, resolve } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { chromium } from '@playwright/test';
-import { AdminView } from '../../components/AdminView.ts';
+import { AdminUserView, AdminView } from '../../components/AdminView.ts';
+import { summarizeProgress } from '../../lib/admin-progress-calc.ts';
 import { SIZES, boxInside } from './checks.mjs';
 
 const ROOT = process.cwd();
 const OUT = resolve(ROOT, process.env.SCREENS_DIR || '.screens');
 const FAKE_ME = { user: { loginId: 'sample01', displayName: '가나다라마바사아자차카타파하가나다라마바' }, admin: true };
 const failures = [];
+const VIEWER = { displayName: '가짜관리자', loginId: 'fakeboss01' };
+// 가짜 가입자(지어낸 이름·아이디). 이름·아이디는 최대 길이(20자)도 섞어 넘침을 봐요.
+const FAKE_USERS = [
+  { id: '103', displayName: '가나다라마바사아자차카타파하가나다라마바', loginId: 'sample0000000000long', createdAt: '2026-12-03T05:00:00Z', level: 'beginner0', lastSeen: { lessonId: '10-3', seenAt: '2026-12-04T11:20:00Z' }, doneCount: 12 },
+  { id: '102', displayName: '가짜학생', loginId: 'sample02', createdAt: '2026-12-02T05:00:00Z', level: 'intermediate', lastSeen: { lessonId: '1-2', seenAt: '2026-12-02T09:00:00Z' }, doneCount: 1 },
+  { id: '101', displayName: '기록없음', loginId: 'sample01', createdAt: '2026-12-01T05:00:00Z', level: null, lastSeen: null, doneCount: 0 },
+];
+const FAKE_DETAIL = {
+  tab: 'users',
+  viewer: VIEWER,
+  detail: {
+    user: { id: '103', displayName: FAKE_USERS[0].displayName, loginId: FAKE_USERS[0].loginId, createdAt: FAKE_USERS[0].createdAt, level: 'beginner0' },
+    progress: summarizeProgress(
+      [
+        { lessonId: '1-1', seenAt: '2026-12-03T06:00:00Z', doneAt: '2026-12-03T06:30:00Z' },
+        { lessonId: '1-2', seenAt: '2026-12-03T07:00:00Z', doneAt: null },
+        { lessonId: '10-3', seenAt: '2026-12-04T11:20:00Z', doneAt: null },
+      ],
+      [
+        { lessonId: '1-1', correct: 1, total: 3, at: '2026-12-03T06:20:00Z', clientId: 'a' },
+        { lessonId: '1-1', correct: 3, total: 3, at: '2026-12-03T06:25:00Z', clientId: 'b' },
+      ],
+    ),
+  },
+};
+const VIEWS = [
+  { key: 'users', render: () => createElement(AdminView, { data: { tab: 'users', viewer: VIEWER, items: [] } }), empty: 'users', table: null },
+  { key: 'feedback', render: () => createElement(AdminView, { data: { tab: 'feedback', viewer: VIEWER, items: [] } }), empty: 'feedback', table: null },
+  { key: 'users-list', render: () => createElement(AdminView, { data: { tab: 'users', viewer: VIEWER, items: FAKE_USERS } }), empty: null, table: 'users' },
+  { key: 'user-detail', render: () => createElement(AdminUserView, { data: FAKE_DETAIL }), empty: null, table: 'lessons' },
+];
 const check = (cond, msg) => {
   console.log(`  ${cond ? '✓' : '✗'} ${msg}`);
   if (!cond) failures.push(msg);
@@ -56,8 +90,8 @@ async function main() {
       await new Promise((r) => setTimeout(r, 300));
     }
     for (const size of SIZES) {
-      for (const tab of ['users', 'feedback']) {
-        const label = `${size.name} 관리 화면 ${tab}(가짜 데이터)`;
+      for (const view of VIEWS) {
+        const label = `${size.name} 관리 화면 ${view.key}(가짜 데이터)`;
         console.log(`\n${label}`);
         const context = await browser.newContext({
           viewport: { width: size.width, height: size.height },
@@ -83,9 +117,7 @@ async function main() {
           r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ progress: {}, progressEpoch: 0, startedAt: null }) }),
         );
         await page.goto(base + '/terms', { waitUntil: 'networkidle' });
-        const html = renderToStaticMarkup(
-          createElement(AdminView, { data: { tab, viewer: { displayName: '가짜관리자', loginId: 'fakeboss01' }, items: [] } }),
-        );
+        const html = renderToStaticMarkup(view.render());
         await page.evaluate((inner) => {
           const main = document.querySelector('main');
           main.className = 'acct-page';
@@ -102,9 +134,28 @@ async function main() {
         check(outside.length === 0, `${label}: 상단 바 항목이 화면 안 (${boxes.length}개, 넘침 ${outside.map((b) => b.cls).join(', ') || '없음'})`);
         const tabs = await page.locator('nav.admin-tabs a').count();
         const current = await page.locator('nav.admin-tabs a[aria-current="page"]').count();
-        check(tabs === 2 && current === 1, `${label}: 탭 2개, 지금 탭 1개 (${tabs}, ${current})`);
-        check((await page.locator(`[data-admin-empty="${tab}"]`).count()) === 1, `${label}: 빈 상태 안내`);
-        await page.screenshot({ path: join(OUT, `${size.name}-admin-${tab}.png`), fullPage: true });
+        const marked = await page.locator('nav.admin-tabs a[aria-current]').count();
+        check(tabs === 2 && (current === 1 || (view.key === 'user-detail' && marked === 1)), `${label}: 탭 2개, 지금 탭 1개 (${tabs}, ${current}, ${marked})`);
+        if (view.empty) check((await page.locator(`[data-admin-empty="${view.empty}"]`).count()) === 1, `${label}: 빈 상태 안내`);
+        if (view.table) {
+          const t = await page.locator(`table.admin-table-${view.table}`).evaluate((table) => {
+            const tb = table.getBoundingClientRect();
+            const cells = [...table.querySelectorAll('tbody th, tbody td')].map((c) => c.getBoundingClientRect());
+            const head = table.querySelector('thead').getBoundingClientRect();
+            const rows = [...table.querySelectorAll('tbody tr')].map((r) => getComputedStyle(r).display);
+            return {
+              right: tb.right,
+              overflow: cells.filter((c) => c.right > tb.right + 0.5 || c.left < tb.left - 0.5).length,
+              headVisible: head.height > 2,
+              rowDisplay: [...new Set(rows)],
+              wide: table.scrollWidth > table.clientWidth + 1,
+            };
+          });
+          check(t.right <= size.width && t.overflow === 0 && !t.wide, `${label}: 표 칸이 화면·표 안 (넘침 ${t.overflow})`);
+          if (size.name === 'mobile') check(!t.headVisible && t.rowDisplay.join() === 'block', `${label}: 모바일에서 카드로 접힘 (줄 ${t.rowDisplay.join()})`);
+          else check(t.headVisible && t.rowDisplay.join() === 'table-row', `${label}: 데스크톱에서 표 (줄 ${t.rowDisplay.join()})`);
+        }
+        await page.screenshot({ path: join(OUT, `${size.name}-admin-${view.key}.png`), fullPage: true });
         check(errors.length === 0, `${label}: 콘솔 오류 없음${errors.length ? ` (${errors[0]})` : ''}`);
         await context.close();
       }
@@ -122,7 +173,7 @@ async function main() {
     console.log(`\n실패 ${failures.length}개`);
     process.exit(1);
   }
-  console.log('\n관리 화면 틀 검사 통과 (admin-*.png 4장)');
+  console.log(`\n관리 화면 검사 통과 (admin-*.png ${SIZES.length * VIEWS.length}장)`);
 }
 
 main().catch((err) => {

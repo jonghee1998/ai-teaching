@@ -226,7 +226,7 @@ test('/admin 로더: 익명·일반·만료·설정만 된 일반 계정이면 n
     for (const r of ADMIN_ROUTES.filter((x) => x.kind === 'page')) {
       const load = ADMIN_PAGE_LOADERS[r.path];
       assert.ok(load, `${r.path} 로더`);
-      assert.equal(await load(cookie), null, `${kind} ${r.path}`);
+      assert.equal(await load(cookie, { id: String(acc.rows.normal.id) }), null, `${kind} ${r.path}`);
     }
   }
   assert.deepEqual(calls, [], '가드에 걸리면 데이터 읽기 함수가 불리지 않음');
@@ -243,11 +243,17 @@ test('/admin 로더: 발급된 관리자 쿠키로는 탭 데이터를 돌려주
   const before = await snapshot(acc);
 
   const home = await loadAdminHome(cookies.admin);
-  assert.deepEqual(home, { tab: 'users', viewer: { displayName: acc.rows.admin.display_name, loginId: ids.adminId }, items: [] });
+  assert.equal(home.tab, 'users');
+  assert.deepEqual(home.viewer, { displayName: acc.rows.admin.display_name, loginId: ids.adminId });
+  // 가입자 목록(Step 5): 이 테스트가 만든 계정이 들어 있어요(다른 테스트 행도 있을 수 있어 포함만 확인)
+  const listed = new Set(home.items.map((u) => u.loginId));
+  for (const id of Object.values(ids)) assert.ok(listed.has(id), id);
   const fb = await loadAdminFeedback(cookies.admin);
   assert.deepEqual(fb, { tab: 'feedback', viewer: { displayName: acc.rows.admin.display_name, loginId: ids.adminId }, items: [] });
+  // 경로 변수는 ADMIN_ROUTES params 설명대로 가짜 대상 사용자 id로 채워요
+  const params = { id: String(acc.rows.normal.id) };
   for (const r of ADMIN_ROUTES.filter((x) => x.kind === 'page')) {
-    const data = await ADMIN_PAGE_LOADERS[r.path](cookies.admin);
+    const data = await ADMIN_PAGE_LOADERS[r.path](cookies.admin, params);
     assert.ok(data, r.path);
     assert.doesNotMatch(JSON.stringify(data), /hash|scrypt/i, r.path);
   }
