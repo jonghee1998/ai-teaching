@@ -126,6 +126,73 @@ export function boxInside(box, viewportWidth) {
   return !!box && Number.isFinite(box.left) && Number.isFinite(box.right) && box.left >= 0 && box.right <= viewportWidth;
 }
 
+/**
+ * 위쪽 바 상태 캡처(PAGES 장수와 따로). 크기마다 네 상태를 새 컨텍스트에서 열고 한 장씩 찍어요(header-<크기>-<slug>.png).
+ * DB는 없어요: 로그인 상태는 /api/auth/me·/api/me/*를 page.route 가짜 응답으로 돌려줘요(운영 DB 접근 없음).
+ * 이름·아이디는 모두 지어낸 값이에요.
+ * - me: 가짜 /api/auth/me 응답(null이면 가로채지 않음 → DB 없이 200 user:null)
+ * - storage: 미리 넣을 localStorage('ait:' 키 → 값)
+ * - expect: 보여야 할 것 — account('login' | 'user'), admin(관리 링크), ais(알약 접근 이름에 들어갈 AI 이름)
+ */
+export const HEADER_USER_ME = { user: { loginId: 'sample02', displayName: '가나다라마바사아자차' }, admin: false };
+export const HEADER_ADMIN_ME = { user: { loginId: 'admin-sample', displayName: '관리자예시' }, admin: true };
+export const HEADER_TWO_AIS = {
+  level: 'beginner',
+  ais: [
+    { ai: 'chatgpt', plan: 'plus' },
+    { ai: 'claude', plan: 'free' },
+  ],
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+export const HEADER_STATES = [
+  { slug: 'guest', label: '비로그인', me: null, storage: {}, expect: { account: 'login', admin: false, ais: [] } },
+  { slug: 'user', label: '로그인 일반 계정(긴 이름)', me: HEADER_USER_ME, storage: {}, expect: { account: 'user', admin: false, ais: [] } },
+  { slug: 'admin', label: '로그인 관리자', me: HEADER_ADMIN_ME, storage: {}, expect: { account: 'user', admin: true, ais: [] } },
+  {
+    slug: 'two-ais',
+    label: "'내 AI' 두 개(ChatGPT Plus·Claude 무료)",
+    me: null,
+    storage: { 'ait:profile': HEADER_TWO_AIS },
+    expect: { account: 'login', admin: false, ais: ['ChatGPT', 'Claude'] },
+  },
+];
+
+/**
+ * 상태마다 여는 경로. 첫 경로(하단 탭 있는 레슨)에서 캡처하고, 둘째(하단 탭 없는 약관 — 상단 바에 의견 아이콘까지 있는 가장 붐비는 머리)는
+ * 넘침 검사만 해요. 레슨은 쿼리 없이 열어 저장한 '내 AI'가 알약에 보이게 해요.
+ */
+export const HEADER_PATHS = ['/learn/1-3', '/privacy'];
+
+/** 넘침 검사에 쓰는 위쪽 바 항목 선택자(보이는 것만 재요) */
+export const HEADER_ITEMS =
+  'header.mast .brand, header.mast .me .pill, header.mast .me .change, header.mast [data-feedback-entry], header.mast a.who, header.mast a.who-icon, header.mast a.admin-link';
+
+/** 넘침 검사에 쓰는 위쪽 바 묶음 선택자(scrollWidth ≤ clientWidth) */
+export const HEADER_BOXES = ['header.mast', 'header.mast .mast-in', 'header.mast .me'];
+
+export function headerShotName(size, slug) {
+  return `header-${size}-${slug}.png`;
+}
+
+/**
+ * 위쪽 바 넘침 판정. containers: [{ sel, scrollWidth, clientWidth }], items: [{ cls, left, right }], viewportWidth.
+ * 문제 목록(글자)을 돌려줘요. 빈 배열이면 통과. 잰 값이 없거나 숫자가 아니면 문제로 봐요.
+ */
+export function headerOverflowProblems(containers, items, viewportWidth) {
+  const problems = [];
+  if (!Array.isArray(containers) || containers.length === 0) problems.push('묶음을 못 잼');
+  for (const c of containers ?? []) {
+    if (!c || !Number.isFinite(c.scrollWidth) || !Number.isFinite(c.clientWidth) || c.clientWidth <= 0) problems.push(`${c?.sel ?? '?'} 못 잼`);
+    else if (c.scrollWidth > c.clientWidth) problems.push(`${c.sel} 넘침(${c.scrollWidth}>${c.clientWidth})`);
+  }
+  if (!Array.isArray(items) || items.length === 0) problems.push('항목을 못 잼');
+  for (const b of items ?? []) {
+    if (!boxInside(b, viewportWidth)) problems.push(`${b?.cls ?? '?'} 화면 밖(${Math.round(b?.left)}~${Math.round(b?.right)}px)`);
+  }
+  return problems;
+}
+
 export const LEVEL_KEYS = ['beginner0', 'beginner', 'intermediate', 'advanced'];
 
 export function shotName(size, slug) {

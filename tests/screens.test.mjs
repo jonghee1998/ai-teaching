@@ -14,6 +14,12 @@ import {
   boxInside,
   FEEDBACK_ENTRY_PAGES,
   FEEDBACK_FLOW,
+  HEADER_BOXES,
+  HEADER_ITEMS,
+  HEADER_PATHS,
+  HEADER_STATES,
+  headerOverflowProblems,
+  headerShotName,
   expectedFeedbackEntry,
   feedbackEntryOk,
   feedbackShots,
@@ -283,4 +289,77 @@ test("의견 진입점 검사: 화면 틀별 대표 경로, 모바일은 하단 
   // 흐름: 공유 쿼리가 저장값과 다름
   assert.notEqual(FEEDBACK_FLOW.saved.level, FEEDBACK_FLOW.expect.level);
   assert.match(FEEDBACK_FLOW.path, /level=advanced&ai=claude:pro/);
+});
+
+test('위쪽 바 캡처: 네 상태 × 두 크기 = 8장(header-*.png), 다른 캡처와 이름이 겹치지 않는다', () => {
+  assert.deepEqual(HEADER_STATES.map((s) => s.slug), ['guest', 'user', 'admin', 'two-ais']);
+  const names = SIZES.flatMap((s) => HEADER_STATES.map((h) => headerShotName(s.name, h.slug)));
+  assert.equal(names.length, 8);
+  assert.equal(new Set(names).size, 8);
+  assert.ok(names.every((n) => /^header-(desktop|mobile)-[a-z0-9-]+\.png$/.test(n)));
+  assert.ok(names.includes('header-mobile-guest.png'));
+  const others = new Set(
+    SIZES.flatMap((s) => [...PAGES.map((p) => p.slug), ...feedbackShots(s.name).map((x) => x.slug)].map((slug) => shotName(s.name, slug))),
+  );
+  assert.ok(names.every((n) => !others.has(n)));
+  // 하단 탭 있는 레슨(캡처)과 하단 탭 없는 화면(의견 아이콘까지 있는 머리) 둘 다 검사
+  assert.equal(HEADER_PATHS[0], '/learn/1-3');
+  assert.ok(!HEADER_PATHS[0].includes('?'), "쿼리 없이 열어 저장한 '내 AI'가 보여요");
+  assert.ok(HEADER_PATHS.includes('/privacy'));
+});
+
+test('위쪽 바 가짜 응답: 지어낸 이름·아이디, 관리자만 admin:true, 두 AI는 ChatGPT Plus·Claude 무료', () => {
+  const [guest, user, admin, two] = HEADER_STATES;
+  assert.equal(guest.me, null);
+  assert.equal(two.me, null);
+  assert.equal(user.me.user.displayName, '가나다라마바사아자차');
+  assert.equal(user.me.admin, false);
+  assert.equal(admin.me.admin, true);
+  for (const s of [user, admin]) {
+    assert.match(s.me.user.loginId, /sample/, '지어낸 예시 아이디');
+    assert.match(s.me.user.displayName, /^[가-힣]+$/);
+    assert.equal(isLoggedOutMe(200, s.me), false);
+    assert.equal(s.expect.account, 'user');
+  }
+  assert.deepEqual(HEADER_STATES.map((s) => s.expect.admin), [false, false, true, false]);
+  assert.deepEqual(two.storage['ait:profile'].ais, [
+    { ai: 'chatgpt', plan: 'plus' },
+    { ai: 'claude', plan: 'free' },
+  ]);
+  const providers = JSON.parse(read('content/providers.json'));
+  for (const { ai, plan } of two.storage['ait:profile'].ais) {
+    const p = providers.find((x) => x.ai === ai);
+    assert.ok(p?.plans.some((x) => x.id === plan), `${ai} 요금제 ${plan}이 providers.json에 있어요`);
+  }
+  assert.deepEqual(two.expect.ais, ['ChatGPT', 'Claude']);
+});
+
+test('위쪽 바 넘침 판정: scrollWidth ≤ clientWidth, 항목은 화면 안, 못 재면 실패', () => {
+  const fit = [{ sel: 'header.mast .me', scrollWidth: 300, clientWidth: 300 }];
+  const inside = [
+    { cls: 'brand', left: 18, right: 120 },
+    { cls: 'who-icon', left: 335, right: 379 },
+  ];
+  assert.deepEqual(headerOverflowProblems(fit, inside, 390), []);
+  assert.equal(headerOverflowProblems([{ sel: '.me', scrollWidth: 301, clientWidth: 300 }], inside, 390).length, 1);
+  assert.equal(headerOverflowProblems(fit, [...inside, { cls: 'admin-link', left: 380, right: 424 }], 390).length, 1);
+  assert.equal(headerOverflowProblems(fit, [{ cls: 'pill', left: -2, right: 100 }], 390).length, 1);
+  assert.ok(headerOverflowProblems([], inside, 390).length > 0);
+  assert.ok(headerOverflowProblems(fit, [], 390).length > 0);
+  assert.ok(headerOverflowProblems([{ sel: '.me', scrollWidth: NaN, clientWidth: NaN }], inside, 390).length > 0);
+  assert.deepEqual(HEADER_BOXES, ['header.mast', 'header.mast .mast-in', 'header.mast .me']);
+  for (const sel of ['.pill', 'a.who-icon', 'a.admin-link', '[data-feedback-entry]', '.brand']) assert.ok(HEADER_ITEMS.includes(sel));
+});
+
+test('run.mjs: 위쪽 바 상태 검사 연결, 장수가 8장이 아니거나 넘치면 실패로 센다', () => {
+  const src = read('scripts/screens/run.mjs');
+  assert.match(src, /await checkHeaderStates\(browser, base, size, headerShots\)/);
+  assert.match(src, /headerShots\.length !== headerWant/);
+  assert.match(src, /SIZES\.length \* HEADER_STATES\.length/);
+  assert.match(src, /check\(\s*problems\.length === 0/);
+  assert.match(src, /headerOverflowProblems\(containers, items, size\.width\)/);
+  assert.match(src, /page\.route\([\s\S]*ME_PATH[\s\S]*JSON\.stringify\(me\)/);
+  // 실패가 하나라도 있으면 종료 코드 1
+  assert.match(src, /if \(failures\.length > 0\) \{[\s\S]*process\.exitCode = 1/);
+  assert.match(src, /위쪽 바 8장\(header-/);
 });
