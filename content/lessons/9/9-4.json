@@ -482,6 +482,8 @@
     "human-check",
     "rollback",
     "usage-limit",
-    "hallucination"
+    "hallucination",
+    "git",
+    "branch"
   ]
 }

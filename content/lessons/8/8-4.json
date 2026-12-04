@@ -501,6 +501,7 @@
     "commit",
     "hosting",
     "file",
-    "coding-agent"
+    "coding-agent",
+    "git"
   ]
 }

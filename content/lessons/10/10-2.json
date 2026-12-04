@@ -480,6 +480,7 @@
     "done-criteria",
     "scope",
     "milestone",
-    "hallucination"
+    "hallucination",
+    "session"
   ]
 }
