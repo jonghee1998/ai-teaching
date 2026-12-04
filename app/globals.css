@@ -5,7 +5,9 @@
   /* 색 */
   --ink: #17202c;
   --text: #2a313c;
-  --sub: #667085;
+  /* sub·faint: 접근성 점검(docs/QUALITY.md)으로 sub를 조금 진하게(#667085→#5f6b7f) 했고,
+     faint는 글자에 쓰지 않아요(대비 2.6:1) — 점·비활성 버튼 같은 꾸밈에만 써요. */
+  --sub: #5f6b7f;
   --faint: #98a1b0;
   --spot: #2f5fd0;
   --spot-soft: #eaf0fc;
@@ -222,7 +224,7 @@ button.feedback {
 .toc .ct,
 .rail h2 {
   font: 700 12px/1 var(--hf);
-  color: var(--faint);
+  color: var(--sub);
   letter-spacing: 0.02em;
   margin: 6px 0 14px;
 }
@@ -241,12 +243,12 @@ button.feedback {
 }
 .toc li b {
   font: 600 13px/1 var(--hf);
-  color: var(--faint);
+  color: var(--sub);
   min-width: 24px;
   font-variant-numeric: tabular-nums;
 }
 .toc li.done {
-  color: var(--faint);
+  color: var(--sub);
 }
 .toc li.done b,
 .toc li.now b {
@@ -379,6 +381,7 @@ button.feedback {
 }
 .btn:disabled {
   background: var(--rule);
+  /* 누를 수 없는 버튼은 대비 기준(WCAG 1.4.3) 밖이라 옅은 색을 그대로 둬요. */
   color: var(--faint);
   cursor: not-allowed;
 }
@@ -434,7 +437,7 @@ button.feedback {
 }
 .modules .num {
   font: 700 14px/1.5 var(--hf);
-  color: var(--faint);
+  color: var(--sub);
   font-variant-numeric: tabular-nums;
 }
 .modules li.open .num {
@@ -469,7 +472,7 @@ button.feedback {
 }
 .modules .soon {
   font-size: 13.5px;
-  color: var(--faint);
+  color: var(--sub);
   white-space: nowrap;
 }
 
@@ -532,6 +535,37 @@ button.feedback {
 }
 .block .hint:last-child {
   margin-bottom: 0;
+}
+/* 소개 페이지(app/about): 한 열 .page·.block을 그대로 쓰고 제목 크기만 맞춰요. */
+.about .block h2,
+.about .block h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 750 19px/1.4 var(--hf);
+  color: var(--ink);
+  margin: 0 0 10px;
+}
+.about .block .hint {
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+.about .block .hint:last-child {
+  margin-bottom: 0;
+}
+.about-sec {
+  font: 750 24px/1.35 var(--hf);
+  color: var(--ink);
+  margin: 40px 0 14px;
+}
+.about .start {
+  margin: 0;
+}
+/* 홈 한 줄 소개 아래 '소개' 링크 */
+.about-link {
+  margin: -18px 0 28px;
 }
 .choices {
   display: grid;
@@ -824,6 +858,10 @@ button.feedback {
   .page h1 {
     font-size: 28px;
   }
+  .about-sec {
+    font-size: 21px;
+    margin-top: 32px;
+  }
   .block {
     padding: 22px 18px;
     box-shadow: none;
@@ -860,7 +898,7 @@ button.feedback {
     display: grid;
     place-items: center;
     font: 600 13px/1 var(--hf);
-    color: var(--faint);
+    color: var(--sub);
   }
   .tabs [aria-current] {
     color: var(--ink);
@@ -948,7 +986,7 @@ button.feedback {
   grid-template-rows: var(--dg-rows);
   padding: 10px 0 10px 20px;
   font: 600 12.5px/1.3 var(--hf);
-  color: var(--faint);
+  color: var(--sub);
 }
 .dg-rows span {
   align-self: start;
@@ -992,7 +1030,7 @@ button.feedback {
   grid-row: var(--dg-at);
   align-self: center;
   font: 700 16px/1 var(--hf);
-  color: var(--faint);
+  color: var(--sub);
 }
 .dg-cell {
   display: grid;
@@ -1117,7 +1155,7 @@ button.feedback {
     padding: 0 6px 2px;
     text-align: center;
     font: 600 12.5px/1.3 var(--hf);
-    color: var(--faint);
+    color: var(--sub);
   }
   .dg-compare .dg-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1445,7 +1483,7 @@ button.feedback {
 }
 .qz-l {
   font: 700 14px var(--hf);
-  color: var(--faint);
+  color: var(--sub);
   width: 18px;
   flex: none;
 }
@@ -1803,7 +1841,7 @@ button.feedback {
   }
   .mtoc-in .ct {
     font: 700 12px/1 var(--hf);
-    color: var(--faint);
+    color: var(--sub);
     margin: 10px 0 6px;
   }
   .mtoc-in ol {
@@ -1821,7 +1859,7 @@ button.feedback {
   }
   .mtoc-in li b {
     font: 600 13px/1 var(--hf);
-    color: var(--faint);
+    color: var(--sub);
     min-width: 24px;
     font-variant-numeric: tabular-nums;
   }
@@ -1966,7 +2004,7 @@ button.feedback {
   background: var(--sheet);
 }
 .field input::placeholder {
-  color: var(--faint);
+  color: var(--sub);
 }
 .field input:focus {
   outline: 2px solid var(--spot);
@@ -1975,7 +2013,7 @@ button.feedback {
 }
 .field small {
   display: block;
-  color: var(--faint);
+  color: var(--sub);
   font-size: 13px;
   line-height: 1.5;
   margin-top: 6px;

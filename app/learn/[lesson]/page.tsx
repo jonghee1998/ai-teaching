@@ -11,6 +11,7 @@ import type { Term } from '../../../lib/glossary';
 import { loadGlossary, loadLessons, loadModules, loadProviders } from '../../../lib/lesson-files';
 import { chapterPosition, lessonNumber, positionLabel } from '../../../lib/lesson-page';
 import { DEFAULT_LEVEL, lessonNeighbors } from '../../../lib/lesson-view';
+import { OG_IMAGE, lessonDescription } from '../../../lib/seo';
 import { SITE_NAME } from '../../../lib/site';
 import { UI_TEXT, chapterLabel } from '../../../lib/ui-text';
 import { displayUnverified } from '../../../lib/unverified';
@@ -35,7 +36,17 @@ export function generateStaticParams(): Params[] {
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { lesson: id } = await params;
   const lesson = loadLessons().find((l) => l.id === id);
-  return { title: lesson ? `${lesson.title} · ${SITE_NAME}` : SITE_NAME };
+  if (!lesson) return {};
+  // 제목은 레이아웃 틀('OO · AI 전문가 교육자료')을 타고, 설명은 3줄 요약 첫 줄이에요.
+  const description = lessonDescription(lesson);
+  const url = `/learn/${lesson.id}`;
+  return {
+    title: lesson.title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: 'article', locale: 'ko_KR', siteName: SITE_NAME, title: `${lesson.title} · ${SITE_NAME}`, description, url, images: [OG_IMAGE] },
+    twitter: { card: 'summary_large_image', title: `${lesson.title} · ${SITE_NAME}`, description, images: [OG_IMAGE] },
+  };
 }
 
 const t = UI_TEXT.lesson;
@@ -54,7 +65,10 @@ function Toc({ lesson, lessons, modules, firstOf }: { lesson: Lesson; lessons: L
             {l.id === lesson.id ? (
               <span aria-current="page">{l.title}</span>
             ) : (
-              <KeepQueryLink href={`/learn/${l.id}`}>{l.title}</KeepQueryLink>
+              // 목차 링크는 미리 받지 않아요(첫 화면 요청 수 — docs/QUALITY.md). 이전·다음 링크는 그대로 미리 받아요.
+              <KeepQueryLink href={`/learn/${l.id}`} prefetch={false}>
+                {l.title}
+              </KeepQueryLink>
             )}
           </TocLesson>
         ))}
@@ -68,7 +82,13 @@ function Toc({ lesson, lessons, modules, firstOf }: { lesson: Lesson; lessons: L
               return (
                 <li key={m.id}>
                   <b>{m.id}</b>
-                  {first ? <KeepQueryLink href={`/learn/${first}`}>{m.title}</KeepQueryLink> : m.title}
+                  {first ? (
+                    <KeepQueryLink href={`/learn/${first}`} prefetch={false}>
+                      {m.title}
+                    </KeepQueryLink>
+                  ) : (
+                    m.title
+                  )}
                 </li>
               );
             })}

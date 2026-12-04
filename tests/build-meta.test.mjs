@@ -1,0 +1,90 @@
+// 빌드 산출물(.next) 확인: 레슨 HTML의 제목·설명·공유 미리보기, sitemap.xml, robots.txt, 공유 그림(PNG).
+// - `npm run test:build`(빌드 뒤 실행, CI 화면 잡의 `npm run screens`가 먼저 부름): 빌드가 없으면 실패해요.
+// - `npm test`: 빌드가 있으면 같이 확인하고, 없으면(CI test 잡은 빌드 전에 돎) 건너뛰어요.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { displayUnverified } from '../lib/unverified.ts';
+
+const root = new URL('../', import.meta.url);
+const APP = new URL('.next/server/app/', root);
+const built = existsSync(new URL('.next/BUILD_ID', root));
+const required = process.env.npm_lifecycle_event === 'test:build';
+const skip = !built && !required ? '빌드 결과(.next)가 없어 건너뜀 — npm run build 뒤 npm run test:build' : false;
+
+const SITE = 'AI 전문가 교육자료';
+const lessons = [];
+for (const dir of readdirSync(new URL('content/lessons/', root)))
+  for (const f of readdirSync(new URL(`content/lessons/${dir}/`, root)))
+    if (f.endsWith('.json')) lessons.push(JSON.parse(readFileSync(new URL(`content/lessons/${dir}/${f}`, root), 'utf8')));
+
+const readApp = (p) => {
+  const u = new URL(p, APP);
+  assert.ok(existsSync(u), `빌드 산출물에 ${p}가 있어야 해요(npm run build를 다시 해요)`);
+  return readFileSync(u, 'utf8');
+};
+const unescape = (s) =>
+  s.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const meta = (html, attr, key) => {
+  const m = html.match(new RegExp(`<meta ${attr}="${key}" content="([^"]*)"`));
+  return m ? unescape(m[1]) : null;
+};
+const TODO = 'TODO(확인 필요)';
+
+test('빌드가 있어요', { skip }, () => {
+  assert.ok(built, '.next/BUILD_ID가 없어요 — 먼저 npm run build');
+});
+
+test('레슨 HTML: 제목 "레슨 · 사이트", 설명은 요약 첫 줄, 공유 미리보기·canonical', { skip }, () => {
+  assert.ok(lessons.length >= 13);
+  for (const l of lessons) {
+    const html = readApp(`learn/${l.id}.html`);
+    const title = `${l.title} · ${SITE}`;
+    assert.ok(html.includes(`<title>${title}</title>`) || unescape(html).includes(`<title>${title}</title>`), `${l.id} 제목`);
+    const desc = meta(html, 'name', 'description');
+    assert.equal(desc, displayUnverified(l.summary[0]).text, `${l.id} 설명은 요약 첫 줄`);
+    assert.ok(desc.length > 0 && !desc.includes(TODO), `${l.id} 설명에 확인 표시가 남지 않아요`);
+    assert.equal(meta(html, 'property', 'og:title'), title, `${l.id} og:title`);
+    assert.equal(meta(html, 'property', 'og:description'), desc, `${l.id} og:description`);
+    assert.equal(meta(html, 'property', 'og:type'), 'article');
+    assert.match(meta(html, 'property', 'og:image') ?? '', /\/opengraph-image/, `${l.id} og:image`);
+    assert.match(meta(html, 'property', 'og:url') ?? '', new RegExp(`/learn/${l.id}$`));
+    assert.equal(meta(html, 'name', 'twitter:card'), 'summary_large_image');
+    assert.match(html, new RegExp(`<link rel="canonical" href="[^"]*/learn/${l.id}"`));
+  }
+});
+
+test('홈·소개 HTML: 기본 제목·틀 제목, 사이트 설명, 공유 그림', { skip }, () => {
+  const home = readApp('index.html');
+  assert.ok(home.includes(`<title>${SITE}</title>`));
+  assert.ok((meta(home, 'name', 'description') ?? '').length > 0);
+  assert.match(meta(home, 'property', 'og:image') ?? '', /\/opengraph-image/);
+  assert.equal(meta(home, 'property', 'og:site_name'), SITE);
+  const about = readApp('about.html');
+  assert.ok(about.includes(`<title>이 사이트 소개 · ${SITE}</title>`));
+});
+
+test('sitemap.xml: 공개 페이지와 모든 레슨, 계정·관리자·API 없음', { skip }, () => {
+  const xml = readApp('sitemap.xml.body');
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+  for (const p of ['/', '/about', '/start', '/privacy', '/terms']) assert.ok(locs.includes(p), p);
+  for (const l of lessons) assert.ok(locs.includes(`/learn/${l.id}`), l.id);
+  assert.equal(locs.length, 5 + lessons.length);
+  for (const p of locs) assert.doesNotMatch(p, /^\/(admin|me|api|login|signup|recover)(\/|$)/, p);
+});
+
+test('robots.txt: 관리자·내 정보·API 제외, 사이트맵 주소', { skip }, () => {
+  const txt = readApp('robots.txt.body');
+  for (const p of ['/admin', '/me', '/api/']) assert.match(txt, new RegExp(`^Disallow: ${p.replace('/', '\\/')}$`, 'm'), p);
+  assert.match(txt, /^User-Agent: \*$/m);
+  assert.match(txt, /^Sitemap: https?:\/\/[^\s]+\/sitemap\.xml$/m);
+});
+
+test('공유 그림: 1200×630 PNG로 미리 만들어져 있어요', { skip }, () => {
+  const u = new URL('opengraph-image.body', APP);
+  assert.ok(existsSync(u), 'opengraph-image.body');
+  const png = readFileSync(u);
+  assert.deepEqual([...png.subarray(1, 4)].map((c) => String.fromCharCode(c)).join(''), 'PNG');
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+});
