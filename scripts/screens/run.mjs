@@ -491,7 +491,8 @@ async function checkLongName(context, base, size) {
     const label = `${size.name} ${path} (긴 이름 로그인)`;
     console.log(`\n${label}`);
     await page.goto(base + path, { waitUntil: 'networkidle' });
-    const who = page.locator('header.mast a.who[href="/me"]').first();
+    // 데스크톱은 이름 글자(a.who), 모바일은 사람 아이콘(a.who-icon, 접근 이름 '내 정보 (이름)')이 보여요.
+    const who = page.locator('header.mast a.who[href="/me"]:visible, header.mast a.who-icon[href="/me"]:visible').first();
     let shown = false;
     try {
       await who.waitFor({ state: 'visible', timeout: WAIT_MS });
@@ -499,14 +500,16 @@ async function checkLongName(context, base, size) {
     } catch {
       /* 없음 */
     }
-    check(shown, `${label}: 상단 바 '${name} 님' 링크 보임`);
+    check(shown, `${label}: 상단 바 '${name} 님'(모바일은 내 정보 아이콘) 링크 보임`);
     await noHorizontalScroll(page, size, label);
     const viewport = Math.min(page.viewportSize()?.width ?? NaN, size.width);
-    const boxes = await page.locator('header.mast .brand, header.mast .me .pill, header.mast a.who').evaluateAll((els) =>
-      els.map((el) => {
-        const r = el.getBoundingClientRect();
-        return { cls: el.className, left: r.left, right: r.right };
-      }),
+    const boxes = await page.locator('header.mast .brand, header.mast .me .pill, header.mast a.who, header.mast a.who-icon').evaluateAll((els) =>
+      els
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { cls: el.className, left: r.left, right: r.right, w: r.width };
+        })
+        .filter((b) => b.w > 0),
     );
     const outside = boxes.filter((b) => !boxInside(b, viewport));
     check(boxes.length === 3 && outside.length === 0, `${label}: 상단 바 항목이 화면 안 (${boxes.length}개, 넘침 ${outside.map((b) => `${b.cls}→${Math.round(b.right)}px`).join(', ') || '없음'})`);
@@ -515,7 +518,7 @@ async function checkLongName(context, base, size) {
   await page.close();
 }
 
-// '내 AI' 시트: 공유 쿼리가 있는 레슨 주소에서 '바꾸기'로 열고 Esc·포커스 복귀·Tab 가두기를 본 뒤,
+// '내 AI' 시트: 공유 쿼리가 있는 레슨 주소에서 '바꾸기'(모바일은 알약)로 열고 Esc·포커스 복귀·Tab 가두기를 본 뒤,
 // AI 빼기·더하기·요금제·수준을 바꿔 저장 → 주소에서 level·ai가 빠지고 본문·알약에 바로 반영, 새로 고쳐도 유지,
 // 다음 레슨 링크에 옛 쿼리 없음. 로그인 전(브라우저 저장)과 로그인 상태(세션 티켓 PUT, 가짜 응답) 둘 다 확인해요.
 // 로그인 전 저장은 profile GET 401(로그인 전이라는 정상 신호)이 콘솔에 찍혀서 이 페이지의 콘솔은 검사하지 않아요.
@@ -537,9 +540,12 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await page.reload({ waitUntil: 'networkidle' });
     check(await ledeShows(page, ledes[f.startLevel]), `${label}: 공유 쿼리(${f.startLevel}) 본문 보임`);
 
+    // 데스크톱은 '바꾸기' 글자 버튼, 모바일은 '바꾸기'를 숨기고 알약(접근 이름 '내 AI 바꾸기')으로 열어요.
+    const desktop = size.name === 'desktop';
     const change = page.locator('header.mast button.textbtn.change');
-    check(await change.isVisible(), `${label}: 상단 '바꾸기' 버튼이 보임`);
-    await change.click();
+    check((await change.isVisible()) === desktop, `${label}: 상단 '바꾸기' 버튼이 ${desktop ? '보임' : '숨겨짐'}`);
+    const opener = desktop ? change : page.locator('header.mast button.pill');
+    await opener.click();
     await dialog.waitFor({ state: 'visible', timeout: WAIT_MS });
     const first = await active();
     check(!!first?.inSheet, `${label}: 열면 포커스가 시트 안 (${first?.id || first?.cls})`);
@@ -564,7 +570,7 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached', timeout: WAIT_MS });
     const back = await active();
-    check(back?.cls.includes('change'), `${label}: Esc로 닫으면 '바꾸기'로 포커스 복귀 (${back?.cls})`);
+    check(back?.cls.includes(desktop ? 'change' : 'pill'), `${label}: Esc로 닫으면 연 버튼으로 포커스 복귀 (${back?.cls})`);
 
     // 알약으로 다시 열어 바꾸고 저장
     await page.locator('header.mast button.pill').click();
@@ -617,7 +623,7 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await fakeAccountProgress(page2);
     await page2.goto(base + f.from, { waitUntil: 'networkidle' });
     await page2.evaluate(() => localStorage.removeItem('ait:profile'));
-    await page2.locator('header.mast button.textbtn.change').click();
+    await page2.locator(size.name === 'desktop' ? 'header.mast button.textbtn.change' : 'header.mast button.pill').click();
     const d2 = page2.locator('[role="dialog"]#my-ai-sheet');
     await d2.waitFor({ state: 'visible', timeout: WAIT_MS });
     await d2.locator('input[name="sheet-level"][value="intermediate"]').evaluate((el) => el.closest('label').click());
@@ -848,7 +854,7 @@ async function checkFeedbackEntries(browser, base, size, shots) {
       await page.goto(base + p.path, { waitUntil: 'networkidle' });
       const visible = await visibleFeedbackEntries(page);
       check(feedbackEntryOk(visible, want), `${label}: 보이는 진입점 하나(${want}) (${JSON.stringify(visible)})`);
-      const boxes = await page.locator('header.mast .brand, header.mast .me .pill, header.mast .me .change, header.mast [data-feedback-entry], header.mast a.who').evaluateAll((els) =>
+      const boxes = await page.locator('header.mast .brand, header.mast .me .pill, header.mast .me .change, header.mast [data-feedback-entry], header.mast a.who, header.mast a.who-icon, header.mast a.admin-link').evaluateAll((els) =>
         els
           .map((el) => {
             const r = el.getBoundingClientRect();
