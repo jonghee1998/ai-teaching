@@ -346,7 +346,7 @@ test('시트: 저장값 읽기가 끝나기 전에는 편집 칸을 만들지 �
 test('알약·바꾸기: 같은 시트를 열고, 닫히면 연 버튼으로 포커스, 저장 뒤 주소의 level·ai를 router.replace로 지움', () => {
   assert.match(CONTROL, /onClick=\{\(\) => openFrom\(pillRef\.current\)\}/);
   assert.match(CONTROL, /onClick=\{\(\) => openFrom\(changeRef\.current\)\}/);
-  assert.match(CONTROL, /if \(wasOpen\.current && !open\) openerRef\.current\?\.focus\(\)/);
+  assert.match(CONTROL, /if \(wasOpen\.current && !open\) returnFocus\(\[openerRef\.current, pillRef\.current, changeRef\.current\]\)/);
   assert.match(CONTROL, /createPortal\(/);
   assert.match(CONTROL, /save=\{settings\.store\.save\}/);
   assert.match(CONTROL, /if \(hasSettingsQuery\(search\)\) \{\s*router\.replace\(`\$\{pathname\}\$\{withoutSettingsQuery\(search\)\}/);
