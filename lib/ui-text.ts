@@ -198,7 +198,21 @@ export const UI_TEXT = {
       intermediate: { label: '보통', who: 'AI를 일이나 공부에 자주 쓰고, 질문 요령도 알아요.' },
       advanced: { label: '숙련자', who: '코딩 에이전트나 자동화를 써 봤거나, 개발해 본 적이 있어요.' },
     },
-    unsure: { label: '잘 모르겠어요', who: '헷갈리면 일단 왕초보로 시작해요. 나중에 바꿀 수 있어요.' },
+    unsure: { label: '잘 모르겠어요', who: '다섯 문제를 풀면 알맞은 수준을 추천해 드려요. 나중에 바꿀 수 있어요.' },
+    /** 수준 진단('잘 모르겠어요'를 고르면 열려요 — app/start/DiagnosisPanel.tsx) */
+    diagnosis: {
+      title: '다섯 문제로 수준 찾기',
+      hint: '아는 만큼만 골라요. 틀려도 괜찮아요. 고르면 바로 정답과 해설이 나와요.',
+      progress: '문제를 다 풀면 추천 수준이 나와요.',
+      recommendLead: '추천 수준은',
+      recommendTail: '이에요.',
+      recommendTag: '추천',
+      pickHint: '추천은 참고예요. 다른 수준이 더 맞을 것 같으면 골라서 정해도 돼요.',
+      confirm: '이 수준으로 정해요',
+      confirmed: '수준을 정했어요. 아래에서 쓰는 AI를 고르면 시작할 수 있어요.',
+      retry: '처음부터 다시 풀어요',
+      needConfirm: '진단을 마치고 수준을 정하면 시작할 수 있어요.',
+    },
     /** AI 선택지 표시 이름. 순서는 AI_IDS와 같아요. */
     ais: {
       chatgpt: 'ChatGPT',

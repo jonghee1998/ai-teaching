@@ -641,6 +641,92 @@ button {
   color: var(--sub);
 }
 
+/* 수준 진단('잘 모르겠어요' → DiagnosisPanel). 문제·보기는 확인 문제(.qz)와 같은 모양이에요. */
+.dx {
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px solid var(--rule);
+}
+.dx h3 {
+  font: 750 17px/1.4 var(--hf);
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+.dx .qz {
+  margin: 0 0 24px;
+}
+.dx p.qz-q {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.7;
+}
+.dx .qz-q b {
+  line-height: 1.7;
+}
+.dx .qz-c {
+  font-size: 15.5px;
+}
+.dx .qz-why p {
+  margin: 12px 0 0;
+  padding: 14px 18px;
+  border-radius: var(--r-box);
+  background: var(--ground);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.block .dx-progress {
+  margin: 0;
+}
+.dx-result {
+  padding: 18px 20px;
+  border-radius: var(--r-box);
+  background: var(--spot-soft);
+}
+.dx-score {
+  margin: 0 0 6px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text);
+}
+.dx-score b {
+  color: var(--ink);
+}
+.block .dx-result .hint {
+  margin-bottom: 12px;
+}
+.dx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 16px;
+}
+.dx-actions .btn {
+  padding: 10px 16px;
+  font-size: 15px;
+}
+.dx-ok {
+  margin: 0;
+  color: var(--ok);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.dx-retry {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: 600 14.5px var(--bf);
+  color: var(--spot);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
 /* ── 하단 탭(모바일) ── */
 .tabs {
   display: none;
