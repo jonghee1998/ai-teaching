@@ -7,6 +7,7 @@ _마지막 갱신: 2026-12-04 (#45 Step 6: 내 정보 화면·계정 공개 전 
 - 2단계 완료: #19 → PR #29(7스텝, 1~3모듈 13레슨·용어사전·요금제·검사기). Codex 한도로 Step 5~7은 Opus 대체 검수. 말투 정리 #30 → PR #33 반영(tests/tone.test.mjs).
 - 3단계 완료: #34 → PR #42. TODO 표시 정리 #44 → PR #51.
 - 4단계 진행 중: 4a 계정 #45(6스텝). 다음 4b(docs/plans/04b-learning.md) → 4c(04c-feedback-admin.md). CI에 db 잡 추가(PR, db/migrations 있을 때 실행).
+- 2026-12-04 run #62(7스텝): 7~10모듈 18레슨(7-1~7-6·8-1~8-4·9-1~9-4·10-1~10-4) 반영, 모두 무료 실습(minPlan free·paidOnly 없음), 제품 주장은 근거 E1~E8만(남은 TODO 0), 용어 git·session·branch 추가, 화면 검사 A·B 통과. 4~6모듈 레슨 파일이 없어 홈·이전/다음에서 3-5 다음이 7-1로 이어짐(알려진 상태). 9모듈 홈 안내에서 ChatGPT·Codex 서브에이전트 사례는 근거 확인 전까지 뺌(Codex 요금제·동작 미확인).
 - 참고: plan-review는 concurrency 그룹 orch-usage라 동시에 계획 두 개를 올리면 대기 중인 감사가 취소됨 → 본문을 조금 고쳐 다시 걸기.
 - 다음 초안: `docs/plans/03-design.md`(A5 시안·아이콘 도식으로 화면). 4단계 계획은 아직 없음(메모는 docs/plans/README.md).
 
