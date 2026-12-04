@@ -16,8 +16,10 @@ import {
   ME_PATH,
   OVERFLOW_PROBE,
   PAGES,
+  SHEET_FLOW,
   SIZES,
   boxInside,
+  sheetPlacement,
   documentWidth,
   expectedDirection,
   expectedPracticeBlocks,
@@ -371,6 +373,8 @@ async function checkLongName(context, base, size) {
   await page.route((url) => url.pathname === ME_PATH, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LONG_NAME_ME) }),
   );
+  // 로그인 상태면 '내 AI' 저장값을 계정에서 읽어요(GET /api/me/profile) — 같은 가짜 로그인으로 돌려줘요.
+  await fakeLoggedInProfile(page);
   const name = LONG_NAME_ME.user.displayName;
   for (const path of LONG_NAME_PAGES) {
     const label = `${size.name} ${path} (긴 이름 로그인)`;
@@ -398,6 +402,129 @@ async function checkLongName(context, base, size) {
   }
   check(errors.length === 0, `${size.name} 긴 이름 로그인: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
   await page.close();
+}
+
+// '내 AI' 시트: 공유 쿼리가 있는 레슨 주소에서 '바꾸기'로 열고 Esc·포커스 복귀·Tab 가두기를 본 뒤,
+// AI 빼기·더하기·요금제·수준을 바꿔 저장 → 주소에서 level·ai가 빠지고 본문·알약에 바로 반영, 새로 고쳐도 유지,
+// 다음 레슨 링크에 옛 쿼리 없음. 로그인 전(브라우저 저장)과 로그인 상태(세션 티켓 PUT, 가짜 응답) 둘 다 확인해요.
+// 로그인 전 저장은 profile GET 401(로그인 전이라는 정상 신호)이 콘솔에 찍혀서 이 페이지의 콘솔은 검사하지 않아요.
+// 시트를 연 모습을 크기마다 한 장(sheet) 찍어요(PAGES 장수와 따로).
+async function checkSheetFlow(context, base, size, sheetShots) {
+  const f = SHEET_FLOW;
+  const label = `${size.name} 내 AI 시트`;
+  console.log(`\n${label}`);
+  const page = await context.newPage();
+  const ledes = expectedLedes(readLesson(f.lesson));
+  const active = () => page.evaluate(() => {
+    const el = document.activeElement;
+    return el ? { cls: el.className || '', id: el.id || '', text: (el.textContent || '').trim(), inSheet: !!el.closest('[role="dialog"]') } : null;
+  });
+  const dialog = page.locator('[role="dialog"]#my-ai-sheet');
+  try {
+    await page.goto(base + f.from, { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.removeItem('ait:profile'));
+    await page.reload({ waitUntil: 'networkidle' });
+    check(await ledeShows(page, ledes[f.startLevel]), `${label}: 공유 쿼리(${f.startLevel}) 본문 보임`);
+
+    const change = page.locator('header.mast button.textbtn.change');
+    check(await change.isVisible(), `${label}: 상단 '바꾸기' 버튼이 보임`);
+    await change.click();
+    await dialog.waitFor({ state: 'visible', timeout: WAIT_MS });
+    const first = await active();
+    check(!!first?.inSheet, `${label}: 열면 포커스가 시트 안 (${first?.id || first?.cls})`);
+    await noHorizontalScroll(page, size, `${label}(열림)`);
+    await page.waitForTimeout(300); // 여는 움직임(0.2초)이 끝난 뒤 재고 찍어요
+    const r = await dialog.boundingBox();
+    const box = r ? { left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height, width: r.width } : null;
+    const vp = { width: Math.min(page.viewportSize()?.width ?? NaN, size.width), height: size.height };
+    check(sheetPlacement(box, vp, size.name), `${label}: ${size.name === 'desktop' ? '오른쪽' : '아래'} 시트 자리 (${JSON.stringify(box)})`);
+    const file = join(OUT, shotName(size.name, f.slug));
+    await page.screenshot({ path: file });
+    sheetShots.push(file);
+
+    // Tab 가두기: 제목에서 Shift+Tab → 마지막(취소), 거기서 Tab → 처음(닫기)
+    await page.keyboard.press('Shift+Tab');
+    const last = await active();
+    check(!!last?.inSheet && last.text === '취소', `${label}: Shift+Tab은 시트 마지막 칸(취소)으로 (${last?.text})`);
+    await page.keyboard.press('Tab');
+    const wrap = await active();
+    check(!!wrap?.inSheet && wrap.cls.includes('aisheet-close'), `${label}: 끝에서 Tab은 시트 처음 칸(닫기)으로 (${wrap?.cls})`);
+
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached', timeout: WAIT_MS });
+    const back = await active();
+    check(back?.cls.includes('change'), `${label}: Esc로 닫으면 '바꾸기'로 포커스 복귀 (${back?.cls})`);
+
+    // 알약으로 다시 열어 바꾸고 저장
+    await page.locator('header.mast button.pill').click();
+    await dialog.waitFor({ state: 'visible', timeout: WAIT_MS });
+    await dialog.locator(`[data-ai="${f.remove}"] button.aisheet-x`).click();
+    await dialog.locator('button.sheet-add').click();
+    await dialog.locator(`button[data-add="${f.add}"]`).click();
+    await dialog.locator(`input[name="sheet-plan-${f.add}"][value="${f.addPlan}"]`).evaluate((el) => el.closest('label').click());
+    await dialog.locator(`input[name="sheet-level"][value="${f.saveLevel}"]`).evaluate((el) => el.closest('label').click());
+    await dialog.locator('.aisheet-foot button.btn:not(.outline)').click();
+    await dialog.waitFor({ state: 'detached', timeout: WAIT_MS });
+    await page.waitForURL((u) => !u.searchParams.has('level') && !u.searchParams.has('ai'), { timeout: WAIT_MS });
+    check(true, `${label}: 저장 뒤 주소에서 level·ai가 빠짐 (${page.url().replace(base, '')})`);
+    check(await ledeShows(page, ledes[f.saveLevel]), `${label}: 저장한 수준(${f.saveLevel}) 본문이 바로 보임`);
+    const pillText = await page.locator('header.mast button.pill').innerText();
+    check(pillText.includes('ChatGPT') && !pillText.includes('Claude'), `${label}: 알약에 저장한 AI (${pillText.trim()})`);
+    const focused = await active();
+    check(focused?.cls.includes('pill'), `${label}: 저장해 닫으면 연 알약으로 포커스 복귀 (${focused?.cls})`);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ait:profile') || 'null'));
+    check(saved?.level === f.saveLevel && saved?.ais?.[0]?.ai === f.add, `${label}: 로그인 전이면 브라우저(ait:profile)에 저장`);
+    const nextHref = await page.locator('nav.next a.go').getAttribute('href');
+    check(nextHref === f.next, `${label}: 다음 레슨 링크에 옛 쿼리 없음 (${nextHref})`);
+
+    await page.reload({ waitUntil: 'networkidle' });
+    check(await ledeShows(page, ledes[f.saveLevel]), `${label}: 새로 고쳐도 저장한 수준 유지`);
+    const pillAfter = await page.locator('header.mast button.pill').innerText();
+    check(pillAfter.includes('ChatGPT'), `${label}: 새로 고쳐도 알약 유지 (${pillAfter.trim()})`);
+
+    // 공유 링크가 저장값보다 먼저: 쿼리로 열면 쿼리 값
+    await page.goto(base + f.from, { waitUntil: 'networkidle' });
+    check(await ledeShows(page, ledes[f.startLevel]), `${label}: 저장값이 있어도 공유 쿼리가 먼저`);
+  } catch (err) {
+    fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+  } finally {
+    await page.close();
+  }
+
+  // 로그인 상태(가짜 응답): 세션 티켓을 붙여 PUT /api/me/profile, 브라우저에는 쓰지 않음
+  const page2 = await context.newPage();
+  const label2 = `${size.name} 내 AI 시트(로그인)`;
+  const errors = [];
+  page2.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  try {
+    await page2.route((url) => url.pathname === ME_PATH, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LONG_NAME_ME) }),
+    );
+    const puts = await fakeLoggedInProfile(page2);
+    await page2.goto(base + f.from, { waitUntil: 'networkidle' });
+    await page2.evaluate(() => localStorage.removeItem('ait:profile'));
+    await page2.locator('header.mast button.textbtn.change').click();
+    const d2 = page2.locator('[role="dialog"]#my-ai-sheet');
+    await d2.waitFor({ state: 'visible', timeout: WAIT_MS });
+    await d2.locator('input[name="sheet-level"][value="intermediate"]').evaluate((el) => el.closest('label').click());
+    await d2.locator('.aisheet-foot button.btn:not(.outline)').click();
+    await d2.waitFor({ state: 'detached', timeout: WAIT_MS });
+    await page2.waitForURL((u) => !u.searchParams.has('level'), { timeout: WAIT_MS });
+    check(
+      puts.length === 1 && puts[0].ticket === FAKE_TICKET && puts[0].profile?.level === 'intermediate' && puts[0].profile?.ais?.[0]?.ai === 'claude',
+      `${label2}: 세션 티켓과 함께 PUT /api/me/profile (${puts.length}번)`,
+    );
+    const local = await page2.evaluate(() => localStorage.getItem('ait:profile'));
+    check(local === null, `${label2}: 브라우저에는 쓰지 않음`);
+    check(await ledeShows(page2, ledes.intermediate), `${label2}: 저장한 수준 본문이 바로 보임`);
+    check(errors.length === 0, `${label2}: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
+  } catch (err) {
+    fail(`${label2}: 확인 실패 (${err?.message ?? err})`);
+  } finally {
+    await page2.close();
+  }
 }
 
 // 로그인이 필요한 화면(/me)에 비로그인으로 가면 로그인 화면으로 옮겨지는지 확인해요.
@@ -510,6 +637,7 @@ async function main() {
 
   let browser;
   const saved = [];
+  const sheetShots = [];
   try {
     await waitReady(base, server);
     browser = await chromium.launch();
@@ -554,6 +682,7 @@ async function main() {
         check(consoleErrors.length === 0, `${label}: 콘솔 오류 없음${consoleErrors.length ? ` (${consoleErrors.slice(0, 3).join(' | ')})` : ''}`);
       }
       await checkLongName(context, base, size);
+      await checkSheetFlow(context, base, size, sheetShots);
       await checkLoginRedirects(context, base, size);
       console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
       await checkAllLessons(page, base, size.name);
@@ -568,6 +697,8 @@ async function main() {
 
   console.log(`\n저장한 스크린샷 ${saved.length}장 → ${OUT}`);
   if (saved.length !== SIZES.length * PAGES.length) fail(`스크린샷 ${SIZES.length * PAGES.length}장이어야 해요(${saved.length}장)`);
+  console.log(`'내 AI' 시트 스크린샷 ${sheetShots.length}장`);
+  if (sheetShots.length !== SIZES.length) fail(`시트 스크린샷 ${SIZES.length}장이어야 해요(${sheetShots.length}장)`);
   if (failures.length > 0) {
     console.log(`\n실패 ${failures.length}개:`);
     for (const f of failures) console.log(`  - ${f}`);

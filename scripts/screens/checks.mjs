@@ -79,6 +79,36 @@ export const LONG_NAME_ME = { user: { loginId: 'sample01', displayName: '가나�
 /** 페이지에서 이 경로로 로그인 상태(긴 이름)의 상단 바를 확인해요. */
 export const LONG_NAME_PAGES = ['/', '/learn/1-3?level=beginner&ai=chatgpt:free'];
 
+/**
+ * '내 AI' 시트 흐름 검사(캡처는 PAGES 장수와 따로 sheet 한 장씩).
+ * 공유 쿼리가 있는 레슨 주소에서 시트로 저장하면 주소에서 쿼리가 빠지고 저장값이 보여야 해요.
+ * 시작 쿼리(advanced·Claude Pro)와 다른 값(beginner·ChatGPT 무료)으로 바꿔 저장해요.
+ */
+export const SHEET_FLOW = {
+  slug: 'sheet',
+  lesson: '1-3',
+  from: '/learn/1-3?level=advanced&ai=claude:pro',
+  startLevel: 'advanced',
+  saveLevel: 'beginner',
+  remove: 'claude',
+  add: 'chatgpt',
+  addPlan: 'free',
+  next: '/learn/1-4',
+};
+
+/**
+ * 시트 상자가 크기별 자리에 있는지: 데스크톱은 오른쪽 끝에 붙은 세로 패널(화면보다 좁음),
+ * 모바일은 화면 아래에 붙고 폭을 다 쓰는 패널. viewport는 { width, height }.
+ */
+export function sheetPlacement(box, viewport, sizeName) {
+  if (!box || !viewport) return false;
+  const near = (a, b) => Math.abs(a - b) <= 2;
+  if (sizeName === 'desktop') {
+    return near(box.right, viewport.width) && near(box.top, 0) && near(box.bottom, viewport.height) && box.width < viewport.width / 2;
+  }
+  return near(box.left, 0) && near(box.right, viewport.width) && near(box.bottom, viewport.height) && box.top > 0;
+}
+
 /** 상단 바 항목 상자가 화면 폭 안에 들어오는지 */
 export function boxInside(box, viewportWidth) {
   return !!box && Number.isFinite(box.left) && Number.isFinite(box.right) && box.left >= 0 && box.right <= viewportWidth;
