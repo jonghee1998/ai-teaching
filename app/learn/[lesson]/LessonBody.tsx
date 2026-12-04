@@ -8,6 +8,7 @@ import type { Profile, Providers } from '../../../lib/providers';
 import { practiceNoteReasons } from '../../../lib/practice-note';
 import { UI_TEXT } from '../../../lib/ui-text';
 import { displayUnverified } from '../../../lib/unverified';
+import { quizKey } from '../../../lib/lesson-progress';
 import { Quiz } from './Quiz';
 
 // 레슨 본문 중 수준·내 AI에 따라 바뀌는 부분(훅 없음).
@@ -154,6 +155,7 @@ export function LessonBody({ lesson, level, profile, providers, diagram, summary
           <small>{t.quizCount}</small>
         </div>
         <Quiz
+          key={quizKey(lesson.id, level)}
           lessonId={lesson.id}
           level={level}
           save={live}

@@ -731,6 +731,84 @@ async function checkLessonProgress(browser, base, size) {
   }
 }
 
+// 퀴즈 초기화(실제 컴포넌트): 수준 A에서 세 답 → 한 번 저장, '내 AI' 시트로 B로 바꿨다가 답 없이 A로 돌아오면
+// 고른 답·해설이 비어 있고 추가 저장이 없어요. 다시 세 답을 고르면 새 시도(새 clientId)로 한 번 저장해요.
+async function checkQuizReset(browser, base, size) {
+  const f = LESSON_PROGRESS_FLOW;
+  const label = `${size.name} 퀴즈 초기화`;
+  console.log(`\n${label}`);
+  const context = await browser.newContext(contextOptions(size));
+  const page = await context.newPage();
+  const quizLen = () => page.evaluate(() => (JSON.parse(localStorage.getItem('ait:quiz') || '[]')).length);
+  const waitQuizLen = async (n) => {
+    try {
+      await page.waitForFunction((k) => (JSON.parse(localStorage.getItem('ait:quiz') || '[]')).length === k, n, { timeout: WAIT_MS });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const lesson = readLesson(f.lesson);
+  const ledes = expectedLedes(lesson);
+  const qs = page.locator('section.quiz .qz');
+  const answerAll = async (level) => {
+    const quiz = lesson.byLevel[level].quiz;
+    for (let i = 0; i < quiz.length; i++) await qs.nth(i).locator('button.qz-c').nth(quiz[i].answer).click();
+  };
+  const switchLevel = async (level) => {
+    await page.locator('header.mast button.textbtn.change').click();
+    const dialog = page.locator('[role="dialog"]#my-ai-sheet');
+    await dialog.waitFor({ state: 'visible', timeout: WAIT_MS });
+    await dialog.locator(`input[name="sheet-level"][value="${level}"]`).evaluate((el) => el.closest('label').click());
+    await dialog.locator('.aisheet-foot button.btn:not(.outline)').click();
+    await dialog.waitFor({ state: 'detached', timeout: WAIT_MS });
+    await page.waitForFunction(
+      ({ lv }) => (JSON.parse(localStorage.getItem('ait:profile') || 'null') || {}).level === lv,
+      { lv: level },
+      { timeout: WAIT_MS },
+    );
+  };
+  try {
+    await page.goto(base + f.path, { waitUntil: 'networkidle' });
+    await page.evaluate((p) => {
+      localStorage.setItem('ait:profile', JSON.stringify(p));
+      localStorage.removeItem('ait:quiz');
+    }, HOME_PROGRESS.saved);
+    await page.reload({ waitUntil: 'networkidle' });
+    const A = HOME_PROGRESS.saved.level;
+    const B = A === 'beginner0' ? 'beginner' : 'beginner0';
+    check(await ledeShows(page, ledes[A]), `${label}: 저장한 수준(${A}) 본문`);
+
+    await answerAll(A);
+    check(await waitQuizLen(1), `${label}: ${A}에서 세 답 → 한 번 저장`);
+    const firstId = (await page.evaluate(() => JSON.parse(localStorage.getItem('ait:quiz') || '[]')))[0]?.clientId;
+
+    await switchLevel(B);
+    check(await ledeShows(page, ledes[B]), `${label}: ${B}로 바꾸면 그 본문`);
+    check((await page.locator('section.quiz .qz-why').count()) === 0, `${label}: ${B}에서 해설 없음(답 초기화)`);
+
+    await switchLevel(A);
+    check(await ledeShows(page, ledes[A]), `${label}: ${A}로 돌아옴`);
+    await page.waitForTimeout(800); // 잘못된 자동 저장이 있으면 이 사이에 들어와요
+    const pressed = await page.locator('section.quiz button.qz-c[aria-pressed="true"]').count();
+    const whys = await page.locator('section.quiz .qz-why').count();
+    check(pressed === 0 && whys === 0, `${label}: 답 없이 ${A}로 돌아오면 고른 답·해설이 비어 있음 (고름 ${pressed}, 해설 ${whys})`);
+    check((await quizLen()) === 1, `${label}: 돌아와도 추가 저장 없음 (${await quizLen()}개)`);
+    check(!(await page.locator('.qz-score').innerText()).includes('맞혔어요'), `${label}: 점수 안내도 비어 있음`);
+
+    await answerAll(A);
+    check(await waitQuizLen(2), `${label}: 다시 세 답 → 새 시도로 한 번 더 저장`);
+    const ids = (await page.evaluate(() => JSON.parse(localStorage.getItem('ait:quiz') || '[]'))).map((q) => q.clientId);
+    check(ids.length === 2 && ids[0] === firstId && ids[1] !== firstId, `${label}: 새 시도는 새 clientId`);
+    await page.waitForTimeout(500);
+    check((await quizLen()) === 2, `${label}: 재렌더로 다시 저장되지 않음`);
+  } catch (err) {
+    fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+  } finally {
+    await context.close();
+  }
+}
+
 // 로그인이 필요한 화면(/me)에 비로그인으로 가면 로그인 화면으로 옮겨지는지 확인해요.
 // 캡처는 하지 않아요(스크린샷 장수 SIZES.length × PAGES.length에 들어가지 않음).
 async function checkLoginRedirects(context, base, size) {
@@ -890,6 +968,7 @@ async function main() {
       await checkSheetFlow(context, base, size, sheetShots);
       await checkHomeProgress(browser, base, size, homeShots);
       await checkLessonProgress(browser, base, size);
+      await checkQuizReset(browser, base, size);
       await checkLoginRedirects(context, base, size);
       console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
       await checkAllLessons(page, base, size.name);

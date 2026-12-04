@@ -188,8 +188,10 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
         return settle(out);
       }
       browser().markDone(lessonId);
-      set({ ...snap, progress: browser().readProgress() });
-      return 'browser';
+      const progress = browser().readProgress();
+      set({ ...snap, progress });
+      // 저장이 막혔거나(접근 차단·용량 초과) 다시 읽은 기록에 끝낸 시각이 없으면 실패예요: '다 봤어요'를 다시 누를 수 있게 해요.
+      return progress[lessonId]?.doneAt ? 'browser' : 'failed';
     },
     /** 퀴즈 결과를 저장해요(같은 clientId는 서버·브라우저 모두 한 번만 들어가요). */
     async addQuiz(result: QuizResult): Promise<WriteResult> {

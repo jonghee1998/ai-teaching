@@ -271,12 +271,55 @@ test('진도 저장소: 로그인 전이면 /api/me/* 없이 브라우저에 see
   assert.deepEqual([...new Set(f.calls.map((c) => c.url))], ['/api/auth/me']);
 });
 
+// '다 봤어요' 버튼 흐름을 LessonEnd와 같은 순서로: doneStep → markDone → 'failed'면 doneFailed로 풀기
+async function pressDone(store, tracker, lessonId) {
+  const r = doneStep(tracker, { type: 'button' });
+  if (!r.record) return { state: r.state, sent: false, result: null };
+  const result = await store.markDone(lessonId).catch(() => 'failed');
+  return { state: shouldRetryDone(result) ? doneFailed(r.state) : r.state, sent: true, result };
+}
+
+for (const mode of ['blocked', 'full']) {
+  test(`진도 저장소(로그인 전): 저장소 ${mode === 'blocked' ? '접근 차단' : 'setItem 실패(용량 초과)'}이면 done은 'failed', 저장 가능해지면 같은 버튼으로 기록`, async () => {
+    const mem = memStorage();
+    let broken = true;
+    const storage = {
+      getItem: (k) => {
+        if (broken && mode === 'blocked') throw new Error('SecurityError');
+        return mem.getItem(k);
+      },
+      setItem: (k, v) => {
+        if (broken) throw new Error(mode === 'blocked' ? 'SecurityError' : 'QuotaExceededError');
+        mem.setItem(k, v);
+      },
+      removeItem: (k) => mem.removeItem(k),
+    };
+    const { store } = makeStores(loggedOut, storage);
+    let tracker = startDoneTracker(0);
+    let p = await pressDone(store, tracker, '1-1');
+    assert.equal(p.sent, true);
+    assert.equal(p.result, 'failed', '저장이 안 됐으면 실패');
+    assert.ok(!store.getSnapshot().progress['1-1']?.doneAt, '화면도 완료로 바꾸지 않음');
+    tracker = p.state;
+    // 저장 가능해지면 같은 버튼을 다시 눌러 기록
+    broken = false;
+    p = await pressDone(store, tracker, '1-1');
+    assert.equal(p.sent, true, '실패 뒤 다시 누르면 다시 보냄');
+    assert.equal(p.result, 'browser');
+    assert.ok(mem.get(STORAGE_KEYS.progress)['1-1'].doneAt);
+    assert.ok(store.getSnapshot().progress['1-1'].doneAt);
+    // 성공 뒤에는 다시 보내지 않아요
+    assert.equal((await pressDone(store, p.state, '1-1')).sent, false);
+  });
+}
+
 test('진도 저장소: localStorage가 막혀도(null) 오류 없이 빈 진도', async () => {
   const { store } = makeStores(loggedOut, null);
   const snap = await store.load();
   assert.equal(snap.status, 'ready');
   assert.deepEqual(snap.progress, {});
   assert.equal(await store.markSeen('1-1', seqId()), 'browser');
+  assert.equal(await store.markDone('1-1'), 'failed', '저장소가 없으면 done은 실패(버튼을 다시 누를 수 있어요)');
 });
 
 function loggedInRoute(state) {
@@ -394,6 +437,9 @@ test('퀴즈 화면: clientId는 ref에 고정, 세 문제를 다 답했을 때(
   assert.match(quiz, /const picksKey = attempt\.clientId/);
   assert.match(quiz, /picksFor\(state, picksKey, quiz\.length\)/);
   assert.match(quiz, /pickAnswer\(s, picksKey,/);
+  // 레슨·수준이 바뀌면 퀴즈를 새로 마운트해요(답·결과·저장 상태가 함께 비워져요). 실제 화면 전환은 npm run screens '퀴즈 초기화'.
+  const body = src('app/learn/[lesson]/LessonBody.tsx');
+  assert.match(body, /<Quiz\s+key=\{quizKey\(lesson\.id, level\)\}/);
 });
 
 test("레슨 끝: '다 봤어요' 버튼과 사용자 입력(휠·터치·키·스크롤) 뒤 끝 표시 관찰로만 done", () => {
