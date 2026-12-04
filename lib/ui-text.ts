@@ -33,6 +33,23 @@ export const UI_TEXT = {
       '모르는 말은 오른쪽 용어 칸에서 바로 찾아봐요.',
     ],
   },
+  survey: {
+    /** 수준 선택지: 이름과 '이런 사람' 예시. 순서는 LEVELS와 같아요. */
+    levels: {
+      beginner0: { label: '왕초보', who: '파일·폴더도 헷갈리고, AI는 거의 안 써 봤어요.' },
+      beginner: { label: '초보', who: 'ChatGPT로 질문이나 숙제 정도는 해 봤어요.' },
+      intermediate: { label: '보통', who: 'AI를 일이나 공부에 자주 쓰고, 질문 요령도 알아요.' },
+      advanced: { label: '숙련자', who: '코딩 에이전트나 자동화를 써 봤거나, 개발해 본 적이 있어요.' },
+    },
+    unsure: { label: '잘 모르겠어요', who: '헷갈리면 일단 왕초보로 시작해요. 나중에 바꿀 수 있어요.' },
+    /** AI 선택지 표시 이름. 순서는 AI_IDS와 같아요. */
+    ais: {
+      chatgpt: 'ChatGPT',
+      claude: 'Claude',
+      gemini: 'Gemini',
+      none: '안 써봄',
+    },
+  },
 } as const;
 
 /** 장 번호를 화면 문구로 바꿔요. 예: 1 → '1장' */
