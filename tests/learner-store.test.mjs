@@ -423,6 +423,67 @@ test('서버 저장: 모든 쓰기에 ticket·epoch를 붙이고, account_mismat
   assert.equal(f.calls.filter((c) => c.method === 'GET').length, 2, '상태를 다시 읽음');
 });
 
+test('서버 저장: 쓰기가 줄 선 사이 load()가 다른 계정 세션을 받으면 대기 중 쓰기는 새 계정으로 보내지 않음', async () => {
+  const TICKET_B = 'b'.repeat(64);
+  let release;
+  const gate = new Promise((r) => (release = r));
+  let who = 'A';
+  const f = fakeFetch(async (method, url, body) => {
+    if (method === 'GET') {
+      return who === 'A' ? profileGet('tester1', 0) : [200, { profile: null, progressEpoch: 0, startedAt: null, loginId: 'tester2', sessionTicket: TICKET_B }];
+    }
+    if (body.seen) await gate;
+    return [200, { ok: true }];
+  });
+  const server = createServerStore({ fetch: f });
+  await server.load();
+  const w1 = server.markSeen('1-1', newUuid()); // 늦게 끝나는 첫 쓰기
+  const w2 = server.markDone('1-1'); // 줄 선 둘째 쓰기(계정 A)
+  const w3 = server.putProfile(profile('beginner', T(1))); // 줄 선 셋째 쓰기(계정 A)
+  who = 'B';
+  await server.load(); // 공유 쿠키가 B로 바뀜
+  assert.equal(server.session.loginId, 'tester2');
+  release();
+  const [r1, r2, r3] = await Promise.all([w1, w2, w3]);
+  assert.equal(r1.ok, true);
+  assert.deepEqual([r2.reason, r3.reason], ['dropped', 'dropped']);
+  const writes = f.calls.filter((c) => c.method !== 'GET');
+  assert.equal(writes.length, 1);
+  assert.ok(writes.every((c) => c.body.ticket === TICKET), 'B의 ticket으로 A의 쓰기를 보내지 않음');
+  // 새로 줄 선 쓰기는 B의 ticket으로 가요
+  await server.markDone('1-2');
+  assert.equal(f.calls.at(-1).body.ticket, TICKET_B);
+});
+
+test('서버 저장: epoch 불일치 뒤 옛 epoch로 줄 선 진도·퀴즈 쓰기는 새 epoch로 바꿔 보내지 않고 버림', async () => {
+  let release;
+  const gate = new Promise((r) => (release = r));
+  const f = fakeFetch(async (method, url, body, nth) => {
+    if (method === 'GET') return profileGet('tester1', 0);
+    if (nth === 2) {
+      await gate;
+      return [409, { error: 'epoch_mismatch', progressEpoch: 1 }];
+    }
+    return [200, { ok: true }];
+  });
+  const server = createServerStore({ fetch: f });
+  await server.load();
+  const w1 = server.markDone('1-1');
+  const w2 = server.addQuiz(quiz(seqId()));
+  const w3 = server.markSeen('1-2', newUuid());
+  const w4 = server.putProfile(profile('beginner', T(1)));
+  release();
+  const [r1, r2, r3, r4] = await Promise.all([w1, w2, w3, w4]);
+  assert.equal(r1.reason, 'epoch');
+  assert.deepEqual([r2.reason, r3.reason], ['dropped', 'dropped']);
+  assert.equal(r4.ok, true, '프로필 쓰기는 epoch와 상관없음');
+  const sent = f.calls.filter((c) => c.method !== 'GET' && c.url !== '/api/me/profile').map((c) => c.body.epoch);
+  assert.deepEqual(sent, [0], '옛 쓰기가 epoch 1로 나가지 않음');
+  // 새 epoch를 안 뒤 줄 선 쓰기는 epoch 1로 가요
+  await server.markDone('1-3');
+  assert.equal(f.calls.at(-1).body.epoch, 1);
+});
+
 test('서버 저장: 401이면 세션을 비우고, epoch 불일치면 새 epoch를 기억', async () => {
   let mode = 'epoch';
   const f = fakeFetch((method, url) => {

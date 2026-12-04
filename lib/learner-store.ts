@@ -337,22 +337,34 @@ export function createServerStore(opts: { fetch?: FetchLike } = {}) {
   let chain: Promise<unknown> = Promise.resolve();
 
   async function load(): Promise<ServerSession | null> {
+    const prev = session;
+    let next: ServerSession | null;
     try {
-      session = parseSession(await requestJson(fetchImpl, 'GET', '/api/me/profile'));
+      next = parseSession(await requestJson(fetchImpl, 'GET', '/api/me/profile'));
     } catch {
-      session = null;
+      next = null;
     }
+    // 세션(계정·ticket)이 바뀌면 그전에 줄 선 쓰기는 모두 무효예요(다른 계정으로 들어가지 않게).
+    if (prev && (!next || next.loginId !== prev.loginId || next.sessionTicket !== prev.sessionTicket)) generation++;
+    session = next;
     return session;
   }
 
-  /** 쓰기를 줄 세워 보내요. 계정이 바뀌면(401·account_mismatch) 이 쓰기와 대기 중 쓰기를 버리고 다시 읽어요. */
-  function enqueue(method: string, url: string, build: (s: ServerSession) => Obj): Promise<WriteOutcome> {
+  /**
+   * 쓰기를 줄 세워 보내요. 줄 설 때의 세션(ticket·epoch)을 붙여 보내고, 그사이 세션이나 epoch가 바뀌었으면 버려요.
+   * 계정이 바뀌면(401·account_mismatch) 이 쓰기와 대기 중 쓰기를 버리고 다시 읽어요.
+   */
+  function enqueue(method: string, url: string, build: (s: ServerSession) => Obj, usesEpoch: boolean): Promise<WriteOutcome> {
     const gen = generation;
+    const origin = session ? { ...session } : null;
     const run = async (): Promise<WriteOutcome> => {
-      if (gen !== generation || !session) return { ok: false, reason: 'dropped' };
+      if (gen !== generation || !origin || !session) return { ok: false, reason: 'dropped' };
+      if (session.loginId !== origin.loginId || session.sessionTicket !== origin.sessionTicket) return { ok: false, reason: 'dropped' };
+      // 초기화(epoch 변경) 전에 줄 선 진도·퀴즈 쓰기는 새 epoch로 바꿔 보내지 않고 버려요.
+      if (usesEpoch && session.progressEpoch !== origin.progressEpoch) return { ok: false, reason: 'dropped' };
       let r: JsonResult;
       try {
-        r = await requestJson(fetchImpl, method, url, { ...build(session), ticket: session.sessionTicket });
+        r = await requestJson(fetchImpl, method, url, { ...build(origin), ticket: origin.sessionTicket });
       } catch {
         return { ok: false, reason: 'network' };
       }
@@ -380,16 +392,16 @@ export function createServerStore(opts: { fetch?: FetchLike } = {}) {
       return session;
     },
     putProfile(profile: LearnerProfile) {
-      return enqueue('PUT', '/api/me/profile', () => ({ profile }));
+      return enqueue('PUT', '/api/me/profile', () => ({ profile }), false);
     },
     markSeen(lessonId: string, visitId: string) {
-      return enqueue('POST', '/api/me/progress', (s) => ({ lessonId, seen: true, visitId, epoch: s.progressEpoch }));
+      return enqueue('POST', '/api/me/progress', (s) => ({ lessonId, seen: true, visitId, epoch: s.progressEpoch }), true);
     },
     markDone(lessonId: string) {
-      return enqueue('POST', '/api/me/progress', (s) => ({ lessonId, done: true, epoch: s.progressEpoch }));
+      return enqueue('POST', '/api/me/progress', (s) => ({ lessonId, done: true, epoch: s.progressEpoch }), true);
     },
     addQuiz(result: QuizResult) {
-      return enqueue('POST', '/api/me/quiz', (s) => ({ ...result, epoch: s.progressEpoch }));
+      return enqueue('POST', '/api/me/quiz', (s) => ({ ...result, epoch: s.progressEpoch }), true);
     },
   };
 }
