@@ -49,6 +49,17 @@ export const PAGES = [
  */
 export const LOGIN_REDIRECTS = [{ from: '/me', to: '/login?next=/me' }];
 
+/**
+ * 화면 검사용 next start에 넘길 DATABASE_URL. 이미 있으면 그대로, 없으면 연결되지 않는 자리 표시 주소예요
+ * (계정 화면이 '저장 기능 준비 중' 안내 대신 입력 폼을 그리게). 화면 검사는 세션 쿠키를 쓰지 않아 DB에 닿지 않아요.
+ */
+export const SCREENS_DB_PLACEHOLDER = 'postgres://127.0.0.1:9/screens-placeholder';
+
+export function screensDatabaseUrl(env) {
+  const url = env?.DATABASE_URL;
+  return typeof url === 'string' && url.trim() ? url : SCREENS_DB_PLACEHOLDER;
+}
+
 /** 브라우저가 도착한 주소가 기대한 로그인 이동(경로 + next 값)과 같은지. 쿼리 인코딩 차이(%2F)는 같게 봐요. */
 export function isLoginRedirect(finalUrl, expected) {
   let got;

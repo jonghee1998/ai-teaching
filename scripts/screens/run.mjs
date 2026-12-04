@@ -35,6 +35,7 @@ import {
   layoutDirection,
   levelPath,
   normalizeText,
+  screensDatabaseUrl,
   shotName,
 } from './checks.mjs';
 
@@ -71,6 +72,9 @@ function startServer(port) {
   const bin = join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next');
   const child = spawn(process.execPath, [bin, 'start', '-p', String(port), '-H', '127.0.0.1'], {
     cwd: ROOT,
+    // 계정 화면은 DATABASE_URL이 없으면 '저장 기능 준비 중' 안내로 바뀌어요(lib/save-availability.ts).
+    // 입력 폼 상태를 찍으려고 연결되지 않는 자리 표시 주소를 넘겨요 — 화면 검사는 세션 쿠키를 쓰지 않아 DB에 닿지 않아요.
+    env: { ...process.env, DATABASE_URL: screensDatabaseUrl(process.env) },
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: process.platform !== 'win32',
   });
