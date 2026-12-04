@@ -85,9 +85,22 @@ export const UI_TEXT = {
     promptLabel: '복사해서 붙여 넣을 프롬프트',
     quiz: '확인 문제',
     quizCount: '3문제',
-    quizReveal: '정답과 해설 보기',
     quizAnswer: '정답',
-    quizLater: '맞혔는지 채점하는 기능은 곧 열려요. 먼저 골라 보고 정답을 펼쳐 봐요.',
+    quizHint: '보기를 고르면 바로 정답과 해설이 나와요. 한 번 고르면 바꿀 수 없어요.',
+    quizRight: '맞았어요.',
+    quizWrong: '아쉬워요.',
+    quizPicked: '내가 고른 답',
+    quizSaving: '결과를 저장하고 있어요.',
+    quizSaved: '결과를 저장했어요.',
+    quizSaveFailed: '결과를 저장하지 못했어요. 다시 눌러 주세요.',
+    quizRetry: '다시 저장하기',
+    endTitle: '이 레슨을 끝까지 봤나요?',
+    endLede: '다 읽었으면 눌러 주세요. 왼쪽 목차와 처음 화면에 표시돼요.',
+    done: '다 봤어요',
+    doneSaving: '저장하고 있어요',
+    doneSaved: '이 레슨을 다 봤어요.',
+    doneFailed: '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+    tocDone: '(다 봤어요)',
     prev: '이전',
     next: '다음',
     lastLesson: '지금 있는 레슨은 여기까지예요. 처음 화면으로 가요',
@@ -149,6 +162,8 @@ export const UI_TEXT = {
     lede: '코딩을 몰라도 AI를 자유자재로 쓰는 법을 배우는 곳이에요.',
     start: '시작하기',
     startNote: '내 수준과 쓰는 AI를 고르면, 거기에 맞춰 설명과 실습을 보여 드려요. 1분이면 돼요.',
+    continue: '이어서 하기',
+    seenSuffix: '봤어요',
     modulesTitle: '배울 순서',
     modulesLede: '1장부터 차례로 읽으면 돼요. 앞 장을 알면 다음 장이 쉬워져요.',
     openLesson: '첫 레슨 읽기',
@@ -197,6 +212,21 @@ export const UI_TEXT = {
 /** 장 번호를 화면 문구로 바꿔요. 예: 1 → '1장' */
 export function chapterLabel(n: number): string {
   return `${n}장`;
+}
+
+/** 확인 문제 점수 문구. 예: (2, 3) → '3문제 중 2문제를 맞혔어요.' */
+export function quizScoreText(correct: number, total: number): string {
+  return `${total}문제 중 ${correct}문제를 맞혔어요.`;
+}
+
+/** 홈 '이어서 하기' 옆 안내. 본 적이 있으면 이어서, 없으면 처음부터. 예: '레슨 1.2 브라우저와 인터넷부터 이어서 봐요.' */
+export function continueNote(number: string, title: string, seenBefore: boolean): string {
+  return seenBefore ? `레슨 ${number} ${title}부터 이어서 봐요.` : `레슨 ${number} ${title}부터 차근차근 시작해요.`;
+}
+
+/** 모듈 진도를 읽어 주는 글. 예: '1장 레슨 4개 중 2개를 봤어요' */
+export function moduleCountLabel(chapter: string, seen: number, total: number): string {
+  return `${chapter} 레슨 ${total}개 중 ${seen}개를 봤어요`;
 }
 
 /** 객체 안의 모든 문자열 값을 모아요(테스트용). */

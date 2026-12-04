@@ -1,6 +1,7 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 12장. 검사가 하나라도 어긋나면 종료 코드 1.
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 12장 + 시트 2장 + 홈 진도 10장(home-*).
+// 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -19,6 +20,8 @@ import {
   SHEET_FLOW,
   SIZES,
   boxInside,
+  homeFlows,
+  homeMatches,
   sheetPlacement,
   documentWidth,
   expectedDirection,
@@ -179,6 +182,23 @@ async function fakeLoggedInProfile(page) {
     });
   });
   return puts;
+}
+
+// 로그인 상태(가짜)의 진도: GET /api/me/progress는 주어진 진도, POST(seen·done)는 그대로 200으로 돌려줘요(DB 없음).
+async function fakeAccountProgress(page, progress = {}) {
+  const posts = [];
+  await page.route((url) => url.pathname === '/api/me/progress', (route) => {
+    const req = route.request();
+    if (req.method() === 'POST') {
+      const body = JSON.parse(req.postData() || '{}');
+      posts.push(body);
+      const now = new Date().toISOString();
+      const entry = { seenAt: body.seen ? now : null, doneAt: body.done ? now : null };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ lessonId: body.lessonId, progress: entry }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ progress, progressEpoch: 0, startedAt: null }) });
+  });
+  return posts;
 }
 
 async function checkStartFlow(page, base, label) {
@@ -375,6 +395,8 @@ async function checkLongName(context, base, size) {
   );
   // 로그인 상태면 '내 AI' 저장값을 계정에서 읽어요(GET /api/me/profile) — 같은 가짜 로그인으로 돌려줘요.
   await fakeLoggedInProfile(page);
+  // 진도도 계정에서 읽고 써요(GET·POST /api/me/progress).
+  await fakeAccountProgress(page);
   const name = LONG_NAME_ME.user.displayName;
   for (const path of LONG_NAME_PAGES) {
     const label = `${size.name} ${path} (긴 이름 로그인)`;
@@ -503,6 +525,7 @@ async function checkSheetFlow(context, base, size, sheetShots) {
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LONG_NAME_ME) }),
     );
     const puts = await fakeLoggedInProfile(page2);
+    await fakeAccountProgress(page2);
     await page2.goto(base + f.from, { waitUntil: 'networkidle' });
     await page2.evaluate(() => localStorage.removeItem('ait:profile'));
     await page2.locator('header.mast button.textbtn.change').click();
@@ -524,6 +547,101 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     fail(`${label2}: 확인 실패 (${err?.message ?? err})`);
   } finally {
     await page2.close();
+  }
+}
+
+// 홈 진도(4단계): 크기마다 다섯 상태를 새 컨텍스트에서 열어 '이어서 하기'·'시작하기' 주소와 1모듈 진도 글자를 보고,
+// 한 장씩 찍고(가로 스크롤 없음), 콘솔 오류가 없는지 확인해요. DB 없이 localStorage·page.route 가짜 응답만 써요.
+function module1Total() {
+  return readdirSync(join(ROOT, 'content/lessons', '1')).filter((f) => f.endsWith('.json')).length;
+}
+
+async function readHome(page) {
+  return page.evaluate(() => {
+    const a = document.querySelector('.start a.btn[data-home-action]');
+    const m = document.querySelector('[data-module-progress="1"]');
+    return a ? { action: a.getAttribute('data-home-action'), href: a.getAttribute('href'), module1: m ? m.textContent.trim() : null } : null;
+  });
+}
+
+async function checkHomeFlows(browser, base, size, homeShots) {
+  for (const flow of homeFlows(module1Total())) {
+    const label = `${size.name} 홈 진도 · ${flow.label}`;
+    console.log(`\n${label}`);
+    const context = await browser.newContext({
+      viewport: { width: size.width, height: size.height },
+      isMobile: size.name === 'mobile',
+      hasTouch: size.name === 'mobile',
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+    page.on('pageerror', (err) => errors.push(`pageerror: ${err?.message ?? err}`));
+    try {
+      if (flow.blockStorage) {
+        await page.addInitScript(() => {
+          Object.defineProperty(window, 'localStorage', {
+            configurable: true,
+            get() {
+              throw new DOMException('막힌 저장소', 'SecurityError');
+            },
+          });
+        });
+      } else if (flow.storage && Object.keys(flow.storage).length > 0) {
+        await page.addInitScript((items) => {
+          for (const [k, v] of Object.entries(items)) window.localStorage.setItem(k, JSON.stringify(v));
+        }, flow.storage);
+      }
+      if (flow.account) {
+        await page.route((url) => url.pathname === ME_PATH, (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LONG_NAME_ME) }),
+        );
+        await page.route((url) => url.pathname === '/api/me/profile', (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ profile: flow.account.profile, progressEpoch: 0, startedAt: null, loginId: LONG_NAME_ME.user.loginId, sessionTicket: FAKE_TICKET }),
+          }),
+        );
+        await fakeAccountProgress(page, flow.account.progress);
+      }
+      await page.goto(base + '/', { waitUntil: 'networkidle' });
+      const want = flow.expect;
+      let got = null;
+      try {
+        await page.waitForFunction(
+          (w) => {
+            const a = document.querySelector('.start a.btn[data-home-action]');
+            const m = document.querySelector('[data-module-progress="1"]');
+            if (!a || a.getAttribute('data-home-action') !== w.action || a.getAttribute('href') !== w.href) return false;
+            return w.action === 'continue' ? !!m && m.textContent.trim() === w.module1 : !m;
+          },
+          want,
+          { timeout: WAIT_MS },
+        );
+      } catch {
+        /* 아래 비교에서 실패로 잡혀요 */
+      }
+      if (want.action === 'start') await page.waitForTimeout(300); // 늦게 바뀌지 않는지 잠깐 더 봐요
+      got = await readHome(page);
+      const what = want.action === 'continue' ? `'이어서 하기' ${want.href}, 1모듈 ${want.module1}` : `'시작하기' ${want.href}`;
+      check(homeMatches(got, want), `${label}: ${what} (화면 ${JSON.stringify(got)})`);
+      await noHorizontalScroll(page, size, label);
+      const file = join(OUT, shotName(size.name, flow.slug));
+      await page.screenshot({ path: file, fullPage: true });
+      homeShots.push(file);
+      if (!flow.account) {
+        const apiMe = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /\/api\/me\//.test(e.name)).length);
+        check(apiMe === 0, `${label}: 로그인 전이면 /api/me/* 요청 없음 (${apiMe}번)`);
+      }
+      check(errors.length === 0, `${label}: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
+    } catch (err) {
+      fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+    } finally {
+      await context.close();
+    }
   }
 }
 
@@ -638,6 +756,7 @@ async function main() {
   let browser;
   const saved = [];
   const sheetShots = [];
+  const homeShots = [];
   try {
     await waitReady(base, server);
     browser = await chromium.launch();
@@ -683,6 +802,7 @@ async function main() {
       }
       await checkLongName(context, base, size);
       await checkSheetFlow(context, base, size, sheetShots);
+      await checkHomeFlows(browser, base, size, homeShots);
       await checkLoginRedirects(context, base, size);
       console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
       await checkAllLessons(page, base, size.name);
@@ -699,6 +819,9 @@ async function main() {
   if (saved.length !== SIZES.length * PAGES.length) fail(`스크린샷 ${SIZES.length * PAGES.length}장이어야 해요(${saved.length}장)`);
   console.log(`'내 AI' 시트 스크린샷 ${sheetShots.length}장`);
   if (sheetShots.length !== SIZES.length) fail(`시트 스크린샷 ${SIZES.length}장이어야 해요(${sheetShots.length}장)`);
+  const homeWant = SIZES.length * homeFlows(module1Total()).length;
+  console.log(`홈 진도 스크린샷 ${homeShots.length}장`);
+  if (homeShots.length !== homeWant) fail(`홈 진도 스크린샷 ${homeWant}장이어야 해요(${homeShots.length}장)`);
   if (failures.length > 0) {
     console.log(`\n실패 ${failures.length}개:`);
     for (const f of failures) console.log(`  - ${f}`);

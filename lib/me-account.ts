@@ -12,7 +12,10 @@ export const ME_TEXT = Object.freeze({
   aiTitle: '내 AI 구성',
   aiLede: '쓰는 AI와 요금제예요. 구독을 바꿨다면 여기서 고칠 수 있게 될 거예요.',
   progressTitle: '진도',
-  progressLede: '어디까지 읽었는지 보여 줄 자리예요.',
+  progressLede: '장마다 레슨을 몇 개 열어 봤는지 보여 줘요.',
+  progressLoading: '진도를 불러오고 있어요.',
+  progressError: '진도를 불러오지 못했어요. 잠시 뒤 다시 해 주세요.',
+  progressRetry: '다시 불러오기',
   soon: '곧 저장돼요',
   accountTitle: '계정',
   nameLabel: '이름',
@@ -53,6 +56,12 @@ export const ME_TEXT = Object.freeze({
   deletePwEmpty: '비밀번호를 입력해 주세요.',
   sessionGone: '로그인이 풀렸어요. 다시 로그인해 주세요.',
 });
+
+/** 내 정보 진도 칸 요약. 예: '레슨 13개 중 2개를 봤고, 1개는 끝까지 봤어요.' */
+export function progressSummary(seen: number, done: number, total: number): string {
+  if (seen === 0) return `레슨 ${total}개 가운데 아직 연 레슨이 없어요. 첫 레슨부터 시작해 봐요.`;
+  return `레슨 ${total}개 중 ${seen}개를 봤고, ${done}개는 끝까지 봤어요.`;
+}
 
 const NAME_MAX = 20;
 const PW_MIN = 8;

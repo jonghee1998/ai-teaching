@@ -180,3 +180,51 @@ export function layoutDirection(boxes) {
 export function expectedDirection(sizeName) {
   return sizeName === 'desktop' ? 'horizontal' : 'vertical';
 }
+
+/**
+ * 홈 진도 검사(4단계). 크기마다 다섯 상태를 새 브라우저 창(컨텍스트)에서 열고 한 장씩 찍어요(PAGES 장수와 따로).
+ * DB는 없어요: 로그인 상태는 page.route 가짜 응답(/api/auth/me·/api/me/profile·/api/me/progress), 로그인 전은 localStorage.
+ * - storage: 미리 넣을 localStorage('ait:' 키 → 값)
+ * - account: 가짜 로그인 응답에 쓸 { profile, progress }
+ * - blockStorage: localStorage 접근 자체가 오류(설정에서 막힘)
+ * - expect: 'continue'면 href(이어서 하기)와 1모듈 진도 글자, 'start'면 '시작하기'(/start)
+ */
+export const HOME_SURVEY = { level: 'beginner', ais: [{ ai: 'chatgpt', plan: 'free' }], updatedAt: '2026-01-01T00:00:00.000Z' };
+export const HOME_SEEN = {
+  '1-1': { seenAt: '2026-01-02T00:00:00.000Z', doneAt: null },
+  '1-2': { seenAt: '2026-01-03T00:00:00.000Z', doneAt: null },
+};
+
+/** 모듈 1의 레슨 수를 넣어 다섯 상태를 만들어요. */
+export function homeFlows(module1Total) {
+  const seenText = `2/${module1Total}`;
+  return [
+    {
+      slug: 'home-local',
+      label: '비로그인 + 브라우저에 설문·1-1·1-2 seen',
+      storage: { 'ait:profile': HOME_SURVEY, 'ait:progress': HOME_SEEN },
+      expect: { action: 'continue', href: '/learn/1-2', module1: seenText },
+    },
+    {
+      slug: 'home-account',
+      label: '로그인(가짜 응답) + 계정에 같은 기록',
+      account: { profile: HOME_SURVEY, progress: HOME_SEEN },
+      expect: { action: 'continue', href: '/learn/1-2', module1: seenText },
+    },
+    {
+      slug: 'home-fresh',
+      label: '설정만 있고 레슨 안 봄',
+      storage: { 'ait:profile': HOME_SURVEY },
+      expect: { action: 'continue', href: '/learn/1-1', module1: `0/${module1Total}` },
+    },
+    { slug: 'home-new', label: '설정 없음', storage: {}, expect: { action: 'start', href: '/start' } },
+    { slug: 'home-blocked', label: 'localStorage 막힘', blockStorage: true, expect: { action: 'start', href: '/start' } },
+  ];
+}
+
+/** 화면에서 읽은 홈 단추·진도({action, href, module1})가 기대와 같은지 */
+export function homeMatches(got, expect) {
+  if (!got || got.action !== expect.action || got.href !== expect.href) return false;
+  if (expect.action === 'continue') return got.module1 === expect.module1;
+  return got.module1 === null;
+}

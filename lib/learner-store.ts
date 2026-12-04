@@ -335,13 +335,18 @@ export function createServerStore(opts: { fetch?: FetchLike } = {}) {
   let session: ServerSession | null = null;
   let generation = 0;
   let chain: Promise<unknown> = Promise.resolve();
+  // 마지막 profile GET의 결과: 상태 코드 또는 'network'(연결 실패). 401(로그인 전)과 일시 실패를 나눌 때 써요.
+  let lastLoadStatus: number | 'network' | null = null;
 
   async function load(): Promise<ServerSession | null> {
     const prev = session;
     let next: ServerSession | null;
     try {
-      next = parseSession(await requestJson(fetchImpl, 'GET', '/api/me/profile'));
+      const r = await requestJson(fetchImpl, 'GET', '/api/me/profile');
+      lastLoadStatus = r.status;
+      next = parseSession(r);
     } catch {
+      lastLoadStatus = 'network';
       next = null;
     }
     // 세션(계정·ticket)이 바뀌면 그전에 줄 선 쓰기는 모두 무효예요(다른 계정으로 들어가지 않게).
@@ -390,6 +395,10 @@ export function createServerStore(opts: { fetch?: FetchLike } = {}) {
     load,
     get session(): ServerSession | null {
       return session;
+    },
+    /** 마지막 profile GET 결과(상태 코드, 연결 실패면 'network', 아직 안 읽었으면 null) */
+    get lastLoadStatus(): number | 'network' | null {
+      return lastLoadStatus;
     },
     putProfile(profile: LearnerProfile) {
       return enqueue('PUT', '/api/me/profile', () => ({ profile }), false);

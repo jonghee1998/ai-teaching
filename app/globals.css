@@ -1230,7 +1230,7 @@ button {
   color: var(--spot);
 }
 
-/* 확인 문제(채점은 4단계 — 보기는 누르는 버튼이 아니라 목록) */
+/* 확인 문제(고르면 바로 채점 — QuizSection). 보기는 줄 전체가 누르는 버튼이에요. */
 .qz {
   margin: 0 0 30px;
 }
@@ -1253,14 +1253,47 @@ button {
   display: grid;
   gap: 10px;
 }
-.qz li {
+.qz-c {
   display: flex;
   gap: 14px;
   align-items: baseline;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--sheet);
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
   padding: 14px 18px;
   line-height: 1.6;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.qz-c:hover:not([aria-disabled]) {
+  border-color: var(--dg-line);
+  background: var(--spot-soft);
+}
+.qz-c[aria-disabled] {
+  cursor: default;
+}
+.qz-c.rest {
+  color: var(--sub);
+}
+.qz-c.ans {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ink);
+}
+.qz-c.ans .qz-l {
+  color: var(--ok);
+}
+.qz-c.miss {
+  border-color: #c9837d;
+  background: #fbeeed;
+  color: var(--ink);
+}
+.qz-c.miss .qz-l {
+  color: #a3332b;
 }
 .qz-l {
   font: 700 14px var(--hf);
@@ -1268,32 +1301,138 @@ button {
   width: 18px;
   flex: none;
 }
-.qz details {
-  margin-top: 12px;
+.qz-t {
+  min-width: 0;
 }
-.qz summary {
-  display: inline-flex;
-  font: 600 14px/1.4 var(--hf);
-  color: var(--spot);
-  cursor: pointer;
-  padding: 4px 0;
-}
-.qz summary:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.lesson .qz details p {
-  margin: 8px 0 0;
+.lesson .qz-why p {
+  margin: 12px 0 0;
   padding: 16px 20px;
   border-radius: var(--r-box);
   background: var(--ground);
   font-size: 15.5px;
   line-height: 1.75;
 }
-.qz details p b {
+.qz-why p b {
   display: block;
   color: var(--ink);
   margin-bottom: 4px;
+}
+.qz.is-right .qz-why p b {
+  color: var(--ok);
+}
+.qz.is-wrong .qz-why p b {
+  color: #a3332b;
+}
+.qz-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 18px;
+  border-radius: var(--r-box);
+  background: var(--spot-soft);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.qz-done b {
+  color: var(--ink);
+}
+.qz-done .err {
+  color: #a3332b;
+}
+.qz-done .btn {
+  padding: 8px 14px;
+  font-size: 14.5px;
+}
+
+/* 레슨 끝 '다 봤어요'(LessonTracker). 이 칸이 끝 표시예요. */
+.lesson-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 8px 0 34px;
+  padding: 18px 20px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+}
+.lesson-end-txt {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.lesson-end-txt b {
+  display: block;
+  font: 700 16px/1.5 var(--hf);
+  color: var(--ink);
+}
+.lesson .lesson-end-txt p {
+  margin: 2px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+.lesson .lesson-end-ok {
+  margin: 0;
+  font: 650 15px/1.5 var(--hf);
+  color: var(--ok);
+}
+.lesson .lesson-end-err {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14.5px;
+  color: #a3332b;
+}
+.lesson-end[data-done] {
+  background: var(--ok-soft);
+  border-color: transparent;
+}
+
+/* 목차 완료 표시(TocLesson): 체크 아이콘 */
+.toc li .tick,
+.mtoc li .tick {
+  display: inline-flex;
+  align-self: center;
+  margin-left: auto;
+  color: var(--ok);
+}
+.toc li .tick svg,
+.mtoc li .tick svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 모듈 진도 'n/전체'(홈 ModuleCount · 내 정보 MeProgress) */
+.mcount {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 0;
+  font: 600 13.5px/1.4 var(--hf);
+  color: var(--sub);
+}
+.modules .what p.mcount {
+  margin-top: 8px;
+  font-size: 13.5px;
+}
+.mcount b {
+  color: var(--spot);
+  font-variant-numeric: tabular-nums;
+}
+.mcount-bar {
+  position: relative;
+  display: inline-block;
+  width: 88px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule);
+  overflow: hidden;
+  flex: none;
+}
+.mcount-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--spot);
 }
 
 /* 용어(데스크톱 패널 · 모바일 본문 끝) */
@@ -1412,6 +1551,9 @@ button {
   .mtoc-in li.now b {
     color: var(--spot);
   }
+  .mtoc-in li.done b {
+    color: var(--spot);
+  }
   .copy {
     padding: 14px 16px;
   }
@@ -1424,7 +1566,7 @@ button {
     margin-top: 12px;
     padding: 8px 16px;
   }
-  .qz li {
+  .qz-c {
     padding: 12px 14px;
   }
   .mterms {
@@ -1726,6 +1868,46 @@ button {
   background: var(--ground);
   border-radius: var(--r-pill);
   padding: 1px 10px;
+}
+/* 내 정보 진도 칸(MeProgress) */
+.acct-block > div > p.acct-progress-sum {
+  margin: 14px 0 6px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.acct-progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.acct-progress li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px 44px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 14.5px;
+  color: var(--text);
+}
+.acct-progress b {
+  font: 650 14px/1.4 var(--hf);
+  color: var(--spot);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.acct-progress-err {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 12px;
+}
+.acct-progress-err p {
+  margin: 0;
+  color: #a3332b;
+  font-size: 14.5px;
 }
 .acct-rows {
   margin: 10px 0 0;
