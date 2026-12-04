@@ -52,7 +52,7 @@ export function surveyLearnerProfile(level: Level, ais: ProfileEntry[], at: stri
 
 /**
  * 첫 설문 결과를 저장해요. profile GET이 로그인 상태를 알려 주면 서버에(세션 티켓을 붙여) PUT하고,
- * 로그인 전(401·연결 실패)이면 브라우저('ait:profile')에 써요.
+ * 로그인 전(401 등 4xx)이면 브라우저('ait:profile')에 써요. 연결 실패·5xx로 모르면 'failed'(어디에도 쓰지 않음).
  */
 export async function saveSurveyProfile(
   profile: LearnerProfile,
@@ -61,6 +61,8 @@ export async function saveSurveyProfile(
   const storage = deps.storage === undefined ? browserStorage() : deps.storage;
   const server = deps.server ?? createServerStore({ fetch: deps.fetch });
   const session = await server.load();
+  // 일시 실패(연결·5xx)로 로그인 여부를 모르면 어디에도 쓰지 않아요(로그인한 사람의 설정이 브라우저로 새지 않게). 다시 시도할 수 있어요.
+  if (!session && server.state === 'unknown') return 'failed';
   if (!session) {
     createBrowserStore(storage).writeProfile(profile);
     return 'browser';

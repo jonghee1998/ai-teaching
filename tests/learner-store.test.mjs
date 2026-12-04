@@ -173,7 +173,7 @@ test('localStorage 예외·없음에도 throw 없음(빈 값으로 동작)', asy
   for (const storage of [throwingStorage, null]) {
     const st = createBrowserStore(storage);
     assert.deepEqual(st.read(), empty());
-    assert.deepEqual(st.markSeen('1-1', 'a', T(1)), { previousSeenAt: null });
+    assert.deepEqual(st.markSeen('1-1', 'a', T(1)), { previousSeenAt: null, saved: false });
     assert.doesNotThrow(() => st.markDone('1-1', T(1)));
     assert.equal(st.addQuiz(quiz(seqId())), false);
     assert.equal(st.writeProfile(profile('beginner', T(1))), false);

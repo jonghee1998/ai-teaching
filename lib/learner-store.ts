@@ -199,7 +199,8 @@ export function mergeOnLogin(local: LearnerData, server: LearnerData): LearnerDa
 
 // ---------- 브라우저 저장 ----------
 
-export type SeenOutcome = { previousSeenAt: string | null };
+/** saved: 진도를 브라우저에 실제로 썼는지(저장 막힘·용량 초과면 false) */
+export type SeenOutcome = { previousSeenAt: string | null; saved: boolean };
 
 export function createBrowserStore(storage: KeyValueStorage | null = browserStorage()) {
   const readProgress = () => cleanProgress(readJson(storage, STORAGE_KEYS.progress));
@@ -245,9 +246,9 @@ export function createBrowserStore(storage: KeyValueStorage | null = browserStor
         writeJson(storage, STORAGE_KEYS.visits, visits);
       }
       progress[lessonId] = { seenAt: laterTime(entry.seenAt, at), doneAt: entry.doneAt };
-      writeJson(storage, STORAGE_KEYS.progress, progress);
+      const saved = writeJson(storage, STORAGE_KEYS.progress, progress);
       ensureStarted(at);
-      return { previousSeenAt };
+      return { previousSeenAt, saved };
     },
     /** 레슨을 끝냈어요. 먼저 끝낸 시각을 지켜요(되돌리지 않음). */
     markDone(lessonId: string, at: string = nowIso()): ProgressEntry {
@@ -330,9 +331,24 @@ function parseSession(r: JsonResult): ServerSession | null {
   };
 }
 
+/**
+ * 마지막 profile GET으로 안 로그인 상태.
+ * - 'in': 200(세션 있음) · 'out': 401·403 등 4xx(로그인 전)
+ * - 'unknown': 아직 안 읽음, 연결 실패, 5xx, 형식이 틀린 200 — 로그아웃으로 단정하지 않아요(다음에 다시 확인).
+ */
+export type SessionState = 'in' | 'out' | 'unknown';
+
+/** profile GET 결과가 로그인 상태를 알려 주는지(연결 실패는 호출 쪽에서 'unknown'). */
+export function sessionStateOf(status: number, session: ServerSession | null): SessionState {
+  if (status === 200) return session ? 'in' : 'unknown';
+  if (status >= 400 && status < 500) return 'out';
+  return 'unknown';
+}
+
 export function createServerStore(opts: { fetch?: FetchLike } = {}) {
   const fetchImpl = opts.fetch ?? defaultFetch;
   let session: ServerSession | null = null;
+  let state: SessionState = 'unknown';
   let generation = 0;
   let chain: Promise<unknown> = Promise.resolve();
 
@@ -340,10 +356,16 @@ export function createServerStore(opts: { fetch?: FetchLike } = {}) {
     const prev = session;
     let next: ServerSession | null;
     try {
-      next = parseSession(await requestJson(fetchImpl, 'GET', '/api/me/profile'));
+      const r = await requestJson(fetchImpl, 'GET', '/api/me/profile');
+      next = parseSession(r);
+      state = sessionStateOf(r.status, next);
     } catch {
       next = null;
+      state = 'unknown';
     }
+    // 일시 실패(연결·5xx)는 계정이 바뀌었다는 증거가 아니에요: 알던 세션을 그대로 두고(쓰기는 서버가 티켓으로 다시 확인해요)
+    // 호출 쪽은 state로 '모름'을 알아요.
+    if (state === 'unknown') return session;
     // 세션(계정·ticket)이 바뀌면 그전에 줄 선 쓰기는 모두 무효예요(다른 계정으로 들어가지 않게).
     if (prev && (!next || next.loginId !== prev.loginId || next.sessionTicket !== prev.sessionTicket)) generation++;
     session = next;
@@ -390,6 +412,10 @@ export function createServerStore(opts: { fetch?: FetchLike } = {}) {
     load,
     get session(): ServerSession | null {
       return session;
+    },
+    /** 마지막 profile GET이 알려 준 로그인 상태('unknown'이면 일시 실패 — 다시 확인해야 해요). */
+    get state(): SessionState {
+      return state;
     },
     putProfile(profile: LearnerProfile) {
       return enqueue('PUT', '/api/me/profile', () => ({ profile }), false);

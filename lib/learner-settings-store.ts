@@ -2,6 +2,7 @@
 // - 처음 값: 이 브라우저의 'ait:profile'(로그인 전 저장값).
 // - load(): GET /api/auth/me로 로그인했는지 먼저 봐요(로그인 전이면 200 user:null이라 /api/me/* 401 없이 끝나요).
 //   로그인했으면 GET /api/me/profile(401이면 로그인 전으로 봐요)의 계정 profile이 저장값이에요(비었으면 브라우저 값).
+//   /api/auth/me·profile GET이 일시 실패(연결·5xx)하면 loggedIn은 null('모름')이고 다음 load()에서 다시 확인해요.
 // - save(): lib/learner-actions saveSurveyProfile과 같은 규칙 — profile GET으로 로그인 여부를 다시 확인하고,
 //   로그인 상태면 세션 티켓을 붙여 PUT, 아니면 브라우저에 써요. 409 account_mismatch면 버리고 다시 읽어요.
 // 헤더 알약·시트·레슨 본문이 같은 저장소를 구독하므로 저장하면 한꺼번에 바뀌어요.
@@ -73,6 +74,11 @@ export function createSettingsStore(deps: SettingsStoreDeps = {}) {
     const user = await authUser(fetchImpl);
     if (user !== true) return apply({ status: 'ready', loggedIn: user === false ? false : null, saved: local() });
     const session = await server.load();
+    // profile GET이 일시 실패(연결·5xx)하면 로그아웃으로 단정하지 않고 '모름'(null)으로 둬요.
+    // 알던 계정 저장값은 그대로 보여 주고, 다음 화면 이동 때(useLearnerSettings가 마운트마다 load) 다시 확인해요.
+    if (server.state === 'unknown') {
+      return apply({ status: 'ready', loggedIn: null, saved: snap.loggedIn === true ? snap.saved : local() });
+    }
     if (!session) return apply({ status: 'ready', loggedIn: false, saved: local() });
     return apply({ status: 'ready', loggedIn: true, saved: session.profile ?? local() });
   }
@@ -100,6 +106,8 @@ export function createSettingsStore(deps: SettingsStoreDeps = {}) {
   }
 
   return {
+    /** 같은 계정 세션(loginId·세션 티켓·epoch)을 진도 저장소(lib/learner-progress-store.ts)도 같이 써요. */
+    server,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
       return () => listeners.delete(listener);

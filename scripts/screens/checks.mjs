@@ -180,3 +180,33 @@ export function layoutDirection(boxes) {
 export function expectedDirection(sizeName) {
   return sizeName === 'desktop' ? 'horizontal' : 'vertical';
 }
+
+/**
+ * 홈 '이어서 하기'·모듈 진도 검사(4단계). DB 없이 localStorage 미리 넣기와 page.route 가짜 응답으로만 해요.
+ * 크기마다 다섯 경우를 <slug>.png로 찍어요(PAGES 장수와 따로).
+ * - saved: 저장된 설정(ait:profile)
+ * - progress: 1-1·1-2 seen(1-2가 더 최근) → 이어서 하기는 1-2
+ * want.m1: 1모듈 진도의 본 레슨 수(null이면 진도 줄이 없어야 해요)
+ */
+export const HOME_PROGRESS = {
+  saved: { level: 'beginner', ais: [{ ai: 'chatgpt', plan: 'free' }], updatedAt: '2026-01-02T00:00:00.000Z' },
+  progress: {
+    '1-1': { seenAt: '2026-01-03T00:00:00.000Z', doneAt: null },
+    '1-2': { seenAt: '2026-01-04T00:00:00.000Z', doneAt: null },
+  },
+  cases: [
+    { slug: 'home-local', label: '비로그인 + 브라우저 기록(1-1·1-2 seen)', local: ['profile', 'progress'], want: { action: 'continue', href: '/learn/1-2', m1: 2 } },
+    { slug: 'home-account', label: '로그인(가짜 /api/me/profile·progress 200)', local: [], account: true, want: { action: 'continue', href: '/learn/1-2', m1: 2 } },
+    { slug: 'home-fresh', label: '설정만 있고 레슨 안 봄', local: ['profile'], want: { action: 'continue', href: '/learn/1-1', m1: 0 } },
+    { slug: 'home-empty', label: '설정 없음', local: [], want: { action: 'start', href: '/start', m1: null } },
+    { slug: 'home-blocked', label: 'localStorage 막힘', local: [], blocked: true, want: { action: 'start', href: '/start', m1: null } },
+  ],
+};
+
+/** 모듈 진도 기대 글자. 예: (2, 4) → '2/4' */
+export function moduleProgressText(seen, total) {
+  return `${seen}/${total}`;
+}
+
+/** 레슨 진도 흐름 검사(로그인 전): 이 레슨을 열고 퀴즈 세 개를 답한 뒤 '다 봤어요'를 눌러요. */
+export const LESSON_PROGRESS_FLOW = { lesson: '1-1', path: '/learn/1-1' };

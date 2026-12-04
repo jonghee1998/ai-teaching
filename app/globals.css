@@ -465,6 +465,35 @@ button {
   color: var(--faint);
   white-space: nowrap;
 }
+.mprog {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  color: var(--sub);
+}
+.mprog-bar {
+  display: inline-block;
+  position: relative;
+  width: 72px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--rule);
+  overflow: hidden;
+  flex: none;
+}
+.mprog-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--spot);
+  border-radius: var(--r-pill);
+}
+.mprog-n {
+  font: 650 13.5px/1.4 var(--hf);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
 
 /* ── 한 열 페이지(첫 설문, 시안 comp-account-signup .page·.block) ── */
 .page {
@@ -1230,7 +1259,7 @@ button {
   color: var(--spot);
 }
 
-/* 확인 문제(채점은 4단계 — 보기는 누르는 버튼이 아니라 목록) */
+/* 확인 문제: 보기를 누르면 바로 맞음/틀림과 해설(한 번 고르면 고정) */
 .qz {
   margin: 0 0 30px;
 }
@@ -1253,14 +1282,47 @@ button {
   display: grid;
   gap: 10px;
 }
-.qz li {
+.qz-c {
   display: flex;
   gap: 14px;
   align-items: baseline;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--sheet);
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
   padding: 14px 18px;
   line-height: 1.6;
+  cursor: pointer;
+}
+.qz-c:hover:not([aria-disabled='true']) {
+  border-color: var(--spot);
+}
+.qz-c:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 2px;
+}
+.qz-c[aria-disabled='true'] {
+  cursor: default;
+}
+.qz-c.is-answer {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+.qz-c.is-answer .qz-l {
+  color: var(--ok);
+}
+.qz-c.is-wrong {
+  border-color: var(--noteink);
+  background: var(--note);
+}
+.qz-c.is-wrong .qz-l {
+  color: var(--noteink);
+}
+.qz-c[aria-pressed='true'] .qz-t {
+  font-weight: 600;
 }
 .qz-l {
   font: 700 14px var(--hf);
@@ -1268,32 +1330,66 @@ button {
   width: 18px;
   flex: none;
 }
-.qz details {
+.qz-why {
   margin-top: 12px;
-}
-.qz summary {
-  display: inline-flex;
-  font: 600 14px/1.4 var(--hf);
-  color: var(--spot);
-  cursor: pointer;
-  padding: 4px 0;
-}
-.qz summary:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.lesson .qz details p {
-  margin: 8px 0 0;
   padding: 16px 20px;
   border-radius: var(--r-box);
   background: var(--ground);
   font-size: 15.5px;
   line-height: 1.75;
+  border-left: 3px solid var(--ok);
 }
-.qz details p b {
+.qz-why.no {
+  border-left-color: var(--noteink);
+}
+.qz-why b {
   display: block;
   color: var(--ink);
   margin-bottom: 4px;
+}
+.lesson .qz-why p {
+  margin: 0;
+}
+.qz-score p {
+  margin: 0 0 8px;
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--sub);
+}
+.qz-score b {
+  color: var(--ink);
+}
+
+/* 레슨 끝 표시('다 봤어요') */
+.lesson-end {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0 40px;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--rule);
+}
+.lesson .lesson-end p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--sub);
+}
+.lesson .lesson-end p.lesson-end-done {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+/* 목차 완료 표시 */
+.toc-check {
+  display: inline-flex;
+  align-self: center;
+  margin-left: auto;
+  color: var(--ok);
+}
+.toc-check svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* 용어(데스크톱 패널 · 모바일 본문 끝) */
@@ -1412,6 +1508,9 @@ button {
   .mtoc-in li.now b {
     color: var(--spot);
   }
+  .mtoc-in li.done b {
+    color: var(--spot);
+  }
   .copy {
     padding: 14px 16px;
   }
@@ -1424,8 +1523,13 @@ button {
     margin-top: 12px;
     padding: 8px 16px;
   }
-  .qz li {
+  .qz-c {
     padding: 12px 14px;
+  }
+  .lesson-end {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
   }
   .mterms {
     display: block;
@@ -1726,6 +1830,50 @@ button {
   background: var(--ground);
   border-radius: var(--r-pill);
   padding: 1px 10px;
+}
+.me-prog {
+  margin-top: 16px;
+}
+.acct-block .me-prog-sum,
+.acct-block .me-prog-note {
+  margin: 16px 0 0;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--text);
+}
+.me-prog .me-prog-sum {
+  margin: 0 0 12px;
+}
+.me-prog-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.me-prog-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px auto;
+  grid-template-areas: 'name bar n' 'done done done';
+  align-items: center;
+  gap: 2px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+.me-prog-name {
+  grid-area: name;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.me-prog-list .mprog-bar {
+  grid-area: bar;
+}
+.me-prog-list .mprog-n {
+  grid-area: n;
+}
+.me-prog-done {
+  grid-area: done;
+  font-size: 13.5px;
+  color: var(--sub);
 }
 .acct-rows {
   margin: 10px 0 0;
