@@ -219,8 +219,12 @@ test('레슨 기록 화면: 실제 레슨에서만 seen(마운트 visitId)·done
   const page = src('app/learn/[lesson]/page.tsx');
   assert.match(fromQuery, /<LessonTracker lessonId=\{props\.lesson\.id\} \/>/);
   assert.ok(!/LessonTracker/.test(page), 'page(fallback 쪽)에는 기록 컴포넌트가 없음');
-  assert.match(tracker, /if \(!visits\.current\) visits\.current = createVisitTracker\(newUuid\)/);
-  assert.match(tracker, /if \(!v\.takeSeen\(lessonId\)\) return;\s*void store\.markSeen\(lessonId, v\.visitFor\(lessonId\)\)/);
+  // seen은 LessonFromQuery의 useLessonVisit이 보내요(6단계: 내용 변경 표시 판정값도 같은 방문에서 받아요).
+  const visit = src('app/learn/[lesson]/useLessonVisit.ts');
+  assert.match(fromQuery, /const visit = useLessonVisit\(props\.lesson\.id\)/);
+  assert.match(visit, /if \(!visits\.current\) visits\.current = createVisitTracker\(newUuid\)/);
+  assert.match(visit, /if \(!v\.takeSeen\(lessonId\)\) return;\s*const visitId = v\.visitFor\(lessonId\);\s*void store\s*\.markSeenVisit\(lessonId, visitId\)/);
+  assert.ok(!/markSeen/.test(tracker), 'seen은 한 곳(useLessonVisit)에서만 보내요');
   assert.match(tracker, /for \(const ev of USER_INPUT_EVENTS\) window\.addEventListener\(ev, onInput/);
   assert.match(tracker, /new IntersectionObserver/);
   assert.match(tracker, /watcher\.onEndVisible\(e\.isIntersecting\)/);

@@ -84,8 +84,11 @@ export type Lesson = {
   diagram?: Diagram;
   byLevel: Record<Level, LevelContent>;
   terms: string[];
-  updates?: { date: string; level: UpdateLevel; note: string }[];
+  updates?: { date: string; level: UpdateLevel; note: string; summary?: string[] }[];
 };
+
+/** major 변경의 summary(바뀐 점 요약) 줄 수 범위 */
+export const UPDATE_SUMMARY_MAX = 3;
 
 export const WHY_MIN_LENGTH = 40;
 const BANNED_CHOICES = ['모두 정답', '정답 없음'];
@@ -163,6 +166,10 @@ export function validateLesson(
           errs.push(`updates[${i}].date는 'YYYY-MM-DD' 형식이어야 합니다`);
         if (!oneOf(UPDATE_LEVELS, u.level)) errs.push(`updates[${i}].level은 minor·added·major 중 하나여야 합니다`);
         if (!isFilled(u.note)) errs.push(`updates[${i}].note가 비어 있습니다`);
+        if (u.level === 'major') {
+          if (!isStrArr(u.summary) || u.summary.length < 1 || u.summary.length > UPDATE_SUMMARY_MAX || !u.summary.every(isFilled))
+            errs.push(`updates[${i}].summary는 major일 때 비어 있지 않은 문자열 1~${UPDATE_SUMMARY_MAX}줄이어야 합니다`);
+        } else if (u.summary !== undefined) errs.push(`updates[${i}].summary는 major에만 씁니다`);
       });
   }
 

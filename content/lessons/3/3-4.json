@@ -566,5 +566,12 @@
     "memory",
     "project",
     "context"
+  ],
+  "updates": [
+    {
+      "date": "2026-12-04",
+      "level": "added",
+      "note": "AI에게 내 상황을 기억시키는 메모리와 프로젝트를 다룬 새 레슨이에요."
+    }
   ]
 }

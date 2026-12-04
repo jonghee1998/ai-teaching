@@ -158,6 +158,16 @@ export const UI_TEXT = {
     rail: '용어와 실습',
     skip: '본문으로 바로 가요',
   },
+  /** 내용 변경 표시(레슨 '업데이트됨'·'다시 보기 권장', 홈 '새 소식') */
+  updates: {
+    updated: '업데이트됨',
+    updatedLabel: '지난번에 본 뒤로 이 레슨이 조금 바뀌었어요',
+    reviewTitle: '다시 보기 권장',
+    reviewLede: '이 레슨을 끝낸 뒤에 중요한 내용이 바뀌었어요. 바뀐 점만 읽어 봐도 돼요.',
+    newsTitle: '새 소식',
+    newsLede: '공부를 시작한 뒤에 새로 생긴 레슨이에요. 원할 때 골라 봐요.',
+    newsOpen: '읽어 보기',
+  },
   home: {
     lede: '코딩을 몰라도 AI를 자유자재로 쓰는 법을 배우는 곳이에요.',
     start: '시작하기',

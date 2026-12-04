@@ -33,6 +33,8 @@ export type ProgressSnapshot = {
   status: 'idle' | 'loading' | 'ready' | 'error';
   auth: ProgressAuth;
   progress: Progress;
+  /** 학습 시작 시각(서버 profiles.started_at 또는 브라우저 'ait:started-at'). 홈 '새 소식' 기준. 모르면 null. */
+  startedAt: string | null;
   /** 세션 세대 */
   generation: number;
 };
@@ -41,11 +43,19 @@ export const INITIAL_PROGRESS: ProgressSnapshot = Object.freeze({
   status: 'idle',
   auth: 'unknown',
   progress: Object.freeze({}) as Progress,
+  startedAt: null,
   generation: 0,
 });
 
 /** 기록 결과: 저장함 / 저장 못 함(다시 시도 가능) / 계정·세대가 바뀌어 버림(다시 읽음) */
 export type RecordResult = 'saved' | 'failed' | 'dropped';
+
+/**
+ * 레슨 방문 판정값: 이 방문(visitId) 직전의 방문 시각과, 이 방문 전에 끝낸 레슨인지.
+ * 서버(progress POST의 previousSeenAt)·브라우저(markSeen의 previousSeenAt) 모두 방문 id별 첫 값을 돌려줘요.
+ */
+export type VisitBaseline = { previousSeenAt: string | null; doneBefore: boolean };
+export type SeenVisitResult = { result: RecordResult; visit: VisitBaseline | null };
 
 export type ProgressStoreDeps = {
   storage?: KeyValueStorage | null;
@@ -76,7 +86,10 @@ async function authUser(fetchImpl: FetchLike): Promise<boolean | null> {
   }
 }
 
-type ProgressRead = { kind: 'ok'; progress: Progress; epoch: number | null } | { kind: 'logged-out' } | { kind: 'error' };
+type ProgressRead =
+  | { kind: 'ok'; progress: Progress; epoch: number | null; startedAt: string | null }
+  | { kind: 'logged-out' }
+  | { kind: 'error' };
 
 function cleanTime(x: unknown): string | null {
   return typeof x === 'string' && Number.isFinite(Date.parse(x)) ? x : null;
@@ -111,6 +124,7 @@ export async function fetchServerProgress(fetchImpl: FetchLike = defaultFetch): 
       kind: 'ok',
       progress: cleanServerProgress(body.progress),
       epoch: typeof body.progressEpoch === 'number' ? body.progressEpoch : null,
+      startedAt: cleanTime(body.startedAt),
     };
   } catch {
     return { kind: 'error' };
@@ -154,7 +168,7 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     generation++;
     identity = next;
     epoch = null;
-    set({ status: 'loading', auth, progress: {} });
+    set({ status: 'loading', auth, progress: {}, startedAt: null });
   }
 
   /** 사용자를 모르게 됨: 세대를 올리고 진도를 비워요(다음 load가 다시 확인). */
@@ -163,7 +177,7 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     identity = null;
     epoch = null;
     inflight = null;
-    set({ status: 'error', auth: 'unknown', progress: {} });
+    set({ status: 'error', auth: 'unknown', progress: {}, startedAt: null });
   }
 
   async function doLoad(): Promise<ProgressSnapshot> {
@@ -194,18 +208,24 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
       return snap;
     }
     if (r.kind === 'error') {
-      set({ status: 'error', auth: 'in', progress: snap.progress });
+      set({ status: 'error', auth: 'in', progress: snap.progress, startedAt: snap.startedAt });
       return snap;
     }
     const sameEpoch = r.epoch !== null && r.epoch === epoch;
     epoch = r.epoch;
-    set({ status: 'ready', auth: 'in', progress: sameEpoch ? mergeProgress(snap.progress, r.progress) : r.progress });
+    set({
+      status: 'ready',
+      auth: 'in',
+      progress: sameEpoch ? mergeProgress(snap.progress, r.progress) : r.progress,
+      startedAt: r.startedAt ?? (sameEpoch ? snap.startedAt : null),
+    });
     return snap;
   }
 
   function loadBrowser(): ProgressSnapshot {
     switchIdentity('out', 'out');
-    set({ status: 'ready', auth: 'out', progress: browser().readProgress() });
+    const b = browser();
+    set({ status: 'ready', auth: 'out', progress: b.readProgress(), startedAt: b.readStartedAt() });
     return snap;
   }
 
@@ -232,10 +252,10 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     return snap.auth;
   }
 
-  function applyEntry(gen: number, lessonId: string, entry: { seenAt: string | null; doneAt: string | null }) {
+  function applyEntry(gen: number, lessonId: string, entry: { seenAt: string | null; doneAt: string | null }, startedAt?: string | null) {
     if (gen !== generation) return;
     const progress = { ...snap.progress, [lessonId]: mergeEntry(snap.progress[lessonId], entry) };
-    set({ ...snap, progress });
+    set({ ...snap, progress, startedAt: snap.startedAt ?? startedAt ?? null });
   }
 
   /** 서버 쓰기 결과 처리: 401·409(account·epoch)·버려짐이면 대기 쓰기는 이미 버려졌고, 세대를 정리한 뒤 다시 읽어요. */
@@ -256,7 +276,10 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
   }
 
   async function record(
-    onBrowser: () => { lessonId: string; entry: { seenAt: string | null; doneAt: string | null } } | 'failed' | 'saved',
+    onBrowser: () =>
+      | { lessonId: string; entry: { seenAt: string | null; doneAt: string | null }; startedAt?: string | null }
+      | 'failed'
+      | 'saved',
     onServer: () => Promise<WriteOutcome>,
   ): Promise<RecordResult> {
     const auth = await knownAuth();
@@ -270,7 +293,7 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
         return 'failed';
       }
       if (r === 'failed' || r === 'saved') return r;
-      applyEntry(gen, r.lessonId, r.entry);
+      applyEntry(gen, r.lessonId, r.entry, r.startedAt);
       return 'saved';
     }
     let w: WriteOutcome;
@@ -281,9 +304,37 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     }
     if (w.ok && gen === generation && isObj(w.body) && isObj(w.body.progress) && typeof w.body.lessonId === 'string') {
       const p = w.body.progress;
-      applyEntry(gen, w.body.lessonId, { seenAt: cleanTime(p.seenAt), doneAt: cleanTime(p.doneAt) });
+      applyEntry(gen, w.body.lessonId, { seenAt: cleanTime(p.seenAt), doneAt: cleanTime(p.doneAt) }, cleanTime(w.body.startedAt));
     }
     return afterServerWrite(gen, w);
+  }
+
+  /**
+   * 레슨을 봤어요 + 이 방문의 판정값(내용 변경 표시 기준). 저장하지 못했으면 visit은 null이에요.
+   * 같은 visitId로 다시 불러도(재시도·응답 유실) 저장소가 첫 판정값을 돌려줘요.
+   */
+  async function markSeenVisit(lessonId: string, visitId: string): Promise<SeenVisitResult> {
+    let visit: VisitBaseline | null = null;
+    const result = await record(
+      () => {
+        const at = now();
+        const before = browser().readProgress()[lessonId];
+        const out = browser().markSeen(lessonId, visitId, at);
+        // 브라우저 저장이 막혔거나 실패했으면 다시 읽어도 값이 없어요.
+        const saved = browser().readProgress()[lessonId];
+        if (!saved?.seenAt || Date.parse(saved.seenAt) < Date.parse(at)) return 'failed';
+        visit = { previousSeenAt: out.previousSeenAt, doneBefore: !!before?.doneAt };
+        return { lessonId, entry: saved, startedAt: browser().readStartedAt() };
+      },
+      async () => {
+        const w = await server.markSeen(lessonId, visitId);
+        if (w.ok && isObj(w.body.progress)) {
+          visit = { previousSeenAt: cleanTime(w.body.previousSeenAt), doneBefore: !!cleanTime(w.body.progress.doneAt) };
+        }
+        return w;
+      },
+    );
+    return { result, visit: result === 'saved' ? visit : null };
   }
 
   return {
@@ -300,18 +351,9 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
     load,
     /** 레슨을 봤어요(방문 id와 함께, 레슨당 방문마다 한 번). */
     markSeen(lessonId: string, visitId: string): Promise<RecordResult> {
-      return record(
-        () => {
-          const at = now();
-          browser().markSeen(lessonId, visitId, at);
-          // 브라우저 저장이 막혔거나 실패했으면 다시 읽어도 값이 없어요.
-          const saved = browser().readProgress()[lessonId];
-          if (!saved?.seenAt || Date.parse(saved.seenAt) < Date.parse(at)) return 'failed';
-          return { lessonId, entry: saved };
-        },
-        () => server.markSeen(lessonId, visitId),
-      );
+      return markSeenVisit(lessonId, visitId).then((r) => r.result);
     },
+    markSeenVisit,
     /** 레슨을 끝까지 봤어요('다 봤어요' 버튼 또는 입력 뒤 끝 표시). */
     markDone(lessonId: string): Promise<RecordResult> {
       return record(

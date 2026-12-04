@@ -263,6 +263,19 @@ test('diagram 형식 오류', () => {
 test('updates 형식 오류', () => {
   hasError(errorsOf((l) => (l.updates = [{ date: '2026-1-1', level: 'minor', note: 'x' }])), /date/);
 });
+test('updates: major는 summary 1~3줄 필수, 다른 등급은 summary를 쓰지 않음', () => {
+  const ok = (u) => assert.deepEqual(errorsOf((l) => (l.updates = [u])), []);
+  ok({ date: '2026-12-03', level: 'major', note: '가짜 중요 변경', summary: ['한 줄'] });
+  ok({ date: '2026-12-03', level: 'major', note: '가짜 중요 변경', summary: ['첫 줄', '둘째 줄', '셋째 줄'] });
+  ok({ date: '2026-12-03', level: 'added', note: '가짜 추가' });
+  const bad = (u) => hasError(errorsOf((l) => (l.updates = [u])), /summary/);
+  bad({ date: '2026-12-03', level: 'major', note: '요약 없음' });
+  bad({ date: '2026-12-03', level: 'major', note: '빈 배열', summary: [] });
+  bad({ date: '2026-12-03', level: 'major', note: '4줄', summary: ['1', '2', '3', '4'] });
+  bad({ date: '2026-12-03', level: 'major', note: '빈 줄', summary: ['첫 줄', '  '] });
+  bad({ date: '2026-12-03', level: 'major', note: '문자열', summary: '한 줄' });
+  bad({ date: '2026-12-03', level: 'minor', note: '사소한데 요약', summary: ['x'] });
+});
 
 // ---------- (f) 예외 없음 ----------
 test('(f) null·문자열·숫자·배열·quiz가 객체인 레슨에도 예외 없이 오류 배열', () => {

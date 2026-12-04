@@ -1,17 +1,20 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import Link from 'next/link';
+import { HomeNews } from '../components/HomeNews';
 import { HomeStart, ModuleCount } from '../components/HomeProgress';
 import { Icon } from '../components/Icon';
 import { PageFrame } from '../components/PageFrame';
 import type { Module } from '../lib/curriculum';
 import { firstLessonByModule, plainText } from '../lib/home';
+import { loadLessons } from '../lib/lesson-files';
 import { SITE_NAME } from '../lib/site';
 import { UI_TEXT, chapterLabel } from '../lib/ui-text';
 
 // 홈(정적): 한 줄 소개, '시작하기'(/start) 또는 '이어서 하기', 10개 모듈 목록.
 // 레슨 파일이 있는 모듈은 그 모듈의 첫 레슨으로 링크해요.
 // 진도 부분(HomeStart·ModuleCount)은 클라이언트에서 저장값·진도를 읽어 바꿔요(정적 HTML에는 '시작하기').
+// '새 소식'(HomeNews)도 클라이언트에서 진도·학습 시작 시각을 읽은 뒤에만 그려요(정적 HTML에는 없음).
 
 function loadModules(): Module[] {
   return JSON.parse(readFileSync(join(process.cwd(), 'content/curriculum.json'), 'utf8')) as Module[];
@@ -36,6 +39,10 @@ export default function Home() {
   const titles = loadLessonTitles();
   const lessonIds = Object.keys(titles);
   const first = firstLessonByModule(lessonIds);
+  // 새 소식 판정에 쓸 레슨(추가 표시가 있는 것만): 클라이언트가 진도·startedAt을 읽은 뒤 판정해요.
+  const newsLessons = loadLessons()
+    .filter((l) => l.updates?.some((u) => u.level === 'added'))
+    .map((l) => ({ id: l.id, updates: l.updates }));
   const t = UI_TEXT.home;
   return (
     <PageFrame
@@ -67,6 +74,7 @@ export default function Home() {
       <h1>{SITE_NAME}</h1>
       <p className="lede">{t.lede}</p>
       <HomeStart lessonIds={lessonIds} titles={titles} arrow={<Icon name="arrow-right" />} />
+      <HomeNews lessons={newsLessons} titles={titles} arrow={<Icon name="caret-right" />} />
 
       <section className="modules" aria-labelledby="modules-title">
         <div className="sec">

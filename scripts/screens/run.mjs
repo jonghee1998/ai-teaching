@@ -1,6 +1,6 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 12장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*).
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 12장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*).
 // 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
@@ -21,6 +21,8 @@ import {
   SIZES,
   boxInside,
   homeFlows,
+  expectedNewsIds,
+  updateFlows,
   homeMatches,
   sheetPlacement,
   documentWidth,
@@ -698,6 +700,70 @@ async function checkHomeFlows(browser, base, size, homeShots) {
   }
 }
 
+// 내용 변경 표시(6단계): 크기마다 두 상태(홈 '새 소식', 끝낸 레슨 '다시 보기 권장')를 새 컨텍스트에서 열어
+// localStorage에 진도·startedAt을 넣고 확인한 뒤 한 장씩 찍어요(가로 스크롤 없음, 화면 글자에 TODO 없음, 콘솔 오류 없음).
+async function checkUpdateFlows(browser, base, size, updateShots) {
+  const lessons = allLessons();
+  for (const flow of updateFlows()) {
+    const label = `${size.name} 내용 변경 · ${flow.label}`;
+    console.log(`\n${label}`);
+    const context = await browser.newContext({
+      viewport: { width: size.width, height: size.height },
+      isMobile: size.name === 'mobile',
+      hasTouch: size.name === 'mobile',
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+    page.on('pageerror', (err) => errors.push(`pageerror: ${err?.message ?? err}`));
+    try {
+      await page.addInitScript((items) => {
+        // 첫 로드 때만 넣어요(이 페이지가 쓴 seen 기록을 덮지 않게).
+        if (window.sessionStorage.getItem('ait-test-seeded')) return;
+        window.sessionStorage.setItem('ait-test-seeded', '1');
+        for (const [k, v] of Object.entries(items)) window.localStorage.setItem(k, JSON.stringify(v));
+      }, flow.storage);
+      await page.goto(base + flow.path, { waitUntil: 'networkidle' });
+      if (flow.expect.news) {
+        const want = expectedNewsIds(lessons, flow.storage['ait:progress'], flow.storage['ait:started-at']);
+        check(want.length > 0, `${label}: 실제 콘텐츠에 보여 줄 추가(added) 레슨이 있음 (${want.join(', ')})`);
+        try {
+          await page.waitForSelector('[data-home-news]', { timeout: WAIT_MS });
+        } catch {
+          /* 아래 비교에서 실패로 잡혀요 */
+        }
+        const got = await page.$$eval('[data-news-lesson]', (els) => els.map((e) => e.getAttribute('data-news-lesson')).sort());
+        check(JSON.stringify(got) === JSON.stringify(want), `${label}: 새 소식 레슨 ${JSON.stringify(got)} = ${JSON.stringify(want)}`);
+      }
+      if (flow.expect.notice) {
+        let shown = null;
+        try {
+          await page.waitForSelector('[data-lesson-notice]', { timeout: WAIT_MS });
+          shown = await page.getAttribute('[data-lesson-notice]', 'data-lesson-notice');
+        } catch {
+          /* 아래에서 실패로 잡혀요 */
+        }
+        check(shown === flow.expect.notice, `${label}: 표시 '${flow.expect.notice}' (화면 '${shown}')`);
+        const items = await page.locator('.upd-review li').count();
+        check(items >= 1 && items <= 3, `${label}: 바뀐 점 요약 1~3줄 (${items}줄)`);
+      }
+      const text = await page.evaluate(() => document.body.innerText);
+      check(!text.includes('TODO'), `${label}: 화면 글자에 TODO 없음`);
+      await noHorizontalScroll(page, size, label);
+      const file = join(OUT, shotName(size.name, flow.slug));
+      await page.screenshot({ path: file, fullPage: true });
+      updateShots.push(file);
+      check(errors.length === 0, `${label}: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
+    } catch (err) {
+      fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 // 로그인이 필요한 화면(/me)에 비로그인으로 가면 로그인 화면으로 옮겨지는지 확인해요.
 // 캡처는 하지 않아요(스크린샷 장수 SIZES.length × PAGES.length에 들어가지 않음).
 async function checkLoginRedirects(context, base, size) {
@@ -811,6 +877,7 @@ async function main() {
   const sheetShots = [];
   const homeShots = [];
   const diagShots = [];
+  const updateShots = [];
   try {
     await waitReady(base, server);
     browser = await chromium.launch();
@@ -858,6 +925,7 @@ async function main() {
       await checkLongName(context, base, size);
       await checkSheetFlow(context, base, size, sheetShots);
       await checkHomeFlows(browser, base, size, homeShots);
+      await checkUpdateFlows(browser, base, size, updateShots);
       await checkLoginRedirects(context, base, size);
       console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
       await checkAllLessons(page, base, size.name);
@@ -879,6 +947,9 @@ async function main() {
   const homeWant = SIZES.length * homeFlows(module1Total()).length;
   console.log(`홈 진도 스크린샷 ${homeShots.length}장`);
   if (homeShots.length !== homeWant) fail(`홈 진도 스크린샷 ${homeWant}장이어야 해요(${homeShots.length}장)`);
+  const updateWant = SIZES.length * updateFlows().length;
+  console.log(`내용 변경 표시 스크린샷 ${updateShots.length}장`);
+  if (updateShots.length !== updateWant) fail(`내용 변경 표시 스크린샷 ${updateWant}장이어야 해요(${updateShots.length}장)`);
   if (failures.length > 0) {
     console.log(`\n실패 ${failures.length}개:`);
     for (const f of failures) console.log(`  - ${f}`);
