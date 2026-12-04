@@ -8,6 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs scripts/orch/*.test.mjs",
+    "screens": "node scripts/screens/run.mjs",
     "pii-scan": "node scripts/orch/pii-scan.mjs"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
     "wanted-sans": "^1.0.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.13.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
