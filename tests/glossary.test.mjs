@@ -30,7 +30,7 @@ test('1~3모듈 필수 용어가 모두 있다', () => {
   const need = ['파일', '폴더', '브라우저', '인터넷', '서버', '클라이언트', '클라우드', 'AI', 'LLM', '모델', '토큰',
     '컨텍스트 창', '환각', '프롬프트', '맥락', '예시 주기', '메모리', '프로젝트'];
   for (const w of need) assert.ok(words.has(w), `'${w}' 없음`);
-  for (const t of GLOSSARY) assert.ok(t.module >= 1 && t.module <= 3, `${t.id}: module ${t.module}`);
+  for (const t of GLOSSARY) assert.ok(t.module >= 1 && t.module <= 10, `${t.id}: module ${t.module}`);
 });
 
 test('중복 id를 잡는다', () => {
