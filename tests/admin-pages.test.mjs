@@ -182,7 +182,7 @@ test('상단 바 관리 링크: AccountLink(클라이언트)가 /api/auth/me 응
   const link = read('components/AccountLink.tsx');
   assert.match(link, /^'use client';/);
   assert.match(link, /adminLinkView\(data\)/);
-  assert.match(link, /className="admin-link"/);
+  assert.match(read('components/AccountLinkView.ts'), /className: 'admin-link'/);
   const header = read('components/SiteHeader.tsx');
   assert.doesNotMatch(header, /lib\/admin|readAdminSession|isAdminSession/);
   assert.doesNotMatch(link, /lib\/admin['.]/);

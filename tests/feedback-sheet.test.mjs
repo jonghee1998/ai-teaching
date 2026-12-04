@@ -332,6 +332,6 @@ test('모바일 버튼은 1023px 이하에서만, 데스크톱 글자 버튼은 
   const css = src('app/globals.css');
   assert.match(css, /\n\.fb-mobile \{\n  display: none;\n\}/);
   const mobile = css.slice(css.indexOf('@media (max-width: 1023px) {\n  html {'));
-  assert.match(mobile, /\.me \.feedback \{\n    display: none;/);
+  assert.match(mobile, /\.me \.feedback(?:,\s*[^{,]+)* \{\n    display: none;/);
   assert.match(mobile, /\.fb-mobile \{\n    display: inline-grid;/);
 });

@@ -127,7 +127,7 @@ test('상단 바 로그인 표시는 클라이언트 컴포넌트가 /api/auth/m
   assert.match(link, /fetch\('\/api\/auth\/me'/);
   assert.match(link, /accountLinkView/);
   const header = read('components/SiteHeader.tsx');
-  assert.match(header, /<AccountLink \/>/);
+  assert.match(header, /<AccountLink\s/);
 });
 
 test('접근성: 입력 칸은 라벨·오류를 연결하고 오류 문구는 알림으로 읽힌다', () => {

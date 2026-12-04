@@ -6,10 +6,12 @@ export const UI_TEXT = {
     homeLabel: '처음 화면으로 가요',
     myAi: '내 AI',
     myAiEmpty: '아직 안 골랐어요',
-    myAiOpen: '내 AI 구성을 열어요',
+    myAiOpen: '내 AI 바꾸기',
     change: '바꾸기',
     changeLabel: '내 AI 구성과 수준을 바꿔요',
     feedback: '의견 보내기',
+    /** 모바일 사람 아이콘 링크(→ /me) 접근 이름 앞부분: '내 정보 (이름)' */
+    meInfo: '내 정보',
   },
   /** 의견 보내기 시트(components/FeedbackSheet.tsx) */
   feedback: {
