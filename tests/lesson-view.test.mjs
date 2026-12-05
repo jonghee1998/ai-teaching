@@ -34,7 +34,9 @@ for (const dir of readdirSync(new URL('lessons/', root))) {
 /** 수준별 실습: 형식 3(1장)은 공통 practice 하나를 화면처럼 v3Practice로 넘기고, 옛·새 형식은 byLevel */
 const practiceOf = (lesson, lv) => (lesson.format === 3 ? v3Practice(lesson.practice) : lesson.byLevel[lv].practice);
 /** 수준마다 따로 쓴 레슨(옛·새 형식). 형식 3은 levelView를 쓰지 않아요(tests/lesson-v3.test.mjs). */
-const CLASSIC = LESSONS.filter((l) => l.format !== 3);
+// 1~10장을 모두 형식 3으로 옮겨 실제 옛 형식 레슨이 없어졌어요. 옛 형식 화면·검사 경로는 옮기기 전 10-1을 떠 둔 픽스처로 봐요.
+const LEGACY_FIXTURE = JSON.parse(readFileSync(new URL('../tests/fixtures/legacy-lesson-10-1.json', root), 'utf8'));
+const CLASSIC = [...LESSONS.filter((l) => l.format !== 3), LEGACY_FIXTURE];
 /** 해 보기가 있는 레슨(형식 3은 해 보기가 선택 — 개념 레슨에는 없어요) */
 const WITH_PRACTICE = LESSONS.filter((l) => l.format !== 3 || l.practice);
 
@@ -45,7 +47,7 @@ test('content: 레슨 13개, 커리큘럼 모듈 10개', () => {
 
 test('levelView: 옛·새 형식 레슨 × 4수준에서 lede·body가 수준끼리 서로 다르다', () => {
   const problems = [];
-  // 1~8장은 형식 3으로 옮겼고, 9~10장(8개)이 아직 수준별로 따로 쓴 레슨이에요.
+  // 1~10장은 모두 형식 3으로 옮겼고, 수준별로 따로 쓴 옛 형식은 픽스처(10-1)로 봐요.
   assert.ok(CLASSIC.length > 0, `옛·새 형식 레슨 ${CLASSIC.length}개`);
   for (const lesson of CLASSIC) {
     const views = LEVELS.map((lv) => [lv, levelView(lesson, lv)]);

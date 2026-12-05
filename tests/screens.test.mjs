@@ -99,8 +99,9 @@ test('run.mjs: 넘침은 window.innerWidth가 아니라 viewportSize 폭과 비�
   assert.match(OVERFLOW_PROBE.fit, /width:100%/);
 });
 
-test('expectedLedes·levelSignals: 옛 형식(9-1)은 수준별 explain[0]을 lede로 고른다', () => {
-  const lesson = JSON.parse(read('content/lessons/9/9-1.json'));
+// 1~10장을 모두 형식 3으로 옮겨 실제 옛 형식 레슨이 없어졌어요. 옛 형식 화면·검사 경로는 옮기기 전 10-1을 떠 둔 픽스처로 봐요.
+test('expectedLedes·levelSignals: 옛 형식(픽스처 10-1)은 수준별 explain[0]을 lede로 고른다', () => {
+  const lesson = JSON.parse(read('tests/fixtures/legacy-lesson-10-1.json'));
   const ledes = expectedLedes(lesson);
   const sig = levelSignals(lesson);
   for (const lv of LEVEL_KEYS) {
