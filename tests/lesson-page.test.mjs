@@ -138,7 +138,7 @@ test('practiceView로 고른 블록: AI 미선택이면 비고(/start 안내), �
 const PAGE = read('app/learn/[lesson]/page.tsx');
 const BODY = read('app/learn/[lesson]/LessonBody.tsx');
 const FROM_QUERY = read('app/learn/[lesson]/LessonFromQuery.tsx');
-const CONTROL = read('components/MyAiControl.tsx');
+const CONTROL = read('components/AiSheetHost.tsx');
 const HOOK = read('components/useLearnerSettings.ts');
 const HEADER = read('components/SiteHeader.tsx');
 const COPY = read('components/CopyBlock.tsx');
@@ -163,15 +163,15 @@ test('?level·?ai는 Suspense 안 클라이언트 코드만 읽고, 헤더와 �
   assert.match(HOOK, /resolveLearnerSettings\(\{ level, ai \}, snapshot\.saved, providers\)/);
   for (const [name, src] of [
     ['LessonFromQuery', FROM_QUERY],
-    ['MyAiControl', CONTROL],
+    ['AiSheetHost', CONTROL],
   ]) {
     assert.match(src, /^'use client';/, `${name}는 클라이언트 컴포넌트`);
     assert.match(src, /useLearnerSettings\((props\.)?providers\)/, `${name}는 useLearnerSettings를 씀`);
     assert.ok(!/useSearchParams|parseAiQuery|parseLevel/.test(src), `${name}는 쿼리를 따로 읽지 않음`);
   }
-  // page: 본문은 Suspense로 감싸고 fallback은 beginner0·AI 미선택, 헤더 알약은 SiteHeader의 Suspense 안
+  // page: 본문은 Suspense로 감싸고 fallback은 beginner0·AI 미선택, '내 AI' 시트 호스트는 SiteHeader의 Suspense 안
   assert.match(PAGE, /<Suspense fallback=\{<LessonBody \{\.\.\.shared\} level=\{DEFAULT_LEVEL\} profile=\{null\} \/>\}>\s*<LessonFromQuery/);
-  assert.match(HEADER, /<Suspense\s+fallback=\{[\s\S]*?<AiPill caret=\{<PillCaret \/>\} \/>[\s\S]*?\}\s*>\s*<MyAiControl/);
+  assert.match(HEADER, /<Suspense fallback=\{null\}>\s*<AiSheetHost /);
   assert.match(KEEP, /<Suspense fallback=\{<Link/);
 });
 
