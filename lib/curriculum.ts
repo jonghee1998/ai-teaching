@@ -112,8 +112,13 @@ const UPDATE_LEVELS: readonly UpdateLevel[] = ['minor', 'added', 'major'];
 
 /** 새 작성 기준(docs/CONTENT_GUIDE.md) 레슨 표시. 없으면 옛 형식 */
 export const LESSON_FORMAT_V2 = 2;
+/** 레슨 형식 3(docs/content/LESSON_V3_EXEMPLAR.md 확정 구성): 공통 본문 하나 + 수준별 차이만 */
+export const LESSON_FORMAT_V3 = 3;
 
-export type Lesson = {
+export type LessonUpdate = { date: string; level: UpdateLevel; note: string; summary?: string[] };
+
+/** 옛 형식(format 없음)·새 형식(format 2): 수준마다 설명·실습·퀴즈를 따로 써요. */
+export type LessonClassic = {
   /** 2 = 새 형식(실습은 PracticeV2). 없으면 옛 형식 */
   format?: typeof LESSON_FORMAT_V2;
   id: string;
@@ -123,8 +128,64 @@ export type Lesson = {
   diagram?: Diagram;
   byLevel: Record<Level, LevelContent>;
   terms: string[];
-  updates?: { date: string; level: UpdateLevel; note: string; summary?: string[] }[];
+  updates?: LessonUpdate[];
 };
+
+/** 형식 3 소제목 안 용어 풀이 한 줄(왕초보에게만 보여요) */
+export type SectionTerm = { word: string; plain: string };
+
+/** 형식 3 본문 소제목 하나: 상황 → 이유 → 할 일 순서의 문단들 */
+export type LessonSection = {
+  title: string;
+  paragraphs: string[];
+  /** 구조·흐름을 설명할 때만. 이 소제목 안에 그려요 */
+  diagram?: Diagram;
+  /** 이 수준들에서만 보여요(없으면 모든 수준). 예: 보통·숙련자용 '조금 더' 소제목 */
+  levels?: Level[];
+  /** 왕초보(beginner0)에게만 보이는 용어 풀이 한 줄 */
+  terms?: SectionTerm[];
+};
+
+/** 형식 3 '자주 하는 실수': 굵은 한 줄 + 짧은 설명 */
+export type Mistake = { title: string; body: string };
+
+/** 형식 3 실습: 공통 steps 2~3개·prompt·check, 선택 byAi 차이 블록. 실습 소개·예시 자료·selfCheck는 쓰지 않아요. */
+export type PracticeV3 = Omit<PracticeV2, 'common' | 'material' | 'selfCheck'>;
+
+export type LessonV3 = {
+  format: typeof LESSON_FORMAT_V3;
+  id: string;
+  module: number;
+  title: string;
+  /** 이 레슨에서 알게 되는 것 2~4개 */
+  learn: string[];
+  /** 왜 중요한가요 문단 1~2개 */
+  why: string[];
+  sections: LessonSection[];
+  mistakes: Mistake[];
+  practice: PracticeV3;
+  /** 체크(모든 수준 공통) 2~3개 */
+  quiz: QuizItem[];
+  terms: string[];
+  updates?: LessonUpdate[];
+};
+
+export type Lesson = LessonClassic | LessonV3;
+
+/** 형식 3 레슨인가 */
+export function isLessonV3(l: Lesson): l is LessonV3 {
+  return l.format === LESSON_FORMAT_V3;
+}
+
+/** 형식 3 개수 범위 [최소, 최대]. 소제목 수 상한(수준마다 보이는 것 ≤ 4)은 lib/lesson-style.ts가 봐요. */
+export const V3_LIMITS = {
+  learn: [2, 4],
+  why: [1, 2],
+  sections: [1, 8],
+  mistakes: [2, 3],
+  steps: [2, 3],
+  quiz: [2, 3],
+} as const satisfies Record<string, readonly [number, number]>;
 
 /** major 변경의 summary(바뀐 점 요약) 줄 수 범위 */
 export const UPDATE_SUMMARY_MAX = 3;
@@ -183,15 +244,18 @@ export function validateLesson(
     errs.push(`id '${String(x.id)}'의 앞 숫자가 module(${x.module})과 다릅니다`);
   const at = isStr(x.id) ? x.id : '?';
 
-  if (x.format !== undefined && x.format !== LESSON_FORMAT_V2)
-    errs.push(`format은 ${LESSON_FORMAT_V2}(새 형식)이거나 없어야(옛 형식) 합니다`);
+  if (x.format !== undefined && x.format !== LESSON_FORMAT_V2 && x.format !== LESSON_FORMAT_V3)
+    errs.push(`format은 ${LESSON_FORMAT_V2}(새 형식)·${LESSON_FORMAT_V3}(형식 3)이거나 없어야(옛 형식) 합니다`);
   const v2 = x.format === LESSON_FORMAT_V2;
+  const v3 = x.format === LESSON_FORMAT_V3;
 
   if (!isFilled(x.title)) errs.push('title이 비어 있습니다');
-  if (!isStrArr(x.summary) || x.summary.length !== 3 || !x.summary.every(isFilled))
-    errs.push('summary는 비어 있지 않은 문자열 정확히 3줄이어야 합니다');
-
-  if (x.diagram !== undefined) checkDiagram(x.diagram, iconNames, errs);
+  if (v3) checkLessonV3(x, iconNames, errs);
+  else {
+    if (!isStrArr(x.summary) || x.summary.length !== 3 || !x.summary.every(isFilled))
+      errs.push('summary는 비어 있지 않은 문자열 정확히 3줄이어야 합니다');
+    if (x.diagram !== undefined) checkDiagram(x.diagram, iconNames, errs);
+  }
 
   // terms
   if (!isStrArr(x.terms)) errs.push('terms는 문자열 배열이어야 합니다');
@@ -216,8 +280,10 @@ export function validateLesson(
       });
   }
 
-  // byLevel
-  if (!isObj(x.byLevel)) errs.push('byLevel이 없거나 객체가 아닙니다');
+  // byLevel(형식 3은 checkLessonV3가 공통 본문을 봐요)
+  if (v3) {
+    /* 형식 3에는 byLevel이 없어요 */
+  } else if (!isObj(x.byLevel)) errs.push('byLevel이 없거나 객체가 아닙니다');
   else
     for (const lv of LEVELS) {
       const c = x.byLevel[lv];
@@ -226,6 +292,77 @@ export function validateLesson(
     }
 
   return errs.map((e) => `[${at}] ${e}`);
+}
+
+const inRange = (n: number, [min, max]: readonly [number, number]) => n >= min && n <= max;
+
+/** 형식 3: learn·why·sections·mistakes·practice·quiz. 옛 필드(summary·diagram·byLevel)는 쓰지 않아요. */
+function checkLessonV3(x: Obj, iconNames: Set<string> | undefined, errs: string[]): void {
+  for (const key of ['summary', 'diagram', 'byLevel'])
+    if (x[key] !== undefined)
+      errs.push(`${key}: format ${LESSON_FORMAT_V3} 레슨에는 쓰지 않습니다(요약 대신 learn, 도식은 sections 안, 수준 차이는 sections[].levels)`);
+  const L = V3_LIMITS;
+  const strList = (v: unknown, name: string, range: readonly [number, number], what: string) => {
+    if (!isStrArr(v) || !v.every(isFilled) || !inRange(v.length, range))
+      errs.push(`${name}(${what})는 비어 있지 않은 문자열 ${range[0]}~${range[1]}개여야 합니다`);
+  };
+  strList(x.learn, 'learn', L.learn, '이 레슨에서 알게 되는 것');
+  strList(x.why, 'why', L.why, '왜 중요한가요 문단');
+
+  if (!Array.isArray(x.sections) || !inRange(x.sections.length, L.sections))
+    errs.push(`sections(소제목 본문)는 ${L.sections[0]}~${L.sections[1]}개 배열이어야 합니다`);
+  else x.sections.forEach((sec, i) => checkSection(sec, `sections[${i}]`, iconNames, errs));
+
+  if (!Array.isArray(x.mistakes) || !inRange(x.mistakes.length, L.mistakes))
+    errs.push(`mistakes(자주 하는 실수)는 ${L.mistakes[0]}~${L.mistakes[1]}개 배열이어야 합니다`);
+  else
+    x.mistakes.forEach((m, i) => {
+      if (!isObj(m) || !isFilled(m.title) || !isFilled(m.body))
+        errs.push(`mistakes[${i}]는 { title(굵은 한 줄), body(짧은 설명) }이어야 합니다`);
+    });
+
+  checkPracticeV3(x.practice, errs);
+  checkQuiz(x.quiz, '', 'v3', errs);
+}
+
+function checkSection(sec: unknown, p: string, iconNames: Set<string> | undefined, errs: string[]): void {
+  if (!isObj(sec)) return void errs.push(`${p}: 객체가 아닙니다`);
+  if (!isFilled(sec.title)) errs.push(`${p}.title(소제목)이 비어 있습니다`);
+  if (!isStrArr(sec.paragraphs) || sec.paragraphs.length === 0 || !sec.paragraphs.every(isFilled))
+    errs.push(`${p}.paragraphs는 비어 있지 않은 문단 배열이어야 합니다`);
+  if (sec.diagram !== undefined) {
+    const mine: string[] = [];
+    checkDiagram(sec.diagram, iconNames, mine);
+    for (const e of mine) errs.push(`${p}.${e}`);
+  }
+  if (sec.levels !== undefined) {
+    if (!Array.isArray(sec.levels) || sec.levels.length === 0 || !sec.levels.every((lv) => oneOf(LEVELS, lv)))
+      errs.push(`${p}.levels는 beginner0·beginner·intermediate·advanced 중 하나 이상이어야 합니다`);
+    else if (new Set(sec.levels).size !== sec.levels.length) errs.push(`${p}.levels에 중복이 있습니다`);
+  }
+  if (sec.terms !== undefined) {
+    if (!Array.isArray(sec.terms) || sec.terms.length === 0) errs.push(`${p}.terms는 쓰려면 비어 있지 않은 배열이어야 합니다`);
+    else
+      sec.terms.forEach((t, j) => {
+        if (!isObj(t) || !isFilled(t.word) || !isFilled(t.plain))
+          errs.push(`${p}.terms[${j}]는 { word, plain }(용어와 풀이 한 줄)이어야 합니다`);
+      });
+  }
+  for (const key of Object.keys(sec))
+    if (!['title', 'paragraphs', 'diagram', 'levels', 'terms'].includes(key)) errs.push(`${p}.${key}: 모르는 필드예요`);
+}
+
+/** 형식 3 실습: 공통 steps 2~3개·prompt·check, byAi 차이 블록(선택). common·material·selfCheck는 쓰지 않아요. */
+function checkPracticeV3(pr: unknown, errs: string[]): void {
+  const p = 'practice';
+  if (!isObj(pr)) return void errs.push(`${p}: 객체가 아닙니다`);
+  for (const key of ['common', 'material', 'selfCheck'])
+    if (pr[key] !== undefined)
+      errs.push(`${p}.${key}: format ${LESSON_FORMAT_V3} 실습에는 쓰지 않습니다(공통 단계·프롬프트·확인할 것만)`);
+  const steps = pr.steps;
+  if (isStrArr(steps) && steps.length > 0 && !inRange(steps.length, V3_LIMITS.steps))
+    errs.push(`${p}.steps(공통 단계)는 ${V3_LIMITS.steps[0]}~${V3_LIMITS.steps[1]}개여야 합니다(지금 ${steps.length}개)`);
+  checkPracticeV2Body(pr, p, false, errs);
 }
 
 function checkDiagram(d: unknown, iconNames: Set<string> | undefined, errs: string[]): void {
@@ -256,14 +393,14 @@ function checkLevel(c: unknown, lv: Level, v2: boolean, errs: string[]): void {
   if (!isFilled(c.misconception)) errs.push(`${p}.misconception이 비어 있습니다`);
   if (v2) checkPracticeV2(c.practice, lv, errs);
   else checkPractice(c.practice, lv, errs);
-  checkQuiz(c.quiz, p, v2, errs);
+  checkQuiz(c.quiz, `${p}.`, v2 ? 'v2' : 'legacy', errs);
 }
 
 /** 옛·새 형식 공통: check·selfCheck·material·minPlan·load·freeAlt 형식 */
-function checkPracticeShared(pr: Obj, p: string, lv: Level, errs: string[]): void {
+function checkPracticeShared(pr: Obj, p: string, needSelfCheck: boolean, errs: string[]): void {
   if (!isFilled(pr.check)) errs.push(`${p}.check(결과에서 확인·비교할 것)가 비어 있습니다`);
   if (pr.selfCheck !== undefined && !isStrArr(pr.selfCheck)) errs.push(`${p}.selfCheck는 문자열 배열이어야 합니다`);
-  if (lv === 'advanced') {
+  if (needSelfCheck) {
     const n = isStrArr(pr.selfCheck) ? pr.selfCheck.filter(isFilled).length : 0;
     if (n < 2) errs.push(`${p}.selfCheck: 숙련자 실습에는 스스로 판단 기준이 2개 이상 필요합니다`);
   }
@@ -289,7 +426,7 @@ function checkPractice(pr: unknown, lv: Level, errs: string[]): void {
   if (pr.steps !== undefined)
     errs.push(`${p}.steps: 공통 단계는 새 형식(format ${LESSON_FORMAT_V2}) 레슨에서만 씁니다`);
   if (!isFilled(pr.common)) errs.push(`${p}.common이 비어 있습니다`);
-  checkPracticeShared(pr, p, lv, errs);
+  checkPracticeShared(pr, p, lv === 'advanced', errs);
 
   let anyPaidOnly = false;
   if (!isObj(pr.byAi)) errs.push(`${p}.byAi가 없거나 객체가 아닙니다`);
@@ -321,11 +458,16 @@ function checkPractice(pr: unknown, lv: Level, errs: string[]): void {
 function checkPracticeV2(pr: unknown, lv: Level, errs: string[]): void {
   const p = `byLevel.${lv}.practice`;
   if (!isObj(pr)) return void errs.push(`${p}: 객체가 아닙니다`);
+  checkPracticeV2Body(pr, p, lv === 'advanced', errs);
+}
+
+/** 새 형식·형식 3 공통: 공통 steps·prompt·check와 byAi 차이 블록 */
+function checkPracticeV2Body(pr: Obj, p: string, needSelfCheck: boolean, errs: string[]): void {
   if (pr.common !== undefined && !isFilled(pr.common)) errs.push(`${p}.common은 쓰려면 비어 있지 않아야 합니다`);
   if (!isStrArr(pr.steps) || pr.steps.length === 0 || !pr.steps.every(isFilled))
     errs.push(`${p}.steps(공통 단계)는 비어 있지 않은 문자열 배열이어야 합니다`);
   if (pr.prompt !== undefined && !isFilled(pr.prompt)) errs.push(`${p}.prompt는 쓰려면 비어 있지 않아야 합니다`);
-  checkPracticeShared(pr, p, lv, errs);
+  checkPracticeShared(pr, p, needSelfCheck, errs);
 
   let anyPaidOnly = false;
   if (pr.byAi !== undefined) {
@@ -367,12 +509,14 @@ function checkPracticeV2(pr: unknown, lv: Level, errs: string[]): void {
 export const QUIZ_V2_MIN = 1;
 export const QUIZ_V2_MAX = 3;
 
-function checkQuiz(quiz: unknown, lp: string, v2: boolean, errs: string[]): void {
-  const p = `${lp}.quiz`;
-  const range = v2 ? `${QUIZ_V2_MIN}~${QUIZ_V2_MAX}개` : '정확히 3개';
+function checkQuiz(quiz: unknown, lp: string, kind: 'legacy' | 'v2' | 'v3', errs: string[]): void {
+  const p = `${lp}quiz`;
+  // 새 형식·형식 3은 종류 규칙이 같고 개수 범위만 달라요(형식 3은 2~3개).
+  const v2 = kind !== 'legacy';
+  const [min, max] = kind === 'v3' ? V3_LIMITS.quiz : kind === 'v2' ? [QUIZ_V2_MIN, QUIZ_V2_MAX] : [3, 3];
+  const range = v2 ? `${min}~${max}개` : '정확히 3개';
   if (!Array.isArray(quiz)) return void errs.push(`${p}는 배열이어야 합니다(${range})`);
-  if (v2 ? quiz.length < QUIZ_V2_MIN || quiz.length > QUIZ_V2_MAX : quiz.length !== 3)
-    errs.push(`${p}는 ${range}여야 합니다(지금 ${quiz.length}개)`);
+  if (quiz.length < min || quiz.length > max) errs.push(`${p}는 ${range}여야 합니다(지금 ${quiz.length}개)`);
   const kinds: unknown[] = [];
   quiz.forEach((q, i) => {
     const qp = `${p}[${i}]`;

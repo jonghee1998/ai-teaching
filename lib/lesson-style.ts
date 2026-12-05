@@ -1,7 +1,7 @@
 // 새 작성 기준(docs/CONTENT_GUIDE.md '분량'·'유치함 금지') 기계 검사. 순수 TypeScript(파일 읽기 없음).
-// 새 형식(format 2) 레슨에만 적용해요. 옛 형식(2~10장)은 개편 때 이 검사 대상으로 옮겨요.
+// 새 형식(format 2)·형식 3(format 3) 레슨에만 적용해요. 옛 형식(2~10장)은 개편 때 이 검사 대상으로 옮겨요.
 
-import { LESSON_FORMAT_V2, LEVELS } from './curriculum.ts';
+import { LESSON_FORMAT_V2, LESSON_FORMAT_V3, LEVELS } from './curriculum.ts';
 
 /** explain 문단 수 상한 */
 export const EXPLAIN_MAX_PARAGRAPHS = 4;
@@ -11,6 +11,13 @@ export const PARAGRAPH_MAX_SENTENCES = 2;
 export const EXCLAMATION_MAX = 0;
 /** '~해 볼까요?' 같은 권유 의문문 상한(수준마다) */
 export const SUGGESTION_MAX = 1;
+
+/** 형식 3: '이 레슨에서 알게 되는 것' 상한 */
+export const V3_LEARN_MAX = 4;
+/** 형식 3: 수준마다 보이는 소제목 상한 */
+export const V3_SECTIONS_MAX = 4;
+/** 형식 3: 문단(왜 중요한가요·소제목 문단·실수 설명)당 문장 상한 */
+export const V3_PARAGRAPH_MAX_SENTENCES = 3;
 
 /** 유치한 비유 단어. 비유가 필요하면 어른이 실제로 겪는 상황(회사 공유 폴더, 은행 앱 등)으로 들어요. */
 export const BANNED_METAPHORS: readonly string[] = [
@@ -89,10 +96,10 @@ function strings(node: unknown, path: string, skipKeys: readonly string[], out: 
     }
 }
 
-/** 레슨의 학습자용 문자열(id·terms·updates·아이콘 이름 제외) */
+/** 레슨의 학습자용 문자열(id·updates·아이콘 이름 등 제외). terms는 용어사전 id(영문)거나 형식 3 소제목의 용어 풀이라 검사에 넣어요. */
 function learnerStrings(lesson: Obj, skipKeys: readonly string[]): [string, string][] {
   const out: [string, string][] = [];
-  const skip = ['id', 'terms', 'updates', 'icon', 'kind', 'minPlan', 'load', 'via', ...skipKeys];
+  const skip = ['id', 'updates', 'icon', 'kind', 'minPlan', 'load', 'via', 'levels', ...skipKeys];
   strings(lesson, '', skip, out);
   return out;
 }
@@ -102,18 +109,56 @@ export function isV2Lesson(x: unknown): boolean {
   return isObj(x) && x.format === LESSON_FORMAT_V2;
 }
 
+/** 형식 3 레슨인가 */
+export function isV3Lesson(x: unknown): boolean {
+  return isObj(x) && x.format === LESSON_FORMAT_V3;
+}
+
+const strs = (x: unknown): string[] => (Array.isArray(x) ? x.filter((p): p is string => typeof p === 'string') : []);
+const objs = (x: unknown): Obj[] => (Array.isArray(x) ? x.filter(isObj) : []);
+
+/** 형식 3 분량: 알게 되는 것 ≤ 4, 수준마다 보이는 소제목 ≤ 4, 문단당 문장 ≤ 3, '볼까요?' 레슨당 ≤ 1 */
+function v3VolumeProblems(lesson: Obj): string[] {
+  const out: string[] = [];
+  const learn = strs(lesson.learn);
+  if (learn.length > V3_LEARN_MAX) out.push(`learn: ${learn.length}개(최대 ${V3_LEARN_MAX}개)`);
+  const sections = objs(lesson.sections);
+  for (const lv of LEVELS) {
+    const n = sections.filter((s) => !Array.isArray(s.levels) || s.levels.includes(lv)).length;
+    if (n > V3_SECTIONS_MAX) out.push(`${lv}: 소제목 ${n}개(수준마다 최대 ${V3_SECTIONS_MAX}개)`);
+  }
+  const paragraphs: [string, string][] = [
+    ...strs(lesson.why).map((p, i): [string, string] => [`why[${i}]`, p]),
+    ...sections.flatMap((s, i) => strs(s.paragraphs).map((p, j): [string, string] => [`sections[${i}].paragraphs[${j}]`, p])),
+    ...objs(lesson.mistakes).flatMap((m, i): [string, string][] => (typeof m.body === 'string' ? [[`mistakes[${i}].body`, m.body]] : [])),
+  ];
+  for (const [path, p] of paragraphs) {
+    const n = splitSentences(p).length;
+    if (n > V3_PARAGRAPH_MAX_SENTENCES) out.push(`${path}: 문장 ${n}개(문단당 최대 ${V3_PARAGRAPH_MAX_SENTENCES}개)`);
+  }
+  const text = learnerStrings(lesson, ['prompt'])
+    .map(([, s]) => s)
+    .join('\n');
+  const suggestions = text.match(SUGGESTION)?.length ?? 0;
+  if (suggestions > SUGGESTION_MAX) out.push(`'볼까요?' ${suggestions}번(최대 ${SUGGESTION_MAX}번)`);
+  return out;
+}
+
 /**
- * 새 형식 레슨의 분량·금지 표현 문제 목록(빈 배열 = 통과). 옛 형식이면 검사하지 않고 빈 배열.
- * 검사: explain 문단 수·문단당 문장 수, 이모지, '!' 개수, 금지 비유·칭찬 표현, '볼까요?' 남발.
+ * 새 형식·형식 3 레슨의 분량·금지 표현 문제 목록(빈 배열 = 통과). 옛 형식이면 검사하지 않고 빈 배열.
+ * 새 형식 검사: explain 문단 수·문단당 문장 수, '볼까요?' 수준당 남발.
+ * 형식 3 검사: 알게 되는 것 수, 수준마다 보이는 소제목 수, 문단당 문장 수, '볼까요?' 남발.
+ * 둘 다: 이모지, '!' 개수, 금지 비유·칭찬 표현.
  */
 export function lessonStyleProblems(x: unknown): string[] {
-  if (!isV2Lesson(x)) return [];
+  const v3 = isV3Lesson(x);
+  if (!isV2Lesson(x) && !v3) return [];
   const lesson = x as Obj;
   const at = typeof lesson.id === 'string' ? lesson.id : '?';
-  const out: string[] = [];
-  const byLevel = isObj(lesson.byLevel) ? lesson.byLevel : {};
+  const out: string[] = v3 ? v3VolumeProblems(lesson) : [];
+  const byLevel = !v3 && isObj(lesson.byLevel) ? lesson.byLevel : {};
 
-  for (const lv of LEVELS) {
+  for (const lv of v3 ? [] : LEVELS) {
     const c = byLevel[lv];
     if (!isObj(c)) continue;
     const explain = Array.isArray(c.explain) ? c.explain.filter((p): p is string => typeof p === 'string') : [];

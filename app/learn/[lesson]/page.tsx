@@ -6,7 +6,7 @@ import { Icon } from '../../../components/Icon';
 import { KeepQueryLink } from '../../../components/KeepQueryLink';
 import { PageFrame } from '../../../components/PageFrame';
 import { TocLesson } from '../../../components/TocLesson';
-import type { Lesson, Module } from '../../../lib/curriculum';
+import { isLessonV3, type Lesson, type Module } from '../../../lib/curriculum';
 import type { Term } from '../../../lib/glossary';
 import { loadGlossary, loadLessons, loadModules, loadProviders } from '../../../lib/lesson-files';
 import { chapterPosition, lessonNumber, positionLabel } from '../../../lib/lesson-page';
@@ -19,7 +19,7 @@ import { LessonBody } from './LessonBody';
 import { LessonFromQuery } from './LessonFromQuery';
 
 // 레슨 화면(정적 생성, 13개). 서버 page는 주소의 쿼리(?level·?ai)를 읽지 않아요.
-// 수준과 무관한 부분(머리 장 이름·진도·제목·도식·3줄 요약·목차·용어 패널·이전/다음)은 여기서,
+// 수준과 무관한 부분(머리 장 이름·진도·제목·도식·3줄 요약·목차·용어 패널·이전/다음)은 여기서(형식 3은 요약 없이 소제목별 도식),
 // 수준·내 AI에 따라 바뀌는 부분은 LessonFromQuery(클라이언트, Suspense)에서 그려요.
 // '내 AI' 시트(SiteHeader → AiSheetHost)와 본문은 같은 훅(useLearnerSettings: 유효한 쿼리 > 저장값 > 기본값)을 읽어요.
 // 시트는 실습 칸 위 한 줄의 '바꾸기'·'고르기'(LessonBody → AiSheetButton)로 열어요.
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const { lesson: id } = await params;
   const lesson = loadLessons().find((l) => l.id === id);
   if (!lesson) return {};
-  // 제목은 레이아웃 틀('OO · AI 전문가 교육자료')을 타고, 설명은 3줄 요약 첫 줄이에요.
+  // 제목은 레이아웃 틀('OO · AI 전문가 교육자료')을 타고, 설명은 3줄 요약 첫 줄(형식 3은 '왜 중요한가요' 첫 문단)이에요.
   const description = lessonDescription(lesson);
   const url = `/learn/${lesson.id}`;
   return {
@@ -133,18 +133,30 @@ export default async function LessonPage({ params }: { params: Promise<Params> }
   for (const l of lessons) if (!firstOf.has(l.module)) firstOf.set(l.module, l.id);
   const terms = lesson.terms.map((tid) => glossary.find((g) => g.id === tid)).filter((g): g is Term => Boolean(g));
 
-  const diagram = lesson.diagram ? <Diagram diagram={lesson.diagram} lessonId={lesson.id} /> : null;
-  const summary = (
-    <div className="sum">
-      <h2>{t.summary}</h2>
-      <ol>
-        {lesson.summary.map((s, i) => (
-          <li key={i}>{displayUnverified(s).text}</li>
-        ))}
-      </ol>
-    </div>
-  );
-  const shared = { lesson, providers, diagram, summary };
+  // 형식 3: 3줄 요약 칸이 없고, 도식은 소제목 안(소제목 원래 자리별로 서버에서 그려 넘겨요).
+  const shared = isLessonV3(lesson)
+    ? {
+        lesson,
+        providers,
+        diagrams: Object.fromEntries(
+          lesson.sections.flatMap((s, i) => (s.diagram ? [[i, <Diagram key={i} diagram={s.diagram} lessonId={lesson.id} />]] : [])),
+        ),
+      }
+    : {
+        lesson,
+        providers,
+        diagram: lesson.diagram ? <Diagram diagram={lesson.diagram} lessonId={lesson.id} /> : null,
+        summary: (
+          <div className="sum">
+            <h2>{t.summary}</h2>
+            <ol>
+              {lesson.summary.map((s, i) => (
+                <li key={i}>{displayUnverified(s).text}</li>
+              ))}
+            </ol>
+          </div>
+        ),
+      };
   const toc = <Toc lesson={lesson} lessons={lessons} modules={modules} firstOf={firstOf} />;
 
   return (

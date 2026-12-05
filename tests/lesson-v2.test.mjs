@@ -75,8 +75,10 @@ test('새 형식: paidOnly 블록이 있으면 freeAlt 필요, via AI가 paidOnl
   );
 });
 
-test('format 값은 2이거나 없어야 하고, 옛 형식 실습에 공통 steps를 쓰면 오류', () => {
-  hasError(errorsOf((l) => (l.format = 3)), /format/);
+test('format 값은 2·3이거나 없어야 하고, 옛 형식 실습에 공통 steps를 쓰면 오류', () => {
+  hasError(errorsOf((l) => (l.format = 4)), /format/);
+  // 새 형식 레슨에 format 3만 붙이면 형식 3에 없는 필드(summary·byLevel)로 오류
+  hasError(errorsOf((l) => (l.format = 3)), /byLevel: format 3/);
   const legacy = goodV2();
   delete legacy.format;
   hasError(validateLesson(legacy, GLOSSARY, ICONS), /새 형식\(format 2\) 레슨에서만/);

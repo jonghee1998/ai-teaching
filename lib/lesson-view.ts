@@ -8,7 +8,9 @@ import {
   LEVELS,
   type AiBlock,
   type AiId,
-  type Lesson,
+  type LessonClassic,
+  type LessonSection,
+  type LessonV3,
   type Level,
   type Practice,
   type QuizItem,
@@ -55,7 +57,8 @@ export type LevelView = {
   practice: Practice;
 };
 
-export function levelView(lesson: Lesson, level: Level): LevelView {
+/** 옛 형식·새 형식(format 2) 레슨의 수준별 보기. 형식 3은 v3Sections를 써요. */
+export function levelView(lesson: LessonClassic, level: Level): LevelView {
   const c = lesson.byLevel[level];
   return {
     lede: c.explain[0] ?? '',
@@ -64,6 +67,34 @@ export function levelView(lesson: Lesson, level: Level): LevelView {
     quiz: c.quiz,
     practice: c.practice,
   };
+}
+
+/** 형식 3에서 용어 풀이 한 줄을 보여 주는 수준(왕초보만) */
+export const V3_TERM_LEVELS: readonly Level[] = ['beginner0'];
+
+/** 형식 3 화면에 그릴 소제목 하나. index는 lesson.sections 안 원래 자리(도식 자리를 찾을 때 써요). */
+export type V3SectionView = { index: number; section: LessonSection };
+
+/**
+ * 형식 3 레슨에서 이 수준에 보일 소제목들(순서 유지).
+ * levels가 없으면 모든 수준, 있으면 그 수준만. 용어 풀이(terms)는 왕초보에게만 남기고 다른 수준에서는 지워요.
+ */
+export function v3Sections(lesson: LessonV3, level: Level): V3SectionView[] {
+  const showTerms = V3_TERM_LEVELS.includes(level);
+  const out: V3SectionView[] = [];
+  lesson.sections.forEach((section, index) => {
+    if (section.levels && !section.levels.includes(level)) return;
+    if (showTerms || !section.terms) return void out.push({ index, section });
+    const { terms: _hidden, ...rest } = section;
+    out.push({ index, section: rest });
+  });
+  return out;
+}
+
+/** 형식 3 실습을 화면에 넘길 모양으로: 실습 소개·예시 자료·selfCheck 칸은 그리지 않아요(파일에 있어도 지워요). */
+export function v3Practice(practice: LessonV3['practice']): Practice {
+  const { common: _c, material: _m, selfCheck: _s, ...rest } = practice as Practice & { common?: unknown; material?: unknown; selfCheck?: unknown };
+  return rest as Practice;
 }
 
 export type PracticeItem = {

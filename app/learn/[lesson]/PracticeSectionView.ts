@@ -43,6 +43,8 @@ export type PracticeSectionViewProps = {
   onPick?: (ai: RealAiId) => void;
   /** 탭이 없을 때 실습 칸 위에 둘 '지금 ○○ 기준' 한 줄 자리(없으면 그리지 않아요) */
   basis?: ReactNode;
+  /** 칸 제목(기본 '내 AI에서 해 보기', 형식 3은 '해 보기') */
+  title?: string;
 };
 
 function stepList(steps: string[]): ReactNode {
@@ -110,14 +112,14 @@ function CommonSteps(steps: string[], prompt: string | undefined, copy: RenderCo
   );
 }
 
-export function PracticeSectionView({ practice, profile, providers, copy, noAiLink, picked, onPick, basis }: PracticeSectionViewProps): ReactNode {
+export function PracticeSectionView({ practice, profile, providers, copy, noAiLink, picked, onPick, basis, title = t.practice }: PracticeSectionViewProps): ReactNode {
   // 실습 블록 선택은 practiceChoice(→ practiceView: practiceAis 순서 · canDo 판정)만 거쳐요.
   const choice = practiceChoice(practice, profile, providers, picked);
   const selfCheck = practice.selfCheck && practice.selfCheck.length > 0 ? practice.selfCheck : null;
   return h(
     'section',
     { className: 'practice', 'aria-labelledby': 'practice-title' },
-    h('div', { className: 'sec' }, h('h2', { id: 'practice-title' }, t.practice)),
+    h('div', { className: 'sec' }, h('h2', { id: 'practice-title' }, title)),
     h(
       'div',
       { className: 'tags' },

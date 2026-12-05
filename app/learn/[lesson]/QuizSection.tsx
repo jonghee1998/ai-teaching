@@ -28,7 +28,20 @@ const u = (s: string) => displayUnverified(s).text;
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
 
-export function QuizSection({ lessonId, level, quiz, record = false }: { lessonId: string; level: Level; quiz: QuizItem[]; record?: boolean }) {
+export function QuizSection({
+  lessonId,
+  level,
+  quiz,
+  record = false,
+  title = t.quiz,
+}: {
+  lessonId: string;
+  level: Level;
+  quiz: QuizItem[];
+  record?: boolean;
+  /** 칸 제목(기본 '확인 문제', 형식 3은 '체크') */
+  title?: string;
+}) {
   const key = quizKey(lessonId, level);
   const [stored, setStored] = useState<QuizAttempt | null>(null);
   const attempt = syncQuizAttempt(stored, key, quiz.length);
@@ -74,7 +87,7 @@ export function QuizSection({ lessonId, level, quiz, record = false }: { lessonI
   return (
     <section className="quiz" aria-labelledby="quiz-title">
       <div className="sec">
-        <h2 id="quiz-title">{t.quiz}</h2>
+        <h2 id="quiz-title">{title}</h2>
         <small>{quizCountText(quiz.length)}</small>
       </div>
       <p className="pr-hint">{t.quizHint}</p>

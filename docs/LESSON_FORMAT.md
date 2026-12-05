@@ -6,6 +6,31 @@
 - 모듈 목록: `content/curriculum.json` — `{ id, title, summary }` 10개(id 1~10 연속). `docs/PROJECT_PLAN.md` 커리큘럼 표와 같아야 한다(`validateCurriculum` + `tests/curriculum.test.mjs`).
 - 레슨: `content/lessons/<모듈>/<id>.json` — 예 `content/lessons/1/1-1.json`. 파일 하나에 레슨 하나.
 
+## 형식 3 (`format: 3`) — 새로 쓰는 레슨의 기준
+[CONTENT_GUIDE.md](CONTENT_GUIDE.md) '확정 구성'(원문 [content/LESSON_V3_EXEMPLAR.md](content/LESSON_V3_EXEMPLAR.md))대로 쓴 레슨. **공통 본문 하나**에 수준별로 다른 부분만 둔다(`byLevel`이 없다). 타입 `LessonV3`, 검사 `validateLesson`(`checkLessonV3`), 화면 `app/learn/[lesson]/LessonV3View.ts`.
+
+| 필드 | 형식 | 설명 |
+| --- | --- | --- |
+| `format` | `3` | 형식 3 표시 |
+| `id`·`module`·`title`·`terms`·`updates` | | 다른 형식과 같은 규칙(아래 '필드') |
+| `learn` | 문자열 2~4개 | 이 레슨에서 알게 되는 것 |
+| `why` | 문단 1~2개 | 왜 중요한가요 |
+| `sections` | 배열(1개 이상, 수준마다 보이는 것 ≤ 4는 분량 검사) | 소제목 본문. 항목 `{ title, paragraphs, diagram?, levels?, terms? }` |
+| `mistakes` | 2~3개 | 자주 하는 실수 `{ title(굵은 한 줄), body(짧은 설명) }` |
+| `practice` | 객체 | 해 보기. 아래 |
+| `quiz` | 2~3개 | 체크. 모든 수준 공통. 종류 규칙은 새 형식과 같다(`situation` 꼭 1개, 종류마다 많아야 1개) |
+
+- **소제목** `sections[]`: `title`·`paragraphs`(비어 있지 않은 문단 배열) 필수. 다른 키는 오류.
+  - `diagram`: 구조·흐름을 설명할 때만. 형식은 아래 '도식'과 같고, 화면은 이 소제목 문단 아래에 그린다(page가 서버에서 소제목 자리별로 그려 넘긴다).
+  - `levels`: 이 수준들에서만 보인다(네 수준 중 하나 이상, 중복 금지). 없으면 모든 수준. 보통·숙련자용 '조금 더' 소제목에 쓴다.
+  - `terms`: 왕초보(`beginner0`)에게만 보이는 용어 풀이 `{ word, plain }[]`. 레슨의 `terms`(용어사전 id)와 다르다.
+  - 수준별 계산은 `lib/lesson-view.ts` `v3Sections(lesson, level)`.
+- **해 보기** `practice`: 새 형식 실습과 같은 규칙(공통 `steps`·`prompt`·`check`, 선택 `byAi` 차이 블록, `minPlan`·`load`·`freeAlt`)에 더해 공통 `steps`는 **2~3개**. `common`(실습 소개)·`material`(예시 자료)·`selfCheck`는 **쓰면 오류**이고 화면도 그리지 않는다(`v3Practice`). 화면은 기존 실습 칸(고른 AI 하나·탭·'지금 ○○ 기준이에요' 한 줄) 그대로, 제목만 '해 보기'.
+- **쓰지 않는 필드**: `summary`(3줄 요약)·레슨 머리 `diagram`·`byLevel`은 쓰면 오류. 화면에도 lede·3줄 요약·'차근차근 알아봐요'·알아두기·예시 자료 칸이 없다.
+- **화면 순서**: 제목 → 이 레슨에서 알게 되는 것 → 왜 중요한가요 → 소제목 본문(도식은 그 소제목 안) → 자주 하는 실수('이해 안 돼요' 줄 포함) → 해 보기 → 체크(`QuizSection`, 제목만 '체크'). `tests/lesson-v3.test.mjs`가 렌더해 순서와 없는 칸을 확인한다.
+- **검색 설명**: `lessonDescription`은 형식 3이면 `why[0]`을 쓴다. 퀴즈 수 상한(`lib/lesson-catalog.ts`)은 형식 3이면 공통 `quiz` 수를 네 수준에 똑같이 쓴다.
+- **분량·금지 표현 검사**(`lessonStyleProblems`): 알게 되는 것 ≤ 4(`V3_LEARN_MAX`), 수준마다 보이는 소제목 ≤ 4(`V3_SECTIONS_MAX`), 문단(`why`·소제목 문단·실수 `body`)당 문장 ≤ 3(`V3_PARAGRAPH_MAX_SENTENCES`), 이모지 0, `!` 0(프롬프트 제외), 금지 비유·칭찬 단어 0(용어 풀이 포함), '볼까요?' 레슨당 ≤ 1.
+
 ## 새 형식과 옛 형식
 - **새 형식**: 레슨에 `"format": 2`. [CONTENT_GUIDE.md](CONTENT_GUIDE.md) 새 기준(성인 초보·짧게·실습 중복 금지)으로 쓴 레슨. 실습은 공통 `steps`·`prompt`·`check`를 한 번만 쓰고 `byAi`에는 AI별 차이만 둔다(아래 '새 형식 실습'). 도식·예시 자료·실습 소개는 선택.
 - **옛 형식**: `format` 없음. 2~10장 레슨이 아직 이 형식이다(1장 1-1~1-4는 2026-12-05에 새 형식으로 옮김). 당분간 그대로 읽고 검사하며, **2~10장 개편 때 새 형식으로 옮기고 옛 형식은 없앤다**.
@@ -14,7 +39,7 @@
 ## 필드
 | 필드 | 형식 | 설명 |
 | --- | --- | --- |
-| `format` | `2`(선택) | 새 형식 표시. 없으면 옛 형식. 다른 값은 오류 |
+| `format` | `2`·`3`(선택) | 2 = 새 형식, 3 = 형식 3(위 절). 없으면 옛 형식. 다른 값은 오류 |
 | `id` | `'모듈-번호'` | 예 `'1-1'`. 앞 숫자는 `module`과 같아야 함 |
 | `module` | 1~10 | 모듈 번호 |
 | `title` | 문자열 | 공통 제목 |
@@ -93,7 +118,8 @@
 
 ## 검사가 보장하는 것
 `validateLesson(x, glossaryIds, iconNames?)`는 어떤 입력에도 예외 없이 오류 문장 배열을 돌려준다(빈 배열 = 통과).
-- 보장: 위 필드의 존재·타입, summary 3줄, 네 수준, byAi 네 키(옛 형식), quiz 개수(옛 3개, 새 1~3개)·kind 규칙·answer 범위·보기 수·중복·금지 보기·why 길이, `misconception`·`practice.check` 공백 금지, 숙련자 `selfCheck` 2개 이상, 유료 실습의 `freeAlt`, `none.via` 값과 via AI가 `paidOnly`일 때 `none.paidOnly`, `terms`가 용어사전에 있음, id와 module 일치, diagram 형식, updates의 date 형식·level·note, major의 summary 1~3줄(없음·빈 배열·4줄 이상·빈 줄이면 오류)과 major가 아닌 항목의 summary 금지.
+- 보장(형식 3): learn·why·sections·mistakes·practice·quiz의 존재·타입·개수 범위, 소제목 `levels`·`terms`·`diagram` 형식, 실습 공통 steps 2~3개와 쓰지 않는 필드(`common`·`material`·`selfCheck`·`summary`·머리 `diagram`·`byLevel`) 금지.
+- 보장(옛·새 형식): 위 필드의 존재·타입, summary 3줄, 네 수준, byAi 네 키(옛 형식), quiz 개수(옛 3개, 새 1~3개)·kind 규칙·answer 범위·보기 수·중복·금지 보기·why 길이, `misconception`·`practice.check` 공백 금지, 숙련자 `selfCheck` 2개 이상, 유료 실습의 `freeAlt`, `none.via` 값과 via AI가 `paidOnly`일 때 `none.paidOnly`, `terms`가 용어사전에 있음, id와 module 일치, diagram 형식, updates의 date 형식·level·note, major의 summary 1~3줄(없음·빈 배열·4줄 이상·빈 줄이면 오류)과 major가 아닌 항목의 summary 금지.
 - **아이콘 존재 검사는 `iconNames`를 넘겼을 때만** 한다. `lib/`는 `node_modules`를 읽지 않으므로, `npm test`(CI)에서 `tests/helpers/icons.mjs`가 설치된 `@phosphor-icons/core`로 이름 집합을 만들어 넘긴다.
 - 보장하지 않음: 내용의 정확성·퀴즈 품질(정의 암기 금지, 그럴듯한 오답) — 사람 검토와 CONTENT_GUIDE로 본다.
 

@@ -14,7 +14,8 @@ import { displayUnverified } from '../../lib/unverified.ts';
 export function expectedPracticeBlocks(lesson, level, aiQuery, providers, picked = null) {
   const profile = parseAiQuery(aiQuery, providers);
   if (!profile) return [];
-  const practice = lesson.byLevel[level].practice;
+  // 형식 3(format 3)은 실습이 모든 수준에 하나예요.
+  const practice = lesson.format === 3 ? lesson.practice : lesson.byLevel[level].practice;
   const choice = practiceChoice(practice, profile, providers, picked);
   const item = choice.item;
   const reasons = practiceNoteReasons(item, aiPlanUnverified(choice.profile, providers, item.ai));

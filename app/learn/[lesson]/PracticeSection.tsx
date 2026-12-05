@@ -32,7 +32,18 @@ function savePicked(ai: RealAiId): void {
   }
 }
 
-export function PracticeSection({ practice, profile, providers }: { practice: Practice; profile: Profile | null; providers: Providers }) {
+export function PracticeSection({
+  practice,
+  profile,
+  providers,
+  title,
+}: {
+  practice: Practice;
+  profile: Profile | null;
+  providers: Providers;
+  /** 칸 제목(없으면 기본 '내 AI에서 해 보기') */
+  title?: string;
+}) {
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => setPicked(readPicked()), []);
   // 탭이 없을 때 실습 칸 위에 한 줄을 둬요: 고른 AI가 하나면 '지금 ○○ 기준이에요 · 바꾸기', 미선택이면 '아직 쓰는 AI를 안 골랐어요 · 고르기'.
@@ -46,6 +57,7 @@ export function PracticeSection({ practice, profile, providers }: { practice: Pr
       practice={practice}
       profile={profile}
       providers={providers}
+      title={title}
       picked={picked}
       onPick={(ai) => {
         setPicked(ai);
