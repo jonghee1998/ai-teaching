@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LEVELS, isPracticeV2, validateLesson } from '../lib/curriculum.ts';
+import { LEVELS, QUIZ_V2_MAX, QUIZ_V2_MIN, isPracticeV2, validateLesson } from '../lib/curriculum.ts';
 import {
   BANNED_METAPHORS,
   EXPLAIN_MAX_PARAGRAPHS,
@@ -203,5 +203,71 @@ test('새 형식은 1장부터 옮겨요: 2~10장 레슨은 아직 옛 형식이
   for (const l of later) {
     assert.equal(l.format, undefined, `${l.id}: 2~10장은 개편 전까지 옛 형식`);
     assert.deepEqual(validateLesson(l, REAL_GLOSSARY, ICONS), []);
+  }
+});
+
+// ---------- 새 형식 확인 문제 수(쉬운 레슨은 줄일 수 있음) ----------
+test(`새 형식 퀴즈: ${QUIZ_V2_MIN}~${QUIZ_V2_MAX}개, 종류마다 많아야 1개, 상황 판단(situation)은 꼭 1개`, () => {
+  const two = errorsOf((l) => (l.byLevel.beginner.quiz = l.byLevel.beginner.quiz.slice(0, 2)));
+  assert.deepEqual(two, [], '상황 판단 + 오해 잡기 2개는 통과');
+  const one = errorsOf((l) => (l.byLevel.beginner.quiz = l.byLevel.beginner.quiz.slice(0, 1)));
+  assert.deepEqual(one, [], '상황 판단 1개도 통과');
+  hasError(errorsOf((l) => (l.byLevel.beginner.quiz = [])), /quiz는 1~3개/);
+  hasError(
+    errorsOf((l) => l.byLevel.beginner.quiz.push({ ...l.byLevel.beginner.quiz[0], q: '넷째 문제?' })),
+    /quiz는 1~3개/,
+  );
+  hasError(errorsOf((l) => (l.byLevel.beginner.quiz = l.byLevel.beginner.quiz.slice(1))), /kind 'situation'는 정확히 1개/);
+  hasError(errorsOf((l) => (l.byLevel.beginner.quiz[2].kind = 'misconception')), /kind 'misconception'는 많아야 1개/);
+});
+
+test('옛 형식 퀴즈는 여전히 정확히 3개·종류 하나씩', () => {
+  const legacy = (mutate) => {
+    const l = goodV2();
+    delete l.format;
+    for (const lv of LEVELS) {
+      const p = l.byLevel[lv].practice;
+      const block = { steps: p.steps, prompt: p.prompt };
+      l.byLevel[lv].practice = {
+        common: '가짜 실습 소개',
+        check: p.check,
+        ...(p.selfCheck ? { selfCheck: p.selfCheck } : {}),
+        minPlan: 'free',
+        load: 'light',
+        byAi: { chatgpt: block, claude: block, gemini: block, none: { ...block, via: 'chatgpt' } },
+      };
+    }
+    mutate(l);
+    return validateLesson(l, GLOSSARY, ICONS);
+  };
+  assert.deepEqual(legacy(() => {}), []);
+  const short = legacy((l) => (l.byLevel.beginner.quiz = l.byLevel.beginner.quiz.slice(0, 2)));
+  hasError(short, /정확히 3개/);
+  hasError(short, /kind 'apply'는 정확히 1개/);
+});
+
+// ---------- 1장(새 기준으로 다시 쓴 레슨) ----------
+const CH1 = REAL.filter((l) => l.module === 1);
+
+test('1장 레슨 1-1~1-4는 모두 새 형식이고 스키마·분량·금지 표현 검사를 통과한다', () => {
+  assert.deepEqual(CH1.map((l) => l.id).sort(), ['1-1', '1-2', '1-3', '1-4']);
+  for (const l of CH1) {
+    assert.equal(l.format, 2, `${l.id}: 새 형식`);
+    assert.deepEqual(validateLesson(l, REAL_GLOSSARY, ICONS), [], l.id);
+    assert.deepEqual(lessonStyleProblems(l), [], l.id);
+    for (const lv of LEVELS) assert.ok(isPracticeV2(l.byLevel[lv].practice), `${l.id} ${lv}: 새 형식 실습`);
+  }
+});
+
+test('1-1(파일과 폴더)은 최소화: 도식·실습 소개(common)·예시 자료 없음, 설명 2문단 이하, 퀴즈 2개 이하(상황 판단 포함)', () => {
+  const l = CH1.find((x) => x.id === '1-1');
+  assert.equal(l.diagram, undefined, '1-1에는 도식이 없어요');
+  for (const lv of LEVELS) {
+    const c = l.byLevel[lv];
+    assert.equal(c.practice.common, undefined, `${lv}: practice.common 없음`);
+    assert.equal(c.practice.material, undefined, `${lv}: 예시 자료 없음`);
+    assert.ok(c.explain.length >= 1 && c.explain.length <= 2, `${lv}: explain ${c.explain.length}문단(최대 2)`);
+    assert.ok(c.quiz.length <= 2, `${lv}: 퀴즈 ${c.quiz.length}개(최대 2)`);
+    assert.ok(c.quiz.some((q) => q.kind === 'situation'), `${lv}: 상황 판단 문제 있음`);
   }
 });

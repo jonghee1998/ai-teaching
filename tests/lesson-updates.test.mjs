@@ -268,7 +268,10 @@ test('그림: 홈 새 소식(고정 데이터 — 시작 뒤 추가된 안 본 �
 test('실제 콘텐츠: 1-1에 minor·major, added는 git 기록상 마지막에 추가된 3-3·3-4·3-5에만', () => {
   const read = (id) => JSON.parse(src(`content/lessons/${id.split('-')[0]}/${id}.json`));
   const l11 = read('1-1').updates;
-  assert.deepEqual(l11.map((u) => u.level).sort(), ['major', 'minor']);
+  // minor: 2026-12-04 말투 통일, 2026-12-05 새 작성 기준으로 다시 쓰기. major: 화면 확인용 예시 하나.
+  assert.deepEqual(l11.map((u) => u.level).sort(), ['major', 'minor', 'minor']);
+  // 1장 다시 쓰기(2026-12-05)는 내용이 그대로라 1-2~1-4에도 minor만 있어요.
+  for (const id of ['1-2', '1-3', '1-4']) assert.deepEqual(read(id).updates.map((u) => [u.date, u.level]), [['2026-12-05', 'minor']]);
   assert.ok(l11.find((u) => u.level === 'major').summary.length >= 1);
   for (const id of ['3-3', '3-4', '3-5']) assert.deepEqual(read(id).updates.map((u) => [u.date, u.level]), [['2026-12-04', 'added']]);
   // 화면 검사(npm run screens)가 쓰는 값: 그 날짜보다 이른 seenAt·startedAt이면 보여요.

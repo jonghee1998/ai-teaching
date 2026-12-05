@@ -21,34 +21,34 @@ AI 서비스의 버튼 위치·기능 이름·요금제는 자주 바뀌어요. 
 ## 점검 결과
 
 <!-- content-check:start -->
-_생성: 2026-12-04 · `npm run content:check` · 이 표시 사이는 도구가 덮어써요(손으로 고치지 않음)_
+_생성: 2026-12-05 · `npm run content:check` · 이 표시 사이는 도구가 덮어써요(손으로 고치지 않음)_
 
 ### 요약
 
 | 항목 | 값 |
 | --- | --- |
 | 레슨 수 | 49 |
-| TODO(확인 필요) 자리 | 471 (레슨 13개) |
-| 오래된 updates(없음 또는 90일 넘음) | 45 |
+| TODO(확인 필요) 자리 | 374 (레슨 10개) |
+| 오래된 updates(없음 또는 90일 넘음) | 42 |
 | 피드백 수 | 건너뜀(DATABASE_URL 없음) |
 
 ### 레슨별 현황
 
 | 레슨 | 제목 | 확인 필요 | 마지막 updates | 지난 일수 | 오래됨 | 피드백 |
 | --- | --- | ---: | --- | ---: | --- | --- |
-| 1-1 | 파일과 폴더 | 22 | 2026-12-04 | 0 |  | — |
-| 1-2 | 브라우저와 인터넷 | 29 | 없음 | — | 예 | — |
-| 1-3 | 서버 vs 내 컴퓨터 | 24 | 없음 | — | 예 | — |
-| 1-4 | 클라우드 (선택) | 24 | 없음 | — | 예 | — |
+| 1-1 | 파일과 폴더 | 2 | 2026-12-05 | 0 |  | — |
+| 1-2 | 브라우저와 인터넷 | 0 | 2026-12-05 | 0 |  | — |
+| 1-3 | 서버 vs 내 컴퓨터 | 0 | 2026-12-05 | 0 |  | — |
+| 1-4 | 클라우드 (선택) | 0 | 2026-12-05 | 0 |  | — |
 | 2-1 | AI·LLM은 무엇인가요 — 다음 말 맞히기 | 32 | 없음 | — | 예 | — |
 | 2-2 | 토큰과 컨텍스트 창 | 40 | 없음 | — | 예 | — |
 | 2-3 | 환각 — 그럴듯하게 지어낸 답 알아보기 | 28 | 없음 | — | 예 | — |
 | 2-4 | 모델 종류와 고르는 법 (선택) | 40 | 없음 | — | 예 | — |
 | 3-1 | 좋은 질문의 네 가지 재료 — 역할·맥락·예시·형식 | 28 | 없음 | — | 예 | — |
 | 3-2 | 고쳐 묻기 — 한 번에 끝내려 하지 않기 | 36 | 없음 | — | 예 | — |
-| 3-3 | 긴 자료 맡기기 — 붙여 넣기와 파일 첨부 | 44 | 2026-12-04 | 0 |  | — |
-| 3-4 | 기억시키기 — 메모리와 프로젝트 | 64 | 2026-12-04 | 0 |  | — |
-| 3-5 | 사용량 아끼기 — 무료 한도 안에서 똑똑하게 | 60 | 2026-12-04 | 0 |  | — |
+| 3-3 | 긴 자료 맡기기 — 붙여 넣기와 파일 첨부 | 44 | 2026-12-04 | 1 |  | — |
+| 3-4 | 기억시키기 — 메모리와 프로젝트 | 64 | 2026-12-04 | 1 |  | — |
+| 3-5 | 사용량 아끼기 — 무료 한도 안에서 똑똑하게 | 60 | 2026-12-04 | 1 |  | — |
 | 4-1 | 글 다듬기·요약 — 이메일·보고서·자기소개서 | 0 | 없음 | — | 예 | — |
 | 4-2 | 표·엑셀 다루기 — 붙여 넣은 표 정리하고 수식 설명받기 | 0 | 없음 | — | 예 | — |
 | 4-3 | 자료 찾기와 출처 확인 — 검색, 출처 묻기, 교차 확인 | 0 | 없음 | — | 예 | — |
@@ -88,130 +88,12 @@ _생성: 2026-12-04 · `npm run content:check` · 이 표시 사이는 도구가
 
 ### TODO(확인 필요) 목록
 
-<details><summary>1-1 파일과 폴더 — 22개 (<code>content/lessons/1/1-1.json</code>)</summary>
+<details><summary>1-1 파일과 폴더 — 2개 (<code>content/lessons/1/1-1.json</code>)</summary>
 
 | 필드 | 앞뒤 글 |
 | --- | --- |
-| `byLevel.beginner0.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
 | `updates[1].note` | … 항목이에요. 배운 내용 중 틀리게 된 곳은 없어요. TODO(확인 필요) |
 | `updates[1].summary[1]` | …시예요. 실제 중요 변경이 생기면 이 자리를 바꿔요. TODO(확인 필요) |
-
-</details>
-
-<details><summary>1-2 브라우저와 인터넷 — 29개 (<code>content/lessons/1/1-2.json</code>)</summary>
-
-| 필드 | 앞뒤 글 |
-| --- | --- |
-| `byLevel.beginner0.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.chatgpt.steps[4]` | …화 목록에서 방금 대화를 찾아요. (대화 목록 위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.claude.steps[4]` | …화 목록에서 방금 대화를 찾아요. (대화 목록 위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.gemini.steps[4]` | …화 목록에서 방금 대화를 찾아요. (대화 목록 위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.none.steps[5]` | …화 목록에서 방금 대화를 찾아요. (대화 목록 위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.chatgpt.steps[0]` | …크릿 창을 열어요. (메뉴 위치는 브라우저마다 다름: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.chatgpt.steps[4]` | …트를 열고 대화 목록을 확인해요. (대화 목록 위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.claude.steps[0]` | …크릿 창을 열어요. (메뉴 위치는 브라우저마다 다름: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.claude.steps[4]` | …트를 열고 대화 목록을 확인해요. (대화 목록 위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.gemini.steps[0]` | …크릿 창을 열어요. (메뉴 위치는 브라우저마다 다름: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.gemini.steps[4]` | …트를 열고 대화 목록을 확인해요. (대화 목록 위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.none.steps[3]` | …크릿 창을 열어요. (메뉴 위치는 브라우저마다 다름: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.none.steps[7]` | …트를 열고 대화 목록을 확인해요. (대화 목록 위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-
-</details>
-
-<details><summary>1-3 서버 vs 내 컴퓨터 — 24개 (<code>content/lessons/1/1-3.json</code>)</summary>
-
-| 필드 | 앞뒤 글 |
-| --- | --- |
-| `byLevel.beginner0.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.chatgpt.steps[5]` | 어떤 안내가 뜨는지 봐요. (안내 문구: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.claude.steps[5]` | 어떤 안내가 뜨는지 봐요. (안내 문구: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.gemini.steps[5]` | 어떤 안내가 뜨는지 봐요. (안내 문구: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.none.steps[6]` | 어떤 안내가 뜨는지 봐요. (안내 문구: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-
-</details>
-
-<details><summary>1-4 클라우드 (선택) — 24개 (<code>content/lessons/1/1-4.json</code>)</summary>
-
-| 필드 | 앞뒤 글 |
-| --- | --- |
-| `byLevel.beginner0.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.beginner0.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.beginner.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.chatgpt.steps[3]` | …을 '시험용'으로 바꿔요. (제목 바꾸기 메뉴 위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.claude.steps[3]` | …을 '시험용'으로 바꿔요. (제목 바꾸기 메뉴 위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.gemini.steps[3]` | …을 '시험용'으로 바꿔요. (제목 바꾸기 메뉴 위치: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
-| `byLevel.intermediate.practice.byAi.none.steps[4]` | …을 '시험용'으로 바꿔요. (제목 바꾸기 메뉴 위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.chatgpt.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.claude.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.gemini.steps[1]` | 새 대화를 열어요. (버튼 이름·위치: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.none.steps[1]` | …로 가입할 수 있어요. (가입 화면 순서·버튼 이름: TODO(확인 필요)) |
-| `byLevel.advanced.practice.byAi.none.steps[2]` | …나와도 결제하지 않고 무료로 계속해요. (안내 화면: TODO(확인 필요)) |
 
 </details>
 
