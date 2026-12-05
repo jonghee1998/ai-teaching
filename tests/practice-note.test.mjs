@@ -45,20 +45,19 @@ test('expectedPracticeBlocks: 확인 안 된 요금제 제목은 plan 이유를 
   assert.ok(!(free[0].reasons ?? '').includes('plan'));
 });
 
-test('3-5 chatgpt 블록: 기능·한도 TODO만 있는 단계도 content', () => {
-  const lesson = read('lessons/3/3-5.json');
-  const found = [];
-  for (const lv of ['beginner0', 'beginner', 'intermediate', 'advanced']) {
-    const b = lesson.byLevel[lv].practice.byAi.chatgpt;
-    if (b.steps.some((s) => s.includes('무료 요금제에서 고를 수 있는지') || s.includes('한도를 세는 방식'))) {
-      found.push(lv);
-      assert.equal(practiceNeedsNote({ block: b }, false), true);
-      const blocks = expectedPracticeBlocks(lesson, lv, 'chatgpt:free', providers);
-      assert.equal(blocks[0].noteCount, 1);
-      assert.equal(blocks[0].reasons, 'content');
+test('3-4 AI별 차이 블록: 기능 이름·위치 TODO가 note에만 있어도 content', () => {
+  // 3장 형식 3 개편 뒤 메모리·프로젝트의 AI별 이름·위치·무료 여부는 해 보기 byAi.<AI>.note에 TODO로 남아 있어요.
+  const lesson = read('lessons/3/3-4.json');
+  for (const ai of ['chatgpt', 'claude', 'gemini']) {
+    const b = lesson.practice.byAi[ai];
+    assert.ok(b.note.includes(T), ai);
+    assert.equal(practiceNeedsNote({ block: { steps: [], note: b.note } }, false), true, ai);
+    for (const lv of ['beginner0', 'beginner', 'intermediate', 'advanced']) {
+      const blocks = expectedPracticeBlocks(lesson, lv, `${ai}:free`, providers);
+      assert.equal(blocks[0].noteCount, 1, `${ai} ${lv}`);
+      assert.ok(blocks[0].reasons.split(' ').includes('content'), `${ai} ${lv}`);
     }
   }
-  assert.ok(found.length > 0);
 });
 
 test('ai=none: via 글자 포함, 블록은 하나', () => {

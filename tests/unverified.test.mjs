@@ -76,5 +76,6 @@ test('content 전체 문자열에 적용하면 TODO·() 없음', () => {
     assert.ok(!text.includes('TODO'), s);
     assert.ok(!text.includes('()'), s);
   }
-  assert.ok(n > 100);
+  // 1~3장을 형식 3으로 옮기면서 레슨 속 TODO가 크게 줄었어요(3-4 AI별 차이 블록·요금제 이름 등). 남은 것만으로도 검사가 돌아야 해요.
+  assert.ok(n > 5, `TODO 문자열 ${n}개`);
 });
