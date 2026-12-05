@@ -7,9 +7,7 @@
     "components",
     "content"
   ],
-  "envExternal": [
-    "NTFY_TOPIC"
-  ],
+  "envExternal": [],
   "rules": [
     {
       "id": "엔진 버전",
