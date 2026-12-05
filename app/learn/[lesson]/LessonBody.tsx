@@ -15,7 +15,7 @@ import { QuizSection } from './QuizSection';
 // 형식 3(format 3) 레슨은 LessonV3View가 그려요(알게 되는 것 → 왜 중요한가요 → 소제목 → 자주 하는 실수 → 해 보기 → 체크).
 //   도식은 소제목 안에 들어가서 서버가 소제목 자리별로 그린 diagrams를 받아요. 3줄 요약·알아두기·예시 자료 칸은 없어요.
 // '이해 안 돼요'는 의견 보내기 시트를 종류 '이해 안 돼요'로 미리 고른 채 열어요 — 첨부 수준·AI는 이 본문이 적용한 level·profile이에요.
-// 실습 칸은 PracticeSection(클라이언트, 고른 AI 하나만 — 탭에서 고른 값은 브라우저에 기억)이 그려요.
+// 실습 칸은 PracticeSection(형식 3은 practice가 있을 때만 — 없으면 '해 보기' 칸 없이 체크로 넘어가요)(클라이언트, 고른 AI 하나만 — 탭에서 고른 값은 브라우저에 기억)이 그려요.
 // 확인 문제는 QuizSection(클라이언트, 고르면 바로 채점)이 그리고, 레슨·수준이 바뀌면 key로 처음부터 다시 그려요.
 
 export type LessonBodyProps = {
@@ -55,7 +55,7 @@ export function LessonBody({ lesson, level, profile, providers, diagram, summary
         level={level}
         diagrams={diagrams}
         stuck={<Stuck lesson={lesson} level={level} profile={profile} />}
-        practice={<PracticeSection practice={v3Practice(lesson.practice)} profile={profile} providers={providers} title={t3.practice} />}
+        practice={lesson.practice ? <PracticeSection practice={v3Practice(lesson.practice)} profile={profile} providers={providers} title={t3.practice} /> : null}
         quiz={<QuizSection key={`${lesson.id}:${level}`} lessonId={lesson.id} level={level} quiz={lesson.quiz} record={record} title={t3.quiz} />}
       />
     );

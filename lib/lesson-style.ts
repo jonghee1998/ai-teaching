@@ -1,5 +1,5 @@
 // 새 작성 기준(docs/CONTENT_GUIDE.md '분량'·'유치함 금지') 기계 검사. 순수 TypeScript(파일 읽기 없음).
-// 새 형식(format 2)·형식 3(format 3) 레슨에만 적용해요. 옛 형식(2~10장)은 개편 때 이 검사 대상으로 옮겨요.
+// 새 형식(format 2)·형식 3(format 3) 레슨에만 적용해요. 옛 형식(3~10장)은 개편 때 이 검사 대상으로 옮겨요.
 
 import { LESSON_FORMAT_V2, LESSON_FORMAT_V3, LEVELS } from './curriculum.ts';
 
@@ -16,8 +16,12 @@ export const SUGGESTION_MAX = 1;
 export const V3_LEARN_MAX = 4;
 /** 형식 3: 수준마다 보이는 소제목 상한 */
 export const V3_SECTIONS_MAX = 4;
-/** 형식 3: 문단(왜 중요한가요·소제목 문단·실수 설명)당 문장 상한 */
+/** 형식 3: 문단(왜 중요한가요·소제목 문단·강조 한 줄·실수 설명)당 문장 상한 */
 export const V3_PARAGRAPH_MAX_SENTENCES = 3;
+/** 형식 3: 한 소제목 안에서 이어지는 문단 상한(줄글만 이어지지 않게) */
+export const V3_MAX_CONSECUTIVE_PARAGRAPHS = 2;
+/** 형식 3: 레슨 소제목 본문 전체의 문단 외 요소(list·steps·table·callout·diagram) 하한 */
+export const V3_MIN_NON_PARAGRAPH = 2;
 
 /** 유치한 비유 단어. 비유가 필요하면 어른이 실제로 겪는 상황(회사 공유 폴더, 은행 앱 등)으로 들어요. */
 export const BANNED_METAPHORS: readonly string[] = [
@@ -99,7 +103,7 @@ function strings(node: unknown, path: string, skipKeys: readonly string[], out: 
 /** 레슨의 학습자용 문자열(id·updates·아이콘 이름 등 제외). terms는 용어사전 id(영문)거나 형식 3 소제목의 용어 풀이라 검사에 넣어요. */
 function learnerStrings(lesson: Obj, skipKeys: readonly string[]): [string, string][] {
   const out: [string, string][] = [];
-  const skip = ['id', 'updates', 'icon', 'kind', 'minPlan', 'load', 'via', 'levels', ...skipKeys];
+  const skip = ['id', 'updates', 'icon', 'kind', 'minPlan', 'load', 'via', 'levels', 'type', 'tone', ...skipKeys];
   strings(lesson, '', skip, out);
   return out;
 }
@@ -112,6 +116,53 @@ export function isV2Lesson(x: unknown): boolean {
 /** 형식 3 레슨인가 */
 export function isV3Lesson(x: unknown): boolean {
   return isObj(x) && x.format === LESSON_FORMAT_V3;
+}
+
+/** 블록 종류(문자열은 문단 p). 모르는 모양은 null */
+function blockKind(b: unknown): string | null {
+  if (typeof b === 'string') return 'p';
+  return isObj(b) && typeof b.type === 'string' ? b.type : null;
+}
+
+/**
+ * 형식 3 본문 구조 검사(줄글만 이어지지 않게):
+ * - 소제목마다 이어지는 문단(문자열·p 블록) ≤ V3_MAX_CONSECUTIVE_PARAGRAPHS
+ * - 레슨 소제목 본문 전체의 문단 외 요소(list·steps·table·callout·도식) ≥ V3_MIN_NON_PARAGRAPH.
+ *   소제목 diagram은 자리 블록이 없어도 요소 하나로 세요. 알게 되는 것·자주 하는 실수 목록은 세지 않아요(본문이 아님).
+ */
+export function v3StructureProblems(lesson: Obj): string[] {
+  const out: string[] = [];
+  let extra = 0;
+  objs(lesson.sections).forEach((s, i) => {
+    const blocks: unknown[] = Array.isArray(s.paragraphs) ? s.paragraphs : [];
+    let run = 0;
+    let worst = 0;
+    for (const b of blocks) {
+      const k = blockKind(b);
+      if (k === 'p') worst = Math.max(worst, ++run);
+      else {
+        run = 0;
+        if (k !== null) extra++;
+      }
+    }
+    if (worst > V3_MAX_CONSECUTIVE_PARAGRAPHS)
+      out.push(`sections[${i}]: 문단 ${worst}개가 이어져요(최대 ${V3_MAX_CONSECUTIVE_PARAGRAPHS}개 — 비교·순서·여러 항목은 list·steps·table, 꼭 기억할 한 줄은 callout)`);
+    if (isObj(s.diagram) && !blocks.some((b) => blockKind(b) === 'diagram')) extra++;
+  });
+  if (extra < V3_MIN_NON_PARAGRAPH)
+    out.push(`본문의 문단 외 요소(list·steps·table·callout·도식) ${extra}개(레슨당 최소 ${V3_MIN_NON_PARAGRAPH}개)`);
+  return out;
+}
+
+/** 소제목 블록 중 문장 수를 세는 글(문단·강조 한 줄)과 경로 */
+function sectionProse(s: Obj, i: number): [string, string][] {
+  const blocks: unknown[] = Array.isArray(s.paragraphs) ? s.paragraphs : [];
+  return blocks.flatMap((b, j): [string, string][] => {
+    const path = `sections[${i}].paragraphs[${j}]`;
+    if (typeof b === 'string') return [[path, b]];
+    if (isObj(b) && (b.type === 'p' || b.type === 'callout') && typeof b.text === 'string') return [[path, b.text]];
+    return [];
+  });
 }
 
 const strs = (x: unknown): string[] => (Array.isArray(x) ? x.filter((p): p is string => typeof p === 'string') : []);
@@ -129,13 +180,14 @@ function v3VolumeProblems(lesson: Obj): string[] {
   }
   const paragraphs: [string, string][] = [
     ...strs(lesson.why).map((p, i): [string, string] => [`why[${i}]`, p]),
-    ...sections.flatMap((s, i) => strs(s.paragraphs).map((p, j): [string, string] => [`sections[${i}].paragraphs[${j}]`, p])),
+    ...sections.flatMap((s, i) => sectionProse(s, i)),
     ...objs(lesson.mistakes).flatMap((m, i): [string, string][] => (typeof m.body === 'string' ? [[`mistakes[${i}].body`, m.body]] : [])),
   ];
   for (const [path, p] of paragraphs) {
     const n = splitSentences(p).length;
     if (n > V3_PARAGRAPH_MAX_SENTENCES) out.push(`${path}: 문장 ${n}개(문단당 최대 ${V3_PARAGRAPH_MAX_SENTENCES}개)`);
   }
+  out.push(...v3StructureProblems(lesson));
   const text = learnerStrings(lesson, ['prompt'])
     .map(([, s]) => s)
     .join('\n');
@@ -147,7 +199,7 @@ function v3VolumeProblems(lesson: Obj): string[] {
 /**
  * 새 형식·형식 3 레슨의 분량·금지 표현 문제 목록(빈 배열 = 통과). 옛 형식이면 검사하지 않고 빈 배열.
  * 새 형식 검사: explain 문단 수·문단당 문장 수, '볼까요?' 수준당 남발.
- * 형식 3 검사: 알게 되는 것 수, 수준마다 보이는 소제목 수, 문단당 문장 수, '볼까요?' 남발.
+ * 형식 3 검사: 알게 되는 것 수, 수준마다 보이는 소제목 수, 문단당 문장 수, 소제목 안 연속 문단 ≤ 2·본문 문단 외 요소 ≥ 2, '볼까요?' 남발.
  * 둘 다: 이모지, '!' 개수, 금지 비유·칭찬 표현.
  */
 export function lessonStyleProblems(x: unknown): string[] {

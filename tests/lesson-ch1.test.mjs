@@ -24,11 +24,21 @@ const GLOSSARY_IDS = glossaryIds(GLOSSARY);
 const ICONS = loadIconNames();
 const T3 = UI_TEXT.lessonV3;
 
+/** 소제목 블록을 본보기 마크다운 줄로: 문단·강조 한 줄은 그 글 한 줄, 점 목록은 '- ', 단계는 '1. ', 표는 '| … |', 도식 자리는 없음 */
+function blockLines(b) {
+  if (typeof b === 'string') return [b];
+  if (b.type === 'p' || b.type === 'callout') return [b.text];
+  if (b.type === 'list') return b.items.map((it) => (typeof it === 'string' ? `- ${it}` : `- **${it.head}** ${it.text}`));
+  if (b.type === 'steps') return b.items.map((it, i) => `${i + 1}. ${it}`);
+  if (b.type === 'table') return [b.head, ...b.rows].map((r) => `| ${r.join(' | ')} |`);
+  return [];
+}
+
 /** 수준 하나에 보이는 본문을 확정 본보기와 같은 마크다운 모양으로 만들어요(해 보기는 공통 단계, 체크는 질문만). */
 function asExemplar(lesson, level) {
   const out = [`**${T3.learn}**`, ...lesson.learn.map((s) => `- ${s}`), '', `**${T3.why}**`, ...lesson.why, ''];
   for (const { section } of v3Sections(lesson, level)) {
-    out.push(`**${section.title}**`, ...section.paragraphs);
+    out.push(`**${section.title}**`, ...section.paragraphs.flatMap(blockLines));
     for (const t of section.terms ?? []) out.push(`${t.word}: ${t.plain}`);
     out.push('');
   }

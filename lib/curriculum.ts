@@ -134,11 +134,62 @@ export type LessonClassic = {
 /** 형식 3 소제목 안 용어 풀이 한 줄(왕초보에게만 보여요) */
 export type SectionTerm = { word: string; plain: string };
 
-/** 형식 3 본문 소제목 하나: 상황 → 이유 → 할 일 순서의 문단들 */
+/** 형식 3 점 목록 한 줄: 글자만, 또는 굵은 머리말 + 설명 */
+export type ListItem = string | { head: string; text: string };
+
+/** 형식 3 강조 한 줄의 종류: 기억할 것·주의 */
+export type CalloutTone = 'remember' | 'caution';
+export const CALLOUT_TONES: readonly CalloutTone[] = ['remember', 'caution'];
+
+/** 형식 3 표: 머리행 칸 수 범위(2~4열) */
+export const TABLE_COLS = [2, 4] as const;
+
+/**
+ * 형식 3 소제목 본문 블록. 문자열은 문단(p)으로 읽어요.
+ * - p: 문단 · list: 점 목록 · steps: 번호 단계 · table: 머리행 + 2~4열 · callout: 강조 한 줄(기억할 것·주의)
+ * - diagram: 이 소제목 diagram을 그릴 자리(없으면 블록들 아래에 그려요)
+ */
+export type SectionBlock =
+  | string
+  | { type: 'p'; text: string }
+  | { type: 'list'; items: ListItem[] }
+  | { type: 'steps'; items: string[] }
+  | { type: 'table'; head: string[]; rows: string[][] }
+  | { type: 'callout'; tone: CalloutTone; text: string }
+  | { type: 'diagram' };
+
+export const SECTION_BLOCK_TYPES = ['p', 'list', 'steps', 'table', 'callout', 'diagram'] as const;
+export type SectionBlockType = (typeof SECTION_BLOCK_TYPES)[number];
+
+/** 블록 종류(문자열은 p) */
+export function blockType(b: SectionBlock): SectionBlockType {
+  return typeof b === 'string' ? 'p' : b.type;
+}
+
+/** 블록에 든 학습자용 글자(검사·문서 비교용). diagram 자리는 빈 목록이에요. */
+export function blockTexts(b: SectionBlock): string[] {
+  if (typeof b === 'string') return [b];
+  switch (b.type) {
+    case 'p':
+    case 'callout':
+      return [b.text];
+    case 'list':
+      return b.items.flatMap((it) => (typeof it === 'string' ? [it] : [it.head, it.text]));
+    case 'steps':
+      return [...b.items];
+    case 'table':
+      return [...b.head, ...b.rows.flat()];
+    default:
+      return [];
+  }
+}
+
+/** 형식 3 본문 소제목 하나: 상황 → 이유 → 할 일 순서의 블록들 */
 export type LessonSection = {
   title: string;
-  paragraphs: string[];
-  /** 구조·흐름을 설명할 때만. 이 소제목 안에 그려요 */
+  /** 본문 블록 목록(이름은 예전 그대로 paragraphs — 문자열은 문단) */
+  paragraphs: SectionBlock[];
+  /** 구조·흐름을 설명할 때만. 이 소제목 안에 그려요(자리는 { type: 'diagram' } 블록, 없으면 블록들 아래) */
   diagram?: Diagram;
   /** 이 수준들에서만 보여요(없으면 모든 수준). 예: 보통·숙련자용 '조금 더' 소제목 */
   levels?: Level[];
@@ -148,6 +199,60 @@ export type LessonSection = {
 
 /** 형식 3 '자주 하는 실수': 굵은 한 줄 + 짧은 설명 */
 export type Mistake = { title: string; body: string };
+
+/** 형식 3 본문 블록 하나(문자열은 문단) */
+function checkBlock(b: unknown, p: string, errs: string[]): void {
+  if (isStr(b)) return void (isFilled(b) || errs.push(`${p}: 빈 문단입니다`));
+  if (!isObj(b) || !oneOf(SECTION_BLOCK_TYPES, b.type))
+    return void errs.push(`${p}: 문자열(문단)이거나 type이 ${SECTION_BLOCK_TYPES.join('·')} 중 하나인 객체여야 합니다`);
+  const allowed: Record<SectionBlockType, string[]> = {
+    p: ['text'],
+    list: ['items'],
+    steps: ['items'],
+    table: ['head', 'rows'],
+    callout: ['tone', 'text'],
+    diagram: [],
+  };
+  for (const key of Object.keys(b))
+    if (key !== 'type' && !allowed[b.type].includes(key)) errs.push(`${p}.${key}: ${b.type} 블록에 모르는 필드예요`);
+  switch (b.type) {
+    case 'p':
+      if (!isFilled(b.text)) errs.push(`${p}.text(문단)가 비어 있습니다`);
+      break;
+    case 'callout':
+      if (!oneOf(CALLOUT_TONES, b.tone)) errs.push(`${p}.tone은 remember(기억할 것)·caution(주의) 중 하나여야 합니다`);
+      if (!isFilled(b.text)) errs.push(`${p}.text(강조 한 줄)가 비어 있습니다`);
+      break;
+    case 'list':
+      if (!Array.isArray(b.items) || b.items.length < 2)
+        errs.push(`${p}.items(점 목록)는 2개 이상이어야 합니다`);
+      else
+        b.items.forEach((it, k) => {
+          if (isFilled(it)) return;
+          if (!isObj(it) || !isFilled(it.head) || !isFilled(it.text) || Object.keys(it).some((key) => key !== 'head' && key !== 'text'))
+            errs.push(`${p}.items[${k}]는 글자이거나 { head(굵은 머리말), text(설명) }여야 합니다`);
+        });
+      break;
+    case 'steps':
+      if (!isStrArr(b.items) || b.items.length < 2 || !b.items.every(isFilled))
+        errs.push(`${p}.items(번호 단계)는 비어 있지 않은 글자 2개 이상이어야 합니다`);
+      break;
+    case 'table': {
+      const cols = isStrArr(b.head) ? b.head.length : 0;
+      if (!isStrArr(b.head) || !b.head.every(isFilled) || !inRange(cols, TABLE_COLS))
+        errs.push(`${p}.head(머리행)는 비어 있지 않은 글자 ${TABLE_COLS[0]}~${TABLE_COLS[1]}칸이어야 합니다`);
+      if (!Array.isArray(b.rows) || b.rows.length === 0) errs.push(`${p}.rows(표 줄)는 1줄 이상이어야 합니다`);
+      else
+        b.rows.forEach((r, k) => {
+          if (!isStrArr(r) || r.length !== cols || !r.every(isFilled))
+            errs.push(`${p}.rows[${k}]는 머리행과 같은 ${cols}칸의 비어 있지 않은 글자여야 합니다`);
+        });
+      break;
+    }
+    default:
+      break;
+  }
+}
 
 /** 형식 3 실습: 공통 steps 2~3개·prompt·check, 선택 byAi 차이 블록. 실습 소개·예시 자료·selfCheck는 쓰지 않아요. */
 export type PracticeV3 = Omit<PracticeV2, 'common' | 'material' | 'selfCheck'>;
@@ -163,7 +268,8 @@ export type LessonV3 = {
   why: string[];
   sections: LessonSection[];
   mistakes: Mistake[];
-  practice: PracticeV3;
+  /** 해 보기(선택): 직접 해 봐야 이해되거나 바로 쓸모가 생길 때만. 없으면 '해 보기' 칸을 그리지 않아요 */
+  practice?: PracticeV3;
   /** 체크(모든 수준 공통) 2~3개 */
   quiz: QuizItem[];
   terms: string[];
@@ -321,15 +427,22 @@ function checkLessonV3(x: Obj, iconNames: Set<string> | undefined, errs: string[
         errs.push(`mistakes[${i}]는 { title(굵은 한 줄), body(짧은 설명) }이어야 합니다`);
     });
 
-  checkPracticeV3(x.practice, errs);
+  if (x.practice !== undefined) checkPracticeV3(x.practice, errs);
   checkQuiz(x.quiz, '', 'v3', errs);
 }
 
 function checkSection(sec: unknown, p: string, iconNames: Set<string> | undefined, errs: string[]): void {
   if (!isObj(sec)) return void errs.push(`${p}: 객체가 아닙니다`);
   if (!isFilled(sec.title)) errs.push(`${p}.title(소제목)이 비어 있습니다`);
-  if (!isStrArr(sec.paragraphs) || sec.paragraphs.length === 0 || !sec.paragraphs.every(isFilled))
-    errs.push(`${p}.paragraphs는 비어 있지 않은 문단 배열이어야 합니다`);
+  if (!Array.isArray(sec.paragraphs) || sec.paragraphs.length === 0)
+    errs.push(`${p}.paragraphs는 비어 있지 않은 블록(문단) 배열이어야 합니다`);
+  else {
+    sec.paragraphs.forEach((b, j) => checkBlock(b, `${p}.paragraphs[${j}]`, errs));
+    const marks = sec.paragraphs.filter((b) => isObj(b) && b.type === 'diagram').length;
+    if (marks > 1) errs.push(`${p}.paragraphs: 도식 자리({ type: 'diagram' })는 하나만 둡니다(지금 ${marks}개)`);
+    if (marks > 0 && sec.diagram === undefined) errs.push(`${p}.paragraphs: 도식 자리가 있는데 ${p}.diagram이 없습니다`);
+    if (sec.paragraphs.every((b) => isObj(b) && b.type === 'diagram')) errs.push(`${p}.paragraphs: 도식 자리만 있고 글이 없습니다`);
+  }
   if (sec.diagram !== undefined) {
     const mine: string[] = [];
     checkDiagram(sec.diagram, iconNames, mine);
