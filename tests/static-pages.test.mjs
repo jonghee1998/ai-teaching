@@ -71,6 +71,8 @@ const STATIC_ROOTS = [
   'app/page.tsx',
   ...walk('app/learn'),
   ...walk('app/start'),
+  ...walk('app/glossary'),
+  ...walk('app/progress'),
 ];
 
 test('판정: import 모양과 금지 대상을 잡는다', () => {

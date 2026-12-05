@@ -45,12 +45,12 @@ export function lessonDescription(lesson: { summary?: string[]; why?: string[] }
 }
 
 /** 검색에 내보내는 고정 페이지(로그인·가입·복구·내 정보·관리자는 빼요) */
-export const PUBLIC_PATHS = ['/', '/about', '/start', '/privacy', '/terms'] as const;
+export const PUBLIC_PATHS = ['/', '/about', '/start', '/glossary', '/privacy', '/terms'] as const;
 
 /** 사이트맵에 넣을 경로 전체: 고정 페이지 + 레슨 */
 export function sitemapPaths(lessonIds: string[]): string[] {
   return [...PUBLIC_PATHS, ...lessonIds.map((id) => `/learn/${id}`)];
 }
 
-/** 검색 로봇이 들어가지 않을 곳: 관리자·내 정보·API */
-export const ROBOTS_DISALLOW = ['/admin', '/me', '/api/'] as const;
+/** 검색 로봇이 들어가지 않을 곳: 관리자·내 정보·내 진도·API */
+export const ROBOTS_DISALLOW = ['/admin', '/me', '/progress', '/api/'] as const;

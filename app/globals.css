@@ -37,7 +37,8 @@
   --frame-pad: 32px;
   --mast-h: 64px;
   --sticky-top: 88px;
-  --tabs-h: 62px;
+  /* 하단 탭 줄 높이(안전 영역 제외). 안전 영역은 .tabs의 padding-bottom으로 따로 더해요. */
+  --tabs-h: 56px;
   /* iOS 홈 표시줄·Safari 떠 있는 막대 자리(viewport-fit=cover일 때만 0보다 커요) */
   --safe-b: env(safe-area-inset-bottom, 0px);
 
@@ -88,6 +89,10 @@ button {
 
 /* '본문으로 바로 가요': 키보드로 Tab을 눌렀을 때(:focus-visible)만 보여요.
    터치·마우스·페이지 로드·시트 닫기 뒤의 포커스(:focus만)로는 나오지 않아요.
+   iOS Safari는 페이지 로드·뒤로 가기(bfcache)·프로그램 포커스에도 :focus-visible을 줄 수 있어서,
+   보이는 규칙은 두 경우에만 둬요: 마우스·트랙패드가 있는 기기((hover: hover) and (pointer: fine)),
+   그리고 방금 Tab을 누른 경우(<html data-kbd>, components/KeyboardModality.tsx — 외부 키보드를 단 태블릿).
+   그 밖의 터치 기기에서는 포커스를 받아도 화면 밖에 그대로 있어요(display:none이 아니라 스크린리더로는 닿아요).
    보일 때는 위쪽 바 가운데에 겹치는 작은 칩이라 사이트 이름(왼쪽)을 덮지 않아요. */
 .skip {
   position: absolute;
@@ -102,7 +107,12 @@ button {
   padding: 4px 12px;
   font: 600 13px/1.4 var(--hf);
 }
-.skip:focus-visible {
+@media (hover: hover) and (pointer: fine) {
+  .skip:focus-visible {
+    top: 8px;
+  }
+}
+:root[data-kbd] .skip:focus-visible {
   top: 8px;
 }
 
@@ -197,6 +207,20 @@ button {
 .textbtn:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+/* 데스크톱 화면 이동(SiteHeader .site-nav): 하단 탭이 숨겨지는 1024px 이상의 '용어'·'내 진도' 진입점. 모바일에서는 숨겨요. */
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.site-nav a {
+  color: var(--sub);
+  font-weight: 600;
+}
+.site-nav a:hover,
+.site-nav a[aria-current] {
+  color: var(--ink);
 }
 .me .sep {
   width: 1px;
@@ -822,7 +846,8 @@ button.feedback {
   .me .pill,
   .me .textbtn.change,
   .me .sep,
-  .me .feedback {
+  .me .feedback,
+  .site-nav {
     display: none;
   }
   .me {
@@ -899,48 +924,54 @@ button.feedback {
   }
   .tabs {
     display: grid;
-    /* 배우기·용어·내 진도 3등분 + 오른쪽 끝 '의견 보내기' 메뉴 */
-    grid-template-columns: repeat(3, 1fr) auto;
+    /* 배우기·용어·내 진도·의견 보내기 — 같은 모양 4칸, 세로 구분선 없음 */
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* 탭 줄은 --tabs-h(56px) 한 줄. 안전 영역은 아래 padding으로만 두고 같은 배경이라 탭의 일부처럼 보여요. */
+    grid-template-rows: var(--tabs-h);
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 5;
-    /* 탭 줄(--tabs-h)은 그대로 두고, 아래에 안전 영역만큼 더 띄워 홈 표시줄·Safari 막대에 붙지 않게 해요. */
-    height: calc(var(--tabs-h) + var(--safe-b));
     padding-bottom: var(--safe-b);
     background: var(--sheet);
     border-top: 1px solid var(--rule);
   }
-  .tabs a,
-  .tabs span {
-    display: grid;
-    place-items: center;
-    font: 600 13px/1 var(--hf);
-    color: var(--sub);
-  }
-  .tabs [aria-current] {
-    color: var(--ink);
-  }
-  /* 다른 탭은 글자만 있어서, 아이콘을 글자 옆에 두어 글자 높이를 다른 탭과 맞춰요. */
-  .tabs .tab-feedback {
+  /* 칸 전체가 누르는 영역(56px 높이). 아이콘(위)·글자(아래) 묶음을 칸 안에서 세로 가운데에 둬요. */
+  .tabs .tab {
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 0 14px;
+    gap: 4px;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 4px;
     background: none;
     border: 0;
-    border-left: 1px solid var(--rule);
-    font: 600 13px/1 var(--hf);
+    border-radius: 0;
+    font: 600 11.5px/1.2 var(--hf);
     color: var(--sub);
+    text-decoration: none;
     cursor: pointer;
   }
-  .tabs .tab-feedback svg {
+  .tabs .tab svg {
     flex-shrink: 0;
-    width: 18px;
-    height: 18px;
-    color: var(--spot);
+    width: 22px;
+    height: 22px;
+  }
+  .tabs .tab-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tabs .tab[aria-current] {
+    color: var(--ink);
+  }
+  .tabs .tab:focus-visible {
+    outline-offset: -3px;
   }
   .fb-mobile {
     display: inline-grid;
@@ -1720,6 +1751,121 @@ button.feedback {
 .mtoc li .tick svg {
   width: 14px;
   height: 14px;
+}
+
+/* ── 용어(/glossary): 맨 위 장 거르기·검색, 아래 가나다순 목록 ── */
+.gl-filter {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 12px;
+  margin: 0 0 14px;
+}
+.gl-field label {
+  display: block;
+  font: 650 14px/1.4 var(--hf);
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.gl-field select,
+.gl-field input {
+  width: 100%;
+  min-height: 48px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  padding: 10px 12px;
+  border: 1px solid #d5dae2;
+  border-radius: var(--r-box);
+  background: var(--sheet);
+}
+.gl-field input::placeholder {
+  color: var(--sub);
+}
+.gl-field select:focus-visible,
+.gl-field input:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.gl-count {
+  margin: 0 0 10px;
+  font: 600 13.5px/1.4 var(--hf);
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.gl-empty {
+  margin: 0;
+  padding: 20px 0;
+  border-top: 1px solid var(--rule);
+  color: var(--sub);
+}
+.gl-list {
+  margin: 0;
+}
+.gl-item {
+  padding: 16px 0;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: var(--sticky-top);
+}
+.gl-item:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+.gl-item dt {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 4px;
+}
+.gl-word {
+  font: 700 17px/1.5 var(--hf);
+  color: var(--ink);
+}
+.gl-ch {
+  font: 600 13px/1.4 var(--hf);
+  color: var(--sub);
+}
+.gl-item dd {
+  margin: 0;
+}
+.gl-short {
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--text);
+}
+.gl-item .gl-ana {
+  margin-top: 2px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--sub);
+}
+.gl-item .gl-from {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+.gl-from a {
+  font-weight: 650;
+  color: var(--spot);
+}
+.gl-from a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── 내 진도(/progress): 비로그인 안내 한 줄 ── */
+.pg-login {
+  margin: -14px 0 28px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--sub);
+}
+.pg-login .textlink {
+  font-size: 15px;
 }
 
 /* 모듈 진도 'n/전체'(홈 ModuleCount · 내 정보 MeProgress) */

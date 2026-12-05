@@ -27,6 +27,8 @@
 
 배포는 Vercel 프로젝트 `ai-teaching`의 Git 연결(미확인 — 진행 단계 5에서 연결).
 
+아이콘(`components/Icon.tsx`)은 서버에서 `@phosphor-icons/core` SVG 파일을 읽으므로, 쓰는 굵기(regular·duotone·bold·light·fill — fill은 하단 탭의 지금 탭 표시, run #131 Step 2)의 폴더를 `next.config.ts` outputFileTracingIncludes에 넣어 배포 묶음에 포함합니다. 새 굵기를 쓰면 이 목록에도 더합니다.
+
 ## DB 마이그레이션과 학습 기록 API
 
 - 마이그레이션은 `db/migrations/*.sql`을 **이름순**으로 적용합니다: `001_accounts.sql`(계정·세션·진도·퀴즈 표) → `002_admin_issued.sql`(`users.admin_issued_at` timestamptz 널 허용 — 발급 스크립트만 채움) → `002_learner.sql`(학습 기록: `quiz_results.client_id`와 `UNIQUE(user_id, client_id)`, `profiles.progress_epoch`(int, 기본 0)·`profiles.started_at`, 새 표 `progress_visits`(방문 ID별 첫 판정값, 레슨당 최근 20개)·`import_receipts`(이관 묶음 영수증)) → `003_feedback_handled.sql`(`feedback.handled_at` timestamptz 널 허용 — 처리 완료 API만 채움, 인덱스 `feedback(created_at DESC, id DESC)`). 이미 적용한 파일은 고치지 않고 새 번호 파일을 더합니다. CI `db` 잡은 임시 DB에만 적용하고, 운영 Neon 적용 순서는 `docs/PM_HANDOFF.md` '계정 기능 공개 전 절차'를 따릅니다(검증 환경 적용·확인 → 운영 Neon 적용·적용 기록 → 약관·처리방침 확인과 운영자 공개 승인 → 그다음 운영 기능 공개).

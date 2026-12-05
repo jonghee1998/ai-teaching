@@ -49,6 +49,8 @@ export const PAGES = [
   { slug: 'signup', path: '/signup', account: 'signup' },
   { slug: 'login', path: '/login', account: 'login' },
   { slug: 'about', path: '/about' },
+  { slug: 'glossary', path: '/glossary' },
+  { slug: 'progress', path: '/progress' },
 ];
 
 /**
@@ -139,6 +141,23 @@ export function boxInViewport(box, viewport) {
   if (!vals.every(Number.isFinite)) return false;
   if (box.right - box.left <= 0 || box.bottom - box.top <= 0) return false;
   return box.left >= 0 && box.top >= 0 && box.right <= viewport.width && box.bottom <= viewport.height;
+}
+
+/**
+ * 모바일 하단 탭 검사. cells: 칸마다 { box, hasIcon, label }.
+ * 4칸, 칸마다 아이콘+글자, 칸 높이 44px 이상, 모두 화면 안이면 빈 배열(문제 없음).
+ */
+export function bottomTabsProblems(cells, viewport) {
+  const out = [];
+  if (!Array.isArray(cells) || cells.length !== 4) return [`칸 ${Array.isArray(cells) ? cells.length : 0}개(4개여야 해요)`];
+  cells.forEach((c, i) => {
+    const name = c?.label || `${i + 1}번째 칸`;
+    if (!c?.hasIcon) out.push(`${name}: 아이콘 없음`);
+    if (!c?.label) out.push(`${i + 1}번째 칸: 글자 없음`);
+    if (!boxInViewport(c?.box, viewport)) out.push(`${name}: 화면 밖`);
+    else if (c.box.bottom - c.box.top < 44) out.push(`${name}: 높이 ${Math.round(c.box.bottom - c.box.top)}px(44px 이상)`);
+  });
+  return out;
 }
 
 /** 상단 바 항목 상자가 화면 폭 안에 들어오는지 */
@@ -402,7 +421,7 @@ export function homeMatches(got, expect) {
 /**
  * '의견 보내기' 진입점 검사(캡처 없음 — PAGES 장수와 따로). 화면 틀별 대표 경로에서
  * 보이는 진입점(레슨 '이해 안 돼요' 버튼은 빼고)이 정확히 하나이고 그 종류가 기대와 같은지, 눌러서 시트가 열리는지 봐요.
- * mobile: 하단 탭이 있는 PageFrame은 'tabs'(하단 탭 옆 메뉴), 나머지는 'header-mobile'(상단 바 아이콘 버튼).
+ * mobile: 하단 탭이 있는 PageFrame은 'tabs'(하단 탭 넷째 칸), 나머지는 'header-mobile'(상단 바 아이콘 버튼).
  * /me는 로그인이 필요해 CI에서 못 열어요 — tests/feedback-sheet.test.mjs 렌더 테스트와 PM_HANDOFF 눈 확인으로 대신해요.
  */
 export const FEEDBACK_ENTRY_PAGES = [
@@ -463,7 +482,7 @@ export function feedbackEntryOk(visible, want) {
 /**
  * 의견 시트 캡처(PAGES 장수와 따로, 크기별 목록). path에서 entry 버튼으로 열고 한 장씩 찍어요.
  * - 데스크톱: 상단 바 버튼으로 연 시트, 레슨 '이해 안 돼요'로 연 시트
- * - 모바일: 하단 탭 옆 메뉴로 연 시트(홈), 상단 바 모바일 버튼으로 연 시트(하단 탭 없는 /login), 레슨 버튼으로 연 시트
+ * - 모바일: 하단 탭 넷째 칸로 연 시트(홈), 상단 바 모바일 버튼으로 연 시트(하단 탭 없는 /login), 레슨 버튼으로 연 시트
  */
 export function feedbackShots(sizeName) {
   if (sizeName === 'desktop') {

@@ -317,7 +317,7 @@ test('/me·계정·약관·시작은 SiteHeader 기본(하단 탭 없음) → �
     assert.doesNotMatch(s, /hasBottomTabs|BottomTabs/, `${f}에는 하단 탭 없음`);
   }
   const frame = src('components/PageFrame.tsx');
-  assert.match(frame, /<SiteHeader chapter=\{chapter\} hasBottomTabs \/>/);
+  assert.match(frame, /<SiteHeader chapter=\{chapter\} hasBottomTabs current=\{tab\} \/>/);
   assert.match(frame, /<BottomTabs /);
   assert.doesNotMatch(frame, /href="#feedback"/, '자리만 있던 링크는 없음');
   const header = src('components/SiteHeader.tsx');
@@ -325,7 +325,31 @@ test('/me·계정·약관·시작은 SiteHeader 기본(하단 탭 없음) → �
   assert.match(header, /<FeedbackHost /);
   assert.doesNotMatch(header, /href="#feedback"/);
   const tabs = src('components/BottomTabs.tsx');
-  assert.match(tabs, /<FeedbackButton className="tab-feedback" entry="tabs">/);
+  assert.match(tabs, /<FeedbackButton className="tab tab-feedback" entry="tabs">/);
+});
+
+test('하단 탭: 4칸 모두 아이콘+글자, 의견 보내기도 같은 모양(aria-current 없음)', () => {
+  const tabs = src('components/BottomTabs.tsx');
+  // 아이콘 이름: 배우기 book-open, 용어 text-aa, 내 진도 chart-line-up, 의견 보내기 chat-circle-text
+  for (const [id, icon] of [['learn', 'book-open'], ['glossary', 'text-aa'], ['progress', 'chart-line-up'], ['feedback', 'chat-circle-text']]) {
+    assert.match(tabs, new RegExp(`${id}: '${icon}'`), `${id} 아이콘 ${icon}`);
+  }
+  // 화면 이동 3칸: 지금 탭은 fill, 나머지는 regular. 아이콘 위·글자 아래.
+  assert.match(tabs, /<Icon name=\{TAB_ICONS\[tab\.id\]\} weight=\{on \? 'fill' : 'regular'\} \/>\s*<span className="tab-label">\{tab\.label\}<\/span>/);
+  assert.match(tabs, /<Link key=\{tab\.id\} href=\{tab\.href\} prefetch=\{false\} className="tab" aria-current=\{on \? 'page' : undefined\}>/);
+  assert.doesNotMatch(tabs, /aria-disabled/, '세 탭 모두 링크(곧 열려요 표시 없음)');
+  // 의견 보내기: 같은 .tab 모양, 아이콘 regular, 글자 아래, aria-current 없음
+  const fb = tabs.slice(tabs.indexOf('<FeedbackButton'), tabs.indexOf('</FeedbackButton>'));
+  assert.match(fb, /<Icon name=\{TAB_ICONS\.feedback\} weight="regular" \/>\s*<span className="tab-label">\{UI_TEXT\.feedback\.open\}<\/span>/);
+  assert.doesNotMatch(fb, /aria-current/);
+  assert.doesNotMatch(tabs, /duotone/, '탭 아이콘은 fill/regular만');
+  // 아이콘 파일이 패키지에 있어요(fill·regular 둘 다).
+  for (const icon of ['book-open', 'text-aa', 'chart-line-up', 'chat-circle-text']) {
+    for (const w of ['fill', 'regular']) {
+      const file = path.join(ROOT, 'node_modules/@phosphor-icons/core/assets', w, w === 'regular' ? `${icon}.svg` : `${icon}-${w}.svg`);
+      assert.ok(fs.existsSync(file), `${icon} ${w} 아이콘 파일`);
+    }
+  }
 });
 
 test('모바일 버튼은 1023px 이하에서만, 데스크톱 글자 버튼은 1023px 이하에서 숨김(CSS)', () => {

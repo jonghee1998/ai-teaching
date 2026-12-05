@@ -79,7 +79,30 @@ export const UI_TEXT = {
     learn: '배우기',
     glossary: '용어',
     progress: '내 진도',
-    soon: '곧 열려요',
+  },
+  /** 용어 화면(/glossary) */
+  glossary: {
+    title: '용어 모음',
+    lede: '레슨에 나오는 낯선 말을 한곳에 모았어요. 장으로 거르거나 글자로 찾아봐요.',
+    filterLabel: '장',
+    allModules: '모든 장',
+    searchLabel: '찾을 말',
+    searchPlaceholder: '예: 토큰',
+    empty: '맞는 용어가 없어요. 다른 말로 찾아보거나 장을 모든 장으로 바꿔 봐요.',
+    firstLesson: '처음 나오는 곳',
+    railTitle: '이렇게 써요',
+    railBody: ['설명 아래 비유를 먼저 읽으면 쉬워요.', '처음 나오는 레슨을 열면 그 말이 쓰인 장면을 볼 수 있어요.'],
+  },
+  /** 내 진도 화면(/progress) */
+  progress: {
+    title: '내 진도',
+    lede: '장마다 레슨을 몇 개 봤는지 보여 줘요. 레슨을 열면 본 것으로 남아요.',
+    chaptersTitle: '장별 진도',
+    chaptersLede: '막대는 그 장에서 열어 본 레슨 수예요. 수준과 AI를 고른 뒤부터 보여요.',
+    loginNote: '로그인하면 다른 기기에서도 이어서 볼 수 있어요.',
+    loginLink: '로그인',
+    railTitle: '기록은 어디에 남나요',
+    railBody: ['로그인하지 않으면 이 브라우저에만 남아요.', '로그인하면 계정에 남아서 폰과 컴퓨터에서 같이 이어 볼 수 있어요.'],
   },
   diagram: {
     /** 도식 캡션 앞 이름. 예: '도식 1.3' */
@@ -448,6 +471,11 @@ export function practiceBasisText(ai: string): string {
 /** 모듈 진도를 읽어 주는 글. 예: '1장 레슨 4개 중 2개를 봤어요' */
 export function moduleCountLabel(chapter: string, seen: number, total: number): string {
   return `${chapter} 레슨 ${total}개 중 ${seen}개를 봤어요`;
+}
+
+/** 용어 화면 개수 문구. 예: (100, 100) → '용어 100개', (3, 100) → '용어 100개 중 3개' */
+export function glossaryCountText(shown: number, total: number): string {
+  return shown === total ? `용어 ${total}개` : `용어 ${total}개 중 ${shown}개`;
 }
 
 /** 객체 안의 모든 문자열 값을 모아요(테스트용). */
