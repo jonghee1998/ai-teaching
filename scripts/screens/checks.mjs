@@ -41,6 +41,8 @@ export const PAGES = [
   { slug: 'signup', path: '/signup', account: 'signup' },
   { slug: 'login', path: '/login', account: 'login' },
   { slug: 'about', path: '/about' },
+  { slug: 'glossary', path: '/glossary' },
+  { slug: 'progress', path: '/progress' },
 ];
 
 /**

@@ -47,13 +47,13 @@ test('lessonDescription: 요약 첫 줄, TODO(확인 필요) 표시는 지움, �
 test('사이트맵 경로: 공개 페이지 + 레슨, 계정·관리자·API는 없음', () => {
   const paths = sitemapPaths(['1-1', '1-2']);
   assert.deepEqual(paths.slice(-2), ['/learn/1-1', '/learn/1-2']);
-  for (const p of ['/', '/about', '/start', '/privacy', '/terms']) assert.ok(paths.includes(p), p);
-  for (const p of paths) assert.doesNotMatch(p, /^\/(admin|me|api|login|signup|recover)(\/|$)/, p);
+  for (const p of ['/', '/about', '/start', '/glossary', '/privacy', '/terms']) assert.ok(paths.includes(p), p);
+  for (const p of paths) assert.doesNotMatch(p, /^\/(admin|me|progress|api|login|signup|recover)(\/|$)/, p);
   assert.equal(PUBLIC_PATHS.length, new Set(PUBLIC_PATHS).size);
 });
 
-test('robots 제외: 관리자·내 정보·API', () => {
-  assert.deepEqual([...ROBOTS_DISALLOW], ['/admin', '/me', '/api/']);
+test('robots 제외: 관리자·내 정보·내 진도·API', () => {
+  assert.deepEqual([...ROBOTS_DISALLOW], ['/admin', '/me', '/progress', '/api/']);
 });
 
 test('공유 그림: 1200×630, 글자만(외부 글꼴 CDN 없이 npm 패키지 글꼴)', () => {

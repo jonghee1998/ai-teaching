@@ -1,6 +1,6 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 14장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 18장(용어·내 진도 포함) + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
 //       + 의견 시트 5장(feedback-*: 데스크톱 상단 바·레슨 버튼, 모바일 하단 메뉴·상단 바 모바일 버튼·레슨 버튼)
 //       + 위쪽 바 8장(header-<크기>-<상태>.png: 비로그인·로그인 일반·로그인 관리자·'내 AI' 두 개 × 두 크기, 넘침 검사 포함).
 //       위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요 — 고른 AI는 레슨 실습 칸 위 한 줄('지금 ○○ 기준이에요 · 바꾸기')로 확인해요.
@@ -214,6 +214,61 @@ async function checkAbout(page, label) {
   const blocks = await page.locator('main.about section.block').count();
   check(start === 1, `${label}: 소개 페이지 '시작하기'·'이어서 하기' (${start}개)`);
   check(blocks === 6, `${label}: 소개 페이지 블록 6개 (${blocks}개)`);
+}
+
+// 용어: 용어 전체가 보이고, 장 거르기·글자 검색이 브라우저에서 목록을 줄여요(서버 호출 없음). 확인 뒤 처음 상태로 돌려요.
+// 모바일은 하단 탭 '용어'가 지금 탭이에요.
+async function checkGlossary(page, label, sizeName) {
+  const total = JSON.parse(readFileSync(join(ROOT, 'content/glossary.json'), 'utf8')).length;
+  const items = () => page.locator('main .gl-item').count();
+  check((await items()) === total, `${label}: 용어 ${total}개 모두 보임 (${await items()}개)`);
+  const apiCalls = [];
+  const onReq = (r) => {
+    if (new URL(r.url()).pathname.startsWith('/api/')) apiCalls.push(r.url());
+  };
+  page.on('request', onReq);
+  await page.selectOption('#gl-module', '1');
+  const ch1 = await items();
+  check(ch1 > 0 && ch1 < total, `${label}: 1장 거르기 (${ch1}개)`);
+  await page.fill('#gl-q', '브라우저');
+  const q = await page.locator('main .gl-item[data-term="browser"]').count();
+  check(q === 1 && (await items()) <= ch1, `${label}: '브라우저' 검색 (${await items()}개)`);
+  await page.fill('#gl-q', '');
+  await page.selectOption('#gl-module', '0');
+  check((await items()) === total, `${label}: 거르기를 풀면 다시 ${total}개`);
+  page.off('request', onReq);
+  check(apiCalls.length === 0, `${label}: 거르기·검색에 서버 호출 없음 (${apiCalls.length}건)`);
+  if (sizeName === 'mobile') {
+    const cur = await page.locator('nav.tabs a.tab[aria-current="page"]').getAttribute('href');
+    check(cur === '/glossary', `${label}: 하단 탭 지금 탭 = 용어 (${cur})`);
+  } else {
+    await checkDesktopNav(page, label, '/glossary');
+  }
+}
+
+// 내 진도: 비로그인(DB 없음)이면 로그인 안내 한 줄, '시작하기'·'이어서 하기' 중 하나, 장 10줄. 모바일은 '내 진도'가 지금 탭.
+async function checkProgress(page, label, sizeName) {
+  const note = await page.locator('main [data-progress-login]').count();
+  check(note === 1, `${label}: 비로그인 안내 한 줄 (${note}개)`);
+  const action = await page.locator('main a.btn[data-home-action]').count();
+  check(action === 1, `${label}: '시작하기'·'이어서 하기' (${action}개)`);
+  const rows = await page.locator('main .modules li').count();
+  check(rows === 10, `${label}: 장 10줄 (${rows}줄)`);
+  if (sizeName === 'mobile') {
+    const cur = await page.locator('nav.tabs a.tab[aria-current="page"]').getAttribute('href');
+    check(cur === '/progress', `${label}: 하단 탭 지금 탭 = 내 진도 (${cur})`);
+  } else {
+    await checkDesktopNav(page, label, '/progress');
+  }
+}
+
+// 데스크톱(하단 탭 숨김): 위쪽 바 '용어'·'내 진도' 링크가 보이고, 지금 화면에 aria-current가 있어요.
+async function checkDesktopNav(page, label, current) {
+  const links = page.locator('header.mast nav.site-nav a:visible');
+  const hrefs = await links.evaluateAll((els) => els.map((e) => e.getAttribute('href')));
+  check(hrefs.join(',') === '/glossary,/progress', `${label}: 위쪽 바 '용어'·'내 진도' 링크 보임 (${hrefs.join(',')})`);
+  const cur = await page.locator('header.mast nav.site-nav a[aria-current="page"]').getAttribute('href');
+  check(cur === current, `${label}: 위쪽 바 지금 화면 = ${current} (${cur})`);
 }
 
 async function checkStart(page, label) {
@@ -1368,6 +1423,7 @@ async function main() {
         if (size.name === 'mobile' && (p.slug === 'home' || p.lesson === '1-3')) await checkBottomTabs(page, size, label);
         if (p.slug === 'start') await checkStart(page, label);
         if (p.slug === 'about') await checkAbout(page, label);
+        if (p.slug === 'progress') await checkProgress(page, label, size.name);
         if (p.account) await checkAccountForm(page, label, p.account);
         if (p.lesson === '3-1') await checkLesson31(page, label, size.name);
         if (p.lesson === '1-3') {
@@ -1378,6 +1434,7 @@ async function main() {
         await page.screenshot({ path: file, fullPage: true });
         saved.push(file);
         if (p.lesson === '1-3') await checkLesson13(page, base, label, size.name);
+        if (p.slug === 'glossary') await checkGlossary(page, label, size.name);
         if (p.slug === 'start') await checkStartFlow(page, base, label);
         if (p.slug === 'start') await checkStartSavesToBrowser(context, base, label);
         if (p.slug === 'start') await checkStartDiagnosis(context, base, size, diagShots);

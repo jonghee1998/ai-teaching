@@ -25,7 +25,7 @@ export function PageFrame({
       <a className="skip" href="#main">
         {UI_TEXT.frame.skip}
       </a>
-      <SiteHeader chapter={chapter} hasBottomTabs />
+      <SiteHeader chapter={chapter} hasBottomTabs current={tab} />
       <div className="wrap">
         <nav className="toc" aria-label={UI_TEXT.frame.toc}>
           {toc}

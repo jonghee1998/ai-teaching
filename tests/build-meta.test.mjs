@@ -67,15 +67,15 @@ test('홈·소개 HTML: 기본 제목·틀 제목, 사이트 설명, 공유 그�
 test('sitemap.xml: 공개 페이지와 모든 레슨, 계정·관리자·API 없음', { skip }, () => {
   const xml = readApp('sitemap.xml.body');
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
-  for (const p of ['/', '/about', '/start', '/privacy', '/terms']) assert.ok(locs.includes(p), p);
+  for (const p of ['/', '/about', '/start', '/glossary', '/privacy', '/terms']) assert.ok(locs.includes(p), p);
   for (const l of lessons) assert.ok(locs.includes(`/learn/${l.id}`), l.id);
-  assert.equal(locs.length, 5 + lessons.length);
-  for (const p of locs) assert.doesNotMatch(p, /^\/(admin|me|api|login|signup|recover)(\/|$)/, p);
+  assert.equal(locs.length, 6 + lessons.length);
+  for (const p of locs) assert.doesNotMatch(p, /^\/(admin|me|progress|api|login|signup|recover)(\/|$)/, p);
 });
 
 test('robots.txt: 관리자·내 정보·API 제외, 사이트맵 주소', { skip }, () => {
   const txt = readApp('robots.txt.body');
-  for (const p of ['/admin', '/me', '/api/']) assert.match(txt, new RegExp(`^Disallow: ${p.replace('/', '\\/')}$`, 'm'), p);
+  for (const p of ['/admin', '/me', '/progress', '/api/']) assert.match(txt, new RegExp(`^Disallow: ${p.replace('/', '\\/')}$`, 'm'), p);
   assert.match(txt, /^User-Agent: \*$/m);
   assert.match(txt, /^Sitemap: https?:\/\/[^\s]+\/sitemap\.xml$/m);
 });
@@ -101,4 +101,22 @@ test("위쪽 바 HTML: '내 AI' 알약·'바꾸기'가 없고, 레슨 정적 HTM
   const lesson = readApp('learn/1-1.html');
   assert.match(lesson, /<p class="pr-basis" data-practice-basis="empty"><span id="pr-basis-empty">아직 쓰는 AI를 안 골랐어요<\/span>/);
   assert.match(lesson, /aria-haspopup="dialog"[^>]*data-ai-sheet-entry="practice">고르기<\/button>/);
+});
+
+test('용어(/glossary)·내 진도(/progress)는 정적 HTML로 만들어져요', { skip }, () => {
+  const glossary = JSON.parse(readFileSync(new URL('content/glossary.json', root), 'utf8'));
+  const g = readApp('glossary.html');
+  assert.ok(g.includes(`<title>용어 모음 · ${SITE}</title>`));
+  assert.equal((g.match(/data-term="/g) ?? []).length, glossary.length, '용어 전체가 정적 HTML에 들어가요');
+  assert.ok(g.includes(`용어 ${glossary.length}개`));
+  assert.match(g, /<select id="gl-module"/);
+  assert.match(g, /<input id="gl-q"[^>]*type="search"/);
+  assert.match(g, /<a[^>]*class="tab"[^>]*aria-current="page"[^>]*>|<a[^>]*aria-current="page"[^>]*class="tab"/);
+  assert.match(g, /href="\/glossary"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/glossary"/);
+  const p = readApp('progress.html');
+  assert.match(p, /<meta name="robots" content="noindex"/);
+  assert.match(p, /로그인하면 다른 기기에서도 이어서 볼 수 있어요\./);
+  assert.match(p, /href="\/login\?next=%2Fprogress"/);
+  assert.match(p, /aria-current="page"[^>]*href="\/progress"|href="\/progress"[^>]*aria-current="page"/);
+  assert.match(p, /data-home-action="start"/, '정적 HTML은 시작하기(브라우저가 저장값을 읽은 뒤 이어서 하기로 바뀌어요)');
 });
