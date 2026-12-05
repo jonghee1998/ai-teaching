@@ -63,6 +63,7 @@
 ### 확인 문제
 - `quiz`: 옛 형식은 **정확히 3개**, `kind`가 `situation`(상황 판단)·`misconception`(오해 잡기)·`apply`(적용) 각 1개.
   - 새 형식(`format: 2`)은 **1~3개**(`QUIZ_V2_MIN`·`QUIZ_V2_MAX`). 종류마다 많아야 1개이고 **`situation`은 꼭 1개**. 쉬운 레슨(예 1-1)은 상황 판단 + 오해 잡기 2문제로 줄인다. 화면 제목 옆 문제 수·점수 문구는 실제 문제 수를 따른다(`quizCountText`·`quizScoreText`).
+  - 이미 있는 레슨의 문제 수를 줄이면 `lib/lesson-catalog.ts`의 `PAST_QUIZ_COUNTS`에 예전 수를 더한다. 서버 검사는 `total ≤ max(지금 수, 예전 수)`라서, 그 전에 남은 결과(예: 1-1의 `total: 3`)도 저장·이관(`/api/me/import`)에서 거부되지 않는다.
   - `choices`: 3~4개, 중복 금지, '모두 정답'·'정답 없음' 금지.
   - `answer`: **0부터 시작하는** `choices` 인덱스(첫 보기 = 0). 0 이상 `choices.length` 미만 정수.
   - `why`: 40자 이상. 정답 이유 + 가장 매력적인 오답이 틀린 이유.
