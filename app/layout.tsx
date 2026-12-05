@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import { ImportResume } from '../components/ImportResume';
+import { KeyboardModality } from '../components/KeyboardModality';
 import { SITE_DESCRIPTION, TITLE_TEMPLATE, siteOrigin } from '../lib/seo';
 import { SITE_NAME } from '../lib/site';
 import './globals.css';
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         {children}
         <ImportResume />
+        <KeyboardModality />
       </body>
     </html>
   );
