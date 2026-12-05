@@ -45,7 +45,7 @@ test('content: 레슨 13개, 커리큘럼 모듈 10개', () => {
 
 test('levelView: 옛·새 형식 레슨 × 4수준에서 lede·body가 수준끼리 서로 다르다', () => {
   const problems = [];
-  // 1~7장은 형식 3으로 옮겼고, 8~10장(12개)이 아직 수준별로 따로 쓴 레슨이에요.
+  // 1~8장은 형식 3으로 옮겼고, 9~10장(8개)이 아직 수준별로 따로 쓴 레슨이에요.
   assert.ok(CLASSIC.length > 0, `옛·새 형식 레슨 ${CLASSIC.length}개`);
   for (const lesson of CLASSIC) {
     const views = LEVELS.map((lv) => [lv, levelView(lesson, lv)]);
