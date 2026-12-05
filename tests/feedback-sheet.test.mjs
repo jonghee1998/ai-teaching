@@ -335,3 +335,23 @@ test('모바일 버튼은 1023px 이하에서만, 데스크톱 글자 버튼은 
   assert.match(mobile, /\.me \.feedback(?:,\s*[^{,]+)* \{\n    display: none;/);
   assert.match(mobile, /\.fb-mobile \{\n    display: inline-grid;/);
 });
+
+test('app·components·lib 어디에도 자리만 있던 #feedback 링크 문자열이 없다(의견 보내기는 모두 시트 버튼)', () => {
+  const root = new URL('../', import.meta.url);
+  const found = [];
+  let files = 0;
+  const walk = (rel) => {
+    for (const d of fs.readdirSync(new URL(rel, root), { withFileTypes: true })) {
+      const p = `${rel}/${d.name}`;
+      if (d.isDirectory()) walk(p);
+      else if (/\.(ts|tsx|mjs)$/.test(d.name)) {
+        files += 1;
+        const s = fs.readFileSync(new URL(p, root), 'utf8');
+        if (/href="#feedback"|'#feedback'|"#feedback"/.test(s)) found.push(p);
+      }
+    }
+  };
+  for (const dir of ['app', 'components', 'lib']) walk(dir);
+  assert.ok(files > 50, `읽은 파일이 너무 적어요(${files})`);
+  assert.deepEqual(found, [], `#feedback 링크가 남은 파일: ${found.join(', ')}`);
+});
