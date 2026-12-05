@@ -108,7 +108,8 @@ test('도식·AI별 블록이 없는 새 형식: AI 제목만 있는 블록 뒤 
   assert.ok(!html.includes('<ol class="steps"></ol>'));
 });
 
-const OLD = JSON.parse(readFileSync(new URL('../content/lessons/2/2-1.json', import.meta.url), 'utf8'));
+// 2장은 형식 3으로 옮겨서(run #146) 아직 옛 형식인 3-1로 봐요
+const OLD = JSON.parse(readFileSync(new URL('../content/lessons/3/3-1.json', import.meta.url), 'utf8'));
 const OLD_P = OLD.byLevel.beginner.practice;
 
 test('옛 형식(실제 레슨): 고른 AI 블록 하나에 자기 프롬프트가 있고 공통 칸은 없어요', () => {

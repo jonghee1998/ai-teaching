@@ -35,6 +35,8 @@ for (const dir of readdirSync(new URL('lessons/', root))) {
 const practiceOf = (lesson, lv) => (lesson.format === 3 ? v3Practice(lesson.practice) : lesson.byLevel[lv].practice);
 /** 수준마다 따로 쓴 레슨(옛·새 형식). 형식 3은 levelView를 쓰지 않아요(tests/lesson-v3.test.mjs). */
 const CLASSIC = LESSONS.filter((l) => l.format !== 3);
+/** 해 보기가 있는 레슨(형식 3은 해 보기가 선택 — 개념 레슨에는 없어요) */
+const WITH_PRACTICE = LESSONS.filter((l) => l.format !== 3 || l.practice);
 
 test('content: 레슨 13개, 커리큘럼 모듈 10개', () => {
   assert.ok(LESSONS.length >= 13, `레슨 ${LESSONS.length}개`);
@@ -114,7 +116,7 @@ test('formatAiQuery ↔ parseAiQuery 왕복', () => {
 });
 
 test('practiceView: profile이 null이면 빈 목록', () => {
-  for (const lesson of LESSONS) {
+  for (const lesson of WITH_PRACTICE) {
     assert.deepEqual(practiceView(practiceOf(lesson, 'beginner0'), null, PROVIDERS), []);
   }
 });
@@ -130,7 +132,7 @@ function expectedV2Block(practice, ai) {
 test('practiceView: practiceAis 순서·canDo 결과와 일치(실제 레슨 + 새 형식 픽스처)', () => {
   const queries = ['chatgpt:free,claude:pro', 'claude:free,gemini:ai-pro,chatgpt:unknown', 'none', 'gemini:free'];
   // 실제 레슨이 새 형식으로 옮겨 가도 같은 경로로 검사해요. 픽스처는 도식·AI별 블록이 없는 새 형식도 포함해요.
-  for (const lesson of [...LESSONS, goodV2(), bareV2()]) {
+  for (const lesson of [...WITH_PRACTICE, goodV2(), bareV2()]) {
     for (const lv of LEVELS) {
       const practice = practiceOf(lesson, lv);
       for (const q of queries) {
