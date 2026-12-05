@@ -6,7 +6,7 @@ import type { Diagram } from './curriculum.ts';
 /** 아이콘을 읽는 npm 패키지(MIT). 런타임 외부 요청 없이 빌드 때 인라인해요. */
 export const ICON_PACKAGE = '@phosphor-icons/core';
 
-export type IconWeight = 'regular' | 'duotone' | 'bold' | 'light';
+export type IconWeight = 'regular' | 'duotone' | 'bold' | 'light' | 'fill';
 
 /** Phosphor 아이콘 이름 형식(소문자·숫자·하이픈). 경로 조작('../')을 막아요. */
 export function isIconName(name: unknown): name is string {

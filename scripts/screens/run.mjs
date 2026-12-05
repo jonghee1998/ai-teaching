@@ -25,6 +25,7 @@ import {
   boxInside,
   boxInViewport,
   FEEDBACK_ENTRY_PAGES,
+  bottomTabsProblems,
   FEEDBACK_FLOW,
   HEADER_BOXES,
   HEADER_ITEMS,
@@ -180,6 +181,24 @@ async function ledeShows(page, text) {
   } catch {
     return false;
   }
+}
+
+async function checkBottomTabs(page, size, label) {
+  const vp = { width: Math.min(page.viewportSize()?.width ?? NaN, size.width), height: size.height };
+  const cells = await page.$$eval('nav.tabs > .tab', (els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      const svg = el.querySelector('svg');
+      const s = svg ? svg.getBoundingClientRect() : null;
+      return {
+        box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
+        hasIcon: !!s && s.width > 0 && s.height > 0,
+        label: (el.querySelector('.tab-label')?.textContent ?? '').trim(),
+      };
+    }),
+  );
+  const problems = bottomTabsProblems(cells, vp);
+  check(problems.length === 0, `${label}: 하단 탭 4칸(아이콘+글자, 44px 이상) 화면 안 (${problems.join(', ') || cells.map((c) => c.label).join('·')})`);
 }
 
 async function checkHome(page, label) {
@@ -1346,6 +1365,7 @@ async function main() {
         await checkLoginLink(page, label);
         await noHorizontalScroll(page, size, label);
         if (p.slug === 'home') await checkHome(page, label);
+        if (size.name === 'mobile' && (p.slug === 'home' || p.lesson === '1-3')) await checkBottomTabs(page, size, label);
         if (p.slug === 'start') await checkStart(page, label);
         if (p.slug === 'about') await checkAbout(page, label);
         if (p.account) await checkAccountForm(page, label, p.account);

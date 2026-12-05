@@ -82,7 +82,7 @@ spacing:
   sheet-pad-mobile: "26px 20px"
   mast-h-desktop: "64px"
   mast-h-mobile: "56px"
-  tabs-h: "62px"
+  tabs-h: "56px"
 components:
   sheet:
     backgroundColor: "{colors.sheet}"
@@ -107,8 +107,8 @@ components:
     textColor: "{colors.spot}"
   bottom-tabs:
     backgroundColor: "{colors.sheet}"
-    textColor: "{colors.faint}"
-    height: "62px"
+    textColor: "{colors.sub}"
+    height: "56px"
   button-primary:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.sheet}"
@@ -249,8 +249,8 @@ components:
 - 한 열. 목차·패널은 숨기고 바탕은 흰색. 레슨 목차는 본문 맨 위 접는 목록(목차 시트, `<details>`)으로, 용어 패널은 본문 끝 '이 레슨의 용어' 절로 옮겨요.
 - 머리 56px, 흰 반투명 + 아래 얇은 선, 좌우 18px. 사이트 이름(17px, 420px 이하 16px — 이름을 줄여 쓰지 않음)이 보여요('내 AI' 알약은 없어요). 로그인 전은 '로그인' 글자, 로그인하면 이름 대신 사람 아이콘(user-circle duotone, 먹색, 접근 이름 '내 정보 (이름)', → /me), 관리자는 그 앞에 코발트 방패 아이콘(shield-check duotone, 접근 이름 '관리'), 하단 탭 없는 화면은 의견 아이콘(chat-circle-text). 아이콘 버튼은 테두리 없이 누르는 영역 44×44로 서로 붙여 두고(안 여백이 간격), 마지막 사람 아이콘은 안 여백만큼 오른쪽 여백에 겹쳐요. 아이콘이 없을 때 묶음 간격은 8px.
 - 종이 여백 26 / 20px, 아래는 하단 탭 높이 + 안전 영역(`--safe-b`) + 38px. 내 정보·약관 같은 `.page`·`.acct-page`도 아래는 하단 탭 높이 + 안전 영역 + 28px.
-- 하단 탭 62px 고정(배우기·용어·내 진도 3등분 + 오른쪽 끝 '의견 보내기' 메뉴 — 왼쪽 rule 선, 코발트 chat-circle-text duotone 아이콘 18px을 글자 왼쪽에 6px 간격으로·sub 13px 글자 — 다른 탭과 글자 높이·크기가 같아요), 아이폰 홈 표시줄·Safari 떠 있는 막대 자리(`--safe-b` = `env(safe-area-inset-bottom)`)만큼 아래 여백이 늘어나요. 이 값이 실제로 잡히도록 viewport에 `viewport-fit=cover`를 둬요(`app/layout.tsx`).
-- '의견 보내기' 모바일 진입점은 한 화면에 하나: 하단 탭이 있는 화면(PageFrame: 홈·레슨)은 하단 탭 옆 메뉴, 하단 탭이 없는 화면(계정·내 정보·약관·시작)은 상단 바 44×44 아이콘 버튼(테두리 없음, 코발트 chat-circle-text duotone 22px, 접근 이름 '의견 보내기'). 이때 상단 바 오른쪽 묶음은 간격 0으로 붙이고 칸 폭에 맞춰요('로그인'은 줄이지 않음).
+- 하단 탭 줄 56px(`--tabs-h`) 고정. 같은 모양 4칸(배우기·용어·내 진도·의견 보내기, `repeat(4, 1fr)`), 세로 구분선 없음. 칸마다 Phosphor 아이콘 22px(배우기 book-open, 용어 text-aa, 내 진도 chart-line-up, 의견 보내기 chat-circle-text)을 위에, 11.5px 600 글자를 아래에 4px 간격으로 두고, 이 묶음을 56px 칸 안에서 세로 가운데에 둬요. 지금 탭은 아이콘 fill + 먹색(ink) 글자, 나머지는 regular + sub 색. 칸 전체가 누르는 영역(44px 이상)이에요. 아이폰 홈 표시줄·Safari 떠 있는 막대 자리(`--safe-b` = `env(safe-area-inset-bottom)`)는 탭 줄 아래 `padding-bottom`으로만 더하고, 배경은 탭과 같은 흰색에 위쪽 rule 선 1px 하나라 빈 띠도 탭의 일부처럼 보여요. 이 값이 실제로 잡히도록 viewport에 `viewport-fit=cover`를 둬요(`app/layout.tsx`).
+- '의견 보내기' 모바일 진입점은 한 화면에 하나: 하단 탭이 있는 화면(PageFrame: 홈·레슨)은 하단 탭 네 번째 칸(다른 탭과 같은 모양, 버튼이라 aria-current 없음), 하단 탭이 없는 화면(계정·내 정보·약관·시작)은 상단 바 44×44 아이콘 버튼(테두리 없음, 코발트 chat-circle-text duotone 22px, 접근 이름 '의견 보내기'). 이때 상단 바 오른쪽 묶음은 간격 0으로 붙이고 칸 폭에 맞춰요('로그인'은 줄이지 않음).
 
 **간격 리듬**: 무리 안은 좁게, 덩어리 사이는 넓게. 요약 아래 44px, 절 사이 46px, 절 제목 아래 14px.
 
@@ -271,7 +271,7 @@ components:
 - **의견 보내기 시트** (`components/FeedbackSheet.tsx`·`FeedbackSheetView.ts`, 진입점 `components/FeedbackButton.ts`, 시트는 상단 바의 `FeedbackHost`가 하나만 그림): '내 AI' 시트와 같은 틀(막·자리·닫기·움직임·포커스 규칙). 제목 '의견 보내기' + sub 안내, '어떤 의견인가요?' 종류 알약 5개(.seg, 고르면 먹색), '내용' 글 칸(rule보다 진한 #d5dae2 테두리, 8px 모서리, 포커스는 코발트 2px 윤곽), 아래 sub 13px 안내와 오른쪽 '남은 글자 n/1000'. 그 아래 ground 바탕 상자 '함께 보내는 정보'(화면·레슨·수준·내 AI 줄, 이름 sub 60px 칸). 맨 아래 '보내기'(먹색, 보내는 중 비활성·실패 뒤 '다시 보내기')·'취소'(흰 테두리). 오류 문구는 #a3332b, 보낸 뒤에는 제목 '고마워요!'와 안내, '닫기' 하나.
 - 레슨 '이해 안 돼요'(.ghost): 흰 바탕·rule 테두리 버튼, hover는 코발트 테두리. 누르면 의견 시트를 종류 '이해 안 돼요'로 미리 고른 채 열어요.
 - **PageFrame** (`components/PageFrame.tsx`): 머리 + 3단 틀 + 하단 탭을 묶어요. `toc`·`rail` 칸이 비어도 열 폭을 지켜 종이 위치가 흔들리지 않아요. '본문으로 바로 가요' 건너뛰기 링크(`.skip`)를 맨 앞에 둬요. 이 링크는 키보드 포커스(`:focus-visible`)일 때만 위쪽 바 가운데에 겹치는 작은 칩(13px)으로 보이고, 터치·마우스·페이지 로드·시트 닫기 뒤 포커스(`:focus`만)로는 보이지 않아요(사이트 이름을 덮지 않아요). 시트를 닫으면 포커스는 연 버튼으로 돌아가고 `.skip`으로는 가지 않아요(`lib/focus-return.ts`).
-- **BottomTabs** (`components/BottomTabs.tsx`): 모바일 전용. 현재 탭은 `aria-current`로 먹색, 나머지는 faint. 아직 없는 화면은 링크가 아닌 표시만.
+- **BottomTabs** (`components/BottomTabs.tsx`): 모바일 전용. 아이콘+글자 4칸(`TAB_ICONS`), 마지막 칸은 의견 시트를 여는 `FeedbackButton`(.tab). 현재 탭은 `aria-current`로 아이콘 fill + 먹색, 나머지는 regular + sub. 아직 없는 화면은 링크가 아닌 표시만(aria-disabled).
 - **3줄 요약(.sum)**: spot-soft 면, 코발트 제목 14px, 번호 표시도 코발트.
 - **알아두기(.note)**: 미색 면, 황토 제목.
 - **기본 버튼(.btn)**: 먹색 면 + 흰 글자, Wanted Sans 700 16px, 모서리 8px, 여백 14/22px. 못 누를 때는 rule 면 + faint 글자. 390에서는 폭을 꽉 채워요.
