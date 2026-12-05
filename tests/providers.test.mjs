@@ -88,6 +88,12 @@ test('잘못된 providers: label 빈 문자열이면 오류', () => {
   hasError(providersErrs((p) => (planOf(p, 'claude', 'free').label = '')), /label/);
 });
 
+test('잘못된 providers: desc(한 줄 설명)가 없거나 비거나 문자열이 아니면 오류', () => {
+  hasError(providersErrs((p) => delete planOf(p, 'chatgpt', 'plus').desc), /desc/);
+  hasError(providersErrs((p) => (planOf(p, 'gemini', 'unknown').desc = '  ')), /desc/);
+  hasError(providersErrs((p) => (planOf(p, 'claude', 'work').desc = 3)), /desc/);
+});
+
 test('잘못된 providers: label 공백만이어도 오류, id 공백도 오류', () => {
   hasError(providersErrs((p) => (planOf(p, 'claude', 'free').label = '   ')), /label/);
   hasError(providersErrs((p) => (p[0].plans.push({ id: ' ', label: '가짜', paid: true }))), /id/);

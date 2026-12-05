@@ -21,6 +21,7 @@ import { AI_OPTIONS, LEVEL_OPTIONS } from '../lib/lesson-view';
 import type { Providers } from '../lib/providers';
 import { aiHasUnverifiedPlan, planDisplayLabel, plansFor } from '../lib/survey';
 import { UI_TEXT } from '../lib/ui-text';
+import { PlanDesc, planDescId } from './PlanDesc';
 
 // '내 AI' 시트(docs/design/comp-account-sheet-d.png): 데스크톱은 오른쪽, 모바일은 아래에서 올라와요.
 // AI 더하기·빼기·요금제 고르기와 내 수준 바꾸기를 한 번에 저장해요.
@@ -198,7 +199,12 @@ export function AiSheet({
                     {t.remove}
                   </button>
                 </div>
-                <div className="seg" role="radiogroup" aria-labelledby={`aisheet-ai-${ai}`}>
+                <div
+                  className="seg"
+                  role="radiogroup"
+                  aria-labelledby={`aisheet-ai-${ai}`}
+                  aria-describedby={planDescId('aisheet', ai)}
+                >
                   {plansFor(providers, ai).map((pl) => (
                     <label key={pl.id}>
                       <input
@@ -215,6 +221,13 @@ export function AiSheet({
                     </label>
                   ))}
                 </div>
+                <PlanDesc
+                  providers={providers}
+                  ai={ai}
+                  planId={draft.plans[real]}
+                  id={planDescId('aisheet', ai)}
+                  className="aisheet-hint"
+                />
                 {aiHasUnverifiedPlan(providers, ai) ? (
                   <p className="aisheet-hint" data-plan-pending={ai}>
                     {t.planPending}

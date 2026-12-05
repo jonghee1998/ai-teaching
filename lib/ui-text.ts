@@ -35,6 +35,11 @@ export const UI_TEXT = {
     errLimited: '짧은 시간에 의견을 많이 보냈어요. 잠시 뒤 다시 보내 주세요.',
     errFailed: '지금은 의견을 보내지 못했어요. 잠시 뒤 다시 보내 주세요.',
   },
+  /** 시트·첫 설문에서 칩 아래에 보이는 '지금 고른 요금제' 한 줄 설명(components/PlanDesc.ts) */
+  planDesc: {
+    empty: '요금제를 누르면 설명이 나와요.',
+    pending: '자세한 내용은 아직 확인 중이에요.',
+  },
   /** 상단 '내 AI' 시트(docs/design/comp-account-sheet-d.png) */
   sheet: {
     title: '내 AI 구성',
