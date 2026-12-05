@@ -16,7 +16,7 @@ import { Icon } from './Icon';
 // 로그인 표시(AccountLink)는 클라이언트에서 /api/auth/me로 그려요 — 여기서는 세션을 읽지 않아요(정적 생성 유지).
 // 모바일(1023px 이하): 계정·관리는 아이콘(사람·방패)으로 줄여 한 줄에 들어가요.
 // '의견 보내기': 데스크톱은 '.me'의 글자 버튼, 모바일은 하단 탭이 없는 화면(hasBottomTabs 없음)만 상단 바 아이콘 버튼.
-// 하단 탭이 있는 화면(PageFrame만 hasBottomTabs를 넘김)은 하단 탭 옆 메뉴가 모바일 진입점이에요.
+// 하단 탭이 있는 화면(PageFrame만 hasBottomTabs를 넘김)은 하단 탭 넷째 칸가 모바일 진입점이에요.
 // 의견 시트는 FeedbackHost(클라이언트, Suspense)가 한 번만 그려요.
 
 export type Chapter = { label: string; title: string };

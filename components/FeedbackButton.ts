@@ -7,7 +7,7 @@
 //
 // 진입점(한 화면에 크기별로 하나씩만 보여요):
 //  - 데스크톱(1024px 이상): 상단 바 '의견 보내기' 글자 버튼(.me .feedback)
-//  - 모바일 + 하단 탭 있는 화면(PageFrame: 홈·레슨): 하단 탭 옆 메뉴 버튼(BottomTabs .tab-feedback)
+//  - 모바일 + 하단 탭 있는 화면(PageFrame: 홈·레슨): 하단 탭 넷째 칸 버튼(BottomTabs .tab-feedback, 다른 탭과 같은 아이콘+글자 모양)
 //  - 모바일 + 하단 탭 없는 화면(계정·내 정보·약관·시작): 상단 바 아이콘 버튼(.fb-mobile, 접근 이름 '의견 보내기')
 
 import { Fragment, createElement as h, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';

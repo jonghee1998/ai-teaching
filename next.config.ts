@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
       './node_modules/@phosphor-icons/core/assets/duotone/*.svg',
       './node_modules/@phosphor-icons/core/assets/bold/*.svg',
       './node_modules/@phosphor-icons/core/assets/light/*.svg',
+      './node_modules/@phosphor-icons/core/assets/fill/*.svg',
     ],
     '/api/me/**': ['./content/**/*.json'],
     // /api/feedback도 레슨 ID·AI 목록을 검사하려고 같은 파일을 읽는다.

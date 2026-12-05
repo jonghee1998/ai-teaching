@@ -5,7 +5,7 @@ import { SiteHeader, type Chapter } from './SiteHeader';
 
 // 공통 틀: 상단 머리 + 3단(데스크톱 목차 260 · 본문 · 패널 300) + 모바일 하단 탭.
 // 1023px 이하에서는 목차·패널을 숨기고 본문 한 열로 그립니다(레슨 목차는 본문 안 접는 목록으로).
-// 모바일 '의견 보내기'는 하단 탭 옆 메뉴(BottomTabs)예요 — 그래서 SiteHeader에 hasBottomTabs를 넘겨 상단 바 모바일 버튼을 빼요.
+// 모바일 '의견 보내기'는 하단 탭 넷째 칸(BottomTabs)예요 — 그래서 SiteHeader에 hasBottomTabs를 넘겨 상단 바 모바일 버튼을 빼요.
 
 export function PageFrame({
   chapter,
