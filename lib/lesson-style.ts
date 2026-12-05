@@ -41,7 +41,29 @@ export const BANNED_PRAISE: readonly string[] = [
   '신나는',
 ];
 
-const EMOJI = /\p{Extended_Pictographic}/u;
+/**
+ * 금지 단어를 품고 있지만 뜻이 다른 낱말(한국어는 붙여 쓰므로 단순 부분 문자열 검사로는 걸려요).
+ * 검사 전에 이 낱말들을 지우고 금지 단어를 찾아요. 예: '자동화'의 '동화', '필요 정보'를 붙여 쓴 '필요정보'의 '요정'.
+ */
+export const BANNED_WORD_EXCEPTIONS: readonly string[] = [
+  '자동화',
+  '수동화',
+  '이동화',
+  '운동화',
+  '행동화',
+  '활동화',
+  '필요정보',
+  '중요정보',
+];
+
+/** 문자열 안에 든 금지 표현 목록(예외 낱말 안의 일치는 빼요) */
+export function bannedWordsIn(s: string): string[] {
+  let text = s;
+  for (const ex of BANNED_WORD_EXCEPTIONS) text = text.split(ex).join(' ');
+  return [...BANNED_METAPHORS, ...BANNED_PRAISE].filter((w) => text.includes(w));
+}
+
+const EMOJI =/\p{Extended_Pictographic}/u;
 const SUGGESTION = /볼까요\?/g;
 
 /** 문단을 문장으로 나눠요(. ? ! 뒤 공백 기준). 따옴표 안 마침표처럼 공백이 없으면 나누지 않아요. */
@@ -111,7 +133,7 @@ export function lessonStyleProblems(x: unknown): string[] {
   // 이모지·금지 표현: 프롬프트·예시 자료까지 전부
   for (const [path, s] of learnerStrings(lesson, [])) {
     if (EMOJI.test(s)) out.push(`${path}: 이모지`);
-    for (const w of [...BANNED_METAPHORS, ...BANNED_PRAISE]) if (s.includes(w)) out.push(`${path}: 금지 표현 '${w}'`);
+    for (const w of bannedWordsIn(s)) out.push(`${path}: 금지 표현 '${w}'`);
   }
 
   // 느낌표: 프롬프트·예시 자료(지어낸 자료 원문)는 빼고 셈

@@ -13,6 +13,11 @@ export function practiceNoteReasons(item: Pick<PracticeItem, 'block' | 'freeAlt'
   return reasons;
 }
 
+/** 새 형식 실습의 공통 단계·프롬프트(모든 AI에 한 번만 그림)에 TODO가 있는가 — 있으면 공통 칸에 안내를 한 번 붙여요. */
+export function sharedPracticeUnverified(steps: readonly string[], prompt?: string): boolean {
+  return [...steps, prompt ?? ''].some((s) => displayUnverified(s).unverified);
+}
+
 export function practiceNeedsNote(item: Pick<PracticeItem, 'block' | 'freeAlt'>, titleUnverified: boolean): boolean {
   return practiceNoteReasons(item, titleUnverified).length > 0;
 }

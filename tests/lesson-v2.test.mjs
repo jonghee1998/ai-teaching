@@ -10,6 +10,7 @@ import {
   BANNED_METAPHORS,
   EXPLAIN_MAX_PARAGRAPHS,
   PARAGRAPH_MAX_SENTENCES,
+  bannedWordsIn,
   isV2Lesson,
   lessonStyleProblems,
   splitSentences,
@@ -181,6 +182,15 @@ test('이모지·느낌표·금지 비유·과한 칭찬·볼까요 남발을 �
     styleOf((l) => (l.byLevel.beginner.practice.steps = ['열어 볼까요?', '보내 볼까요?'])),
     /beginner: '볼까요\?' 2번/,
   );
+});
+
+test("금지 단어를 품은 다른 낱말(자동화·운동화 등)은 잡지 않고, 따로 쓴 '동화'는 잡는다", () => {
+  assert.deepEqual(bannedWordsIn('반복 업무를 자동화해요.'), []);
+  assert.deepEqual(bannedWordsIn('수동화된 절차와 운동화 재고 표'), []);
+  assert.deepEqual(styleOf((l) => (l.byLevel.beginner0.explain[1] = '반복 업무를 자동화해요.')), []);
+  assert.deepEqual(bannedWordsIn('동화 속 이야기처럼 들려요.'), ['동화']);
+  // 예외 낱말과 금지 단어가 한 문장에 같이 있어도 금지 단어는 잡아요
+  hasProblem(styleOf((l) => (l.byLevel.beginner0.explain[1] = '자동화는 동화 같아요.')), /금지 표현 '동화'/);
 });
 
 test('프롬프트·예시 자료 속 느낌표는 세지 않는다', () => {

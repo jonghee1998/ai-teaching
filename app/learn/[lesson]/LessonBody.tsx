@@ -6,7 +6,7 @@ import { isPracticeV2, type Lesson, type Level, type Practice } from '../../../l
 import { aiName, aiPlanUnverified, aiWithPlan, practiceTags } from '../../../lib/lesson-page';
 import { levelView, practiceView, type PracticeItem } from '../../../lib/lesson-view';
 import type { Profile, Providers } from '../../../lib/providers';
-import { practiceNoteReasons } from '../../../lib/practice-note';
+import { practiceNoteReasons, sharedPracticeUnverified } from '../../../lib/practice-note';
 import { UI_TEXT } from '../../../lib/ui-text';
 import { displayUnverified } from '../../../lib/unverified';
 import { QuizSection } from './QuizSection';
@@ -72,6 +72,8 @@ function AiPractice({ item, profile, providers }: { item: PracticeItem; profile:
 
 /** 새 형식 실습의 공통 단계·프롬프트(모든 AI에 한 번만) */
 function CommonSteps({ steps, prompt }: { steps: string[]; prompt?: string }) {
+  // 표시를 지우기 전에 원본에서 TODO를 확인해요(AI별 블록 안내는 공통 문자열을 보지 않아요).
+  const unverified = sharedPracticeUnverified(steps, prompt);
   const shown = steps.map(u).filter((x) => x !== '');
   const text = prompt ? u(prompt) : '';
   return (
@@ -84,6 +86,11 @@ function CommonSteps({ steps, prompt }: { steps: string[]; prompt?: string }) {
         </ol>
       ) : null}
       {text ? <CopyBlock text={text} label={t.promptLabel} /> : null}
+      {unverified ? (
+        <p className="pr-hint pr-unverified" data-unverified="content">
+          {t.unverifiedNote}
+        </p>
+      ) : null}
     </>
   );
 }
