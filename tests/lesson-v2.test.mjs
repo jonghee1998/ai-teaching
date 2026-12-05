@@ -199,10 +199,10 @@ test('실제 새 형식 레슨은 분량·금지 표현 검사를 통과한다(�
   for (const l of REAL.filter((x) => !isV2Lesson(x) && x.format === undefined)) assert.deepEqual(lessonStyleProblems(l), []);
 });
 
-// 형식 3으로 옮긴 장(4장·5장·6장은 2026-12-05 개편). 장마다 따로 옮기므로 번호 범위가 아니라 목록으로 봐요.
-const V3_MODULES = new Set([1, 2, 3, 4, 5, 6]);
+// 형식 3으로 옮긴 장(4장·5장·6장·9장은 2026-12-05 개편). 장마다 따로 옮기므로 번호 범위가 아니라 목록으로 봐요.
+const V3_MODULES = new Set([1, 2, 3, 4, 5, 6, 9]);
 
-test('형식 3은 장마다 옮겨요: 1~6장은 형식 3, 나머지 장 레슨은 아직 옛 형식이고 validateLesson을 그대로 통과한다', () => {
+test('형식 3은 장마다 옮겨요: 1~6장·9장은 형식 3, 나머지 장 레슨은 아직 옛 형식이고 validateLesson을 그대로 통과한다', () => {
   for (const l of REAL.filter((x) => V3_MODULES.has(x.module))) assert.equal(l.format, 3, `${l.id}: 옮긴 장은 형식 3`);
   const later = REAL.filter((l) => !V3_MODULES.has(l.module));
   assert.ok(later.length > 0);
