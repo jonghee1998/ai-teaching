@@ -9,6 +9,7 @@
 //  - 데스크톱(1024px 이상): 상단 바 '의견 보내기' 글자 버튼(.me .feedback)
 //  - 모바일 + 하단 탭 있는 화면(PageFrame: 홈·레슨): 하단 탭 옆 메뉴 버튼(BottomTabs .tab-feedback)
 //  - 모바일 + 하단 탭 없는 화면(계정·내 정보·약관·시작): 상단 바 아이콘 버튼(.fb-mobile, 접근 이름 '의견 보내기')
+//  - 본문 글자 버튼(빈·오류·저장 준비 중·소개, entry inline — 상단 바·하단 탭 진입점 수에 세지 않음)
 
 import { Fragment, createElement as h, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import type { FeedbackKind } from '../lib/feedback.ts';
@@ -34,7 +35,7 @@ export type FeedbackButtonProps = {
   kind?: FeedbackKind | null;
   context?: PageContext | null;
   /** 화면 검사가 진입점을 찾는 표시 */
-  entry: 'header' | 'header-mobile' | 'tabs' | 'lesson';
+  entry: 'header' | 'header-mobile' | 'tabs' | 'lesson' | 'inline';
 };
 
 export function FeedbackButton({ className, children, label, kind = null, context = null, entry }: FeedbackButtonProps) {
