@@ -58,5 +58,15 @@ export function sharedAiSheet(): AiSheetStore {
   return shared;
 }
 
+/**
+ * 저장 뒤 남은 진입점으로 포커스를 보내야 하는지.
+ * 저장을 기다리는 중(pending)이고, 시트가 닫혔고, 포커스가 아무 데도 없을 때(body·null)만 true예요.
+ * 시트가 닫힌 뒤 화면을 그릴 때마다(닫힘·저장값 변화) 다시 확인해요 — 저장값이 닫기보다 먼저 반영돼
+ * 연 버튼이 이미 사라졌어도, 닫힌 뒤 한 번 더 확인하니 포커스가 body에 남지 않아요.
+ */
+export function needsFallbackFocus(state: { pending: boolean; open: boolean; activeIsNowhere: boolean }): boolean {
+  return state.pending && !state.open && state.activeIsNowhere;
+}
+
 /** 서버 렌더·정적 HTML에서 쓰는 닫힌 상태 */
 export const AI_SHEET_CLOSED: AiSheetSnapshot = CLOSED;

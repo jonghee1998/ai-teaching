@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { AI_SHEET_CLOSED, sharedAiSheet } from '../lib/ai-sheet';
+import { AI_SHEET_CLOSED, needsFallbackFocus, sharedAiSheet } from '../lib/ai-sheet';
 import { returnFocus } from '../lib/focus-return';
 import { hasSettingsQuery, withoutSettingsQuery } from '../lib/learner-settings';
 import type { Providers } from '../lib/providers';
@@ -27,16 +27,16 @@ export function AiSheetHost({ providers, closeIcon, addIcon }: { providers: Prov
   const router = useRouter();
   const pathname = usePathname();
   const [announce, setAnnounce] = useState('');
-  // 저장 뒤 본문이 새 값으로 다시 그려질 때(주소의 ?level·?ai를 지운 뒤일 수도 있어요) 포커스가 사라졌으면
-  // 보이는 첫 진입점으로 보내요. 연 버튼이 남아 있으면 store.close()가 이미 그리로 돌려줬어요.
+  // 저장 뒤 시트가 닫혀 그려질 때, 그리고 본문이 새 값으로 다시 그려질 때(주소의 ?level·?ai를 지운 뒤일 수도 있어요)
+  // 포커스가 사라졌으면 보이는 첫 진입점으로 보내요. 연 버튼이 남아 있으면 store.close()가 이미 그리로 돌려줬어요.
+  // snap.open도 지켜봐요: save()가 저장값을 먼저 알리면 연 버튼이 닫기 전에 사라지고 저장값은 다시 바뀌지 않아요.
   const refocus = useRef(false);
   useEffect(() => {
-    if (!refocus.current) return;
     const active = document.activeElement;
-    if (active && active !== document.body) return;
+    if (!needsFallbackFocus({ pending: refocus.current, open: snap.open, activeIsNowhere: !active || active === document.body })) return;
     refocus.current = false;
     returnFocus([...document.querySelectorAll<HTMLElement>(ENTRY)]);
-  }, [settings.profile, settings.level]);
+  }, [settings.profile, settings.level, snap.open]);
 
   function close() {
     setAnnounce('');
@@ -45,8 +45,9 @@ export function AiSheetHost({ providers, closeIcon, addIcon }: { providers: Prov
   }
 
   function onSaved(result: 'server' | 'browser') {
-    store.close();
+    // 닫기 전에 표시해요 — 닫힘이 그려질 때 효과가 이 값을 읽어요.
     refocus.current = true;
+    store.close();
     setAnnounce(result === 'server' ? UI_TEXT.sheet.savedAccount : UI_TEXT.sheet.savedBrowser);
     const search = window.location.search;
     if (hasSettingsQuery(search)) {

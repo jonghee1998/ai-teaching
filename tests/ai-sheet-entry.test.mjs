@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AI_SHEET_ID, createAiSheetStore, sharedAiSheet } from '../lib/ai-sheet.ts';
+import { AI_SHEET_ID, createAiSheetStore, needsFallbackFocus, sharedAiSheet } from '../lib/ai-sheet.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
 import { ME_TEXT } from '../lib/me-account.ts';
 import { AiSheetButton } from '../components/AiSheetButton.ts';
@@ -53,6 +53,19 @@ test('시트 저장소: 열면 seq가 늘고, 닫으면 연 버튼으로 포커�
   off();
   assert.equal(sharedAiSheet(), sharedAiSheet(), '한 화면에 저장소 하나');
   assert.equal(AI_SHEET_ID, 'my-ai-sheet');
+});
+
+test('저장 뒤 포커스: 닫힌 뒤 포커스가 아무 데도 없을 때만 남은 진입점으로 보내요', () => {
+  // 저장값이 먼저 반영돼 연 버튼이 사라진 뒤(그때는 pending=false) 닫히면, 닫힘을 그릴 때 다시 확인해요.
+  assert.equal(needsFallbackFocus({ pending: false, open: true, activeIsNowhere: true }), false);
+  assert.equal(needsFallbackFocus({ pending: true, open: false, activeIsNowhere: true }), true);
+  assert.equal(needsFallbackFocus({ pending: true, open: true, activeIsNowhere: true }), false, '시트가 열려 있으면 기다려요');
+  assert.equal(needsFallbackFocus({ pending: true, open: false, activeIsNowhere: false }), false, '연 버튼에 돌아갔으면 그대로');
+  assert.equal(needsFallbackFocus({ pending: false, open: false, activeIsNowhere: true }), false);
+  // 호스트는 닫힘(snap.open)도 지켜보고, 닫기 전에 표시를 세워요.
+  const host = read('components/AiSheetHost.tsx').replace(/\/\/.*$/gm, '');
+  assert.match(host, /\}, \[settings\.profile, settings\.level, snap\.open\]\);/);
+  assert.match(host, /refocus\.current = true;\s*store\.close\(\);/);
 });
 
 test('시트 여는 버튼: 대화상자를 연다고 알리고, 진입점 표시가 붙어요', () => {
