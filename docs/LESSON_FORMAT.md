@@ -50,7 +50,7 @@
 - **AI별 차이 블록** `byAi.<AI>`: 그 AI에서만 다른 점만 쓴다 — `note`(앱 이름·기능 이름·요금제 차이 한 줄), `steps`(그 AI에서만 필요한 단계), `paidOnly`, `via`(`none`만). `prompt`·`check` 같은 다른 키는 오류(공통에 한 번 쓴다). 네 값이 모두 없는 빈 블록도 오류(차이가 없으면 블록을 두지 않는다).
 - `none.via`는 선택이다. 있으면 옛 형식과 같은 규칙(실제 AI 이름, via AI 블록이 `paidOnly`면 `none.paidOnly: true`). 가입 안내는 1장 첫 실습에만 둔다.
 - **`canDo`**(아래)에서 새 형식 실습의 `none`에 `via`가 없으면: `minPlan:'free'`이고 어느 AI 블록도 `paidOnly`가 아닐 때만 `true`.
-- **화면**: 공통 `steps`·`prompt`를 실습 칸에 한 번 그리고, 내 AI마다 차이 블록(`note`·`steps`)과 필요하면 `freeAlt`를 그린다. 차이 블록은 `lib/lesson-view.ts` `aiBlockOf`가 `AiBlock` 모양(`{ steps, note?, paidOnly?, via? }`, 공통 prompt는 넣지 않음)으로 바꿔 넘긴다.
+- **화면**(`app/learn/[lesson]/PracticeSectionView.ts`): 순서는 **내 AI마다 차이 블록(`note`·`steps`, 필요하면 `freeAlt`) → 공통 `steps` → 공통 `prompt` → 확인할 것**. AI별 준비(가입·기능 고르기)를 먼저 보여 줘야 위에서 아래로 따라 할 때 계정을 만들기 전에 프롬프트를 보내지 않는다. 공통 단계·프롬프트는 AI 수와 관계없이 한 번만 그린다(`tests/practice-section.test.mjs`가 렌더해 순서·횟수를 확인). 차이 블록은 `lib/lesson-view.ts` `aiBlockOf`가 `AiBlock` 모양(`{ steps, note?, paidOnly?, via? }`, 공통 prompt는 넣지 않음)으로 바꿔 넘긴다.
 
 ### 새 형식 분량·금지 표현 검사
 `lib/lesson-style.ts` `lessonStyleProblems(lesson)` — `format: 2` 레슨만 검사하고 옛 형식이면 빈 배열. `tests/lesson-v2.test.mjs`가 실제 새 형식 레슨 전부에 오류 0건을 요구한다.

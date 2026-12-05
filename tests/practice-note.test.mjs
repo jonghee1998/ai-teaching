@@ -91,9 +91,5 @@ test('새 형식 공통 단계·프롬프트의 TODO는 지우기 전에 잡아 
   assert.equal(sharedPracticeUnverified(['열어요.'], '줄여 줘 ' + T), true);
   // AI별 차이 블록이 비면 AI 블록 안내는 붙지 않아요 → 공통 칸이 따로 확인해야 해요
   assert.deepEqual(practiceNoteReasons({ block: { steps: [] } }, false), []);
-  const body = readFileSync(new URL('../app/learn/[lesson]/LessonBody.tsx', import.meta.url), 'utf8');
-  const common = body.slice(body.indexOf('function CommonSteps'), body.indexOf('function PracticeSection'));
-  assert.ok(common.includes('sharedPracticeUnverified(steps, prompt)'), 'CommonSteps가 원본 문자열로 TODO를 확인');
-  assert.ok(common.indexOf('sharedPracticeUnverified') < common.indexOf('steps.map(u)'), 'TODO 확인이 표시 지우기보다 먼저');
-  assert.match(common, /pr-unverified[\s\S]*t\.unverifiedNote/);
+  // 실제 렌더 순서·표시 횟수는 tests/practice-section.test.mjs가 PracticeSectionView를 그려 확인해요.
 });
