@@ -108,8 +108,8 @@ test('도식·AI별 블록이 없는 새 형식: AI 제목만 있는 블록 뒤 
   assert.ok(!html.includes('<ol class="steps"></ol>'));
 });
 
-// 1~9장은 형식 3으로 옮겨서 아직 옛 형식인 10-1로 봐요
-const OLD = JSON.parse(readFileSync(new URL('../content/lessons/10/10-1.json', import.meta.url), 'utf8'));
+// 1~10장을 모두 형식 3으로 옮겨 실제 옛 형식 레슨이 없어졌어요. 옛 형식 화면·검사 경로는 옮기기 전 10-1을 떠 둔 픽스처로 봐요.
+const OLD = JSON.parse(readFileSync(new URL('./fixtures/legacy-lesson-10-1.json', import.meta.url), 'utf8'));
 const OLD_P = OLD.byLevel.beginner.practice;
 
 test('옛 형식(실제 레슨): 고른 AI 블록 하나에 자기 프롬프트가 있고 공통 칸은 없어요', () => {

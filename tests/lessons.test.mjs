@@ -67,7 +67,18 @@ test('필수 레슨이 모두 있다', () => {
 });
 
 /** 옛 형식 레슨(format 없음). 새 형식(format 2)은 도식·AI별 블록이 선택이라 아래 두 검사에서 빠지고 tests/lesson-v2.test.mjs가 봐요. */
-const LEGACY = LESSONS.filter((l) => l.data.format === undefined);
+const LEGACY_REAL = LESSONS.filter((l) => l.data.format === undefined);
+// 1~10장을 모두 형식 3으로 옮겨 실제 옛 형식 레슨이 없어졌어요. 옛 형식 화면·검사 경로는 옮기기 전 10-1을 떠 둔 픽스처로 봐요.
+const LEGACY_FIXTURE_REL = 'tests/fixtures/legacy-lesson-10-1.json';
+const LEGACY = [
+  ...LEGACY_REAL,
+  { path: join(ROOT, LEGACY_FIXTURE_REL), rel: LEGACY_FIXTURE_REL, data: JSON.parse(readFileSync(join(ROOT, LEGACY_FIXTURE_REL), 'utf8')) },
+];
+
+test('실제 레슨은 모두 형식 3이라 옛 형식 레슨이 없다(옛 형식 경로는 픽스처로 검사)', () => {
+  assert.deepEqual(LEGACY_REAL.map((l) => l.rel), []);
+  assert.equal(LEGACY.at(-1).data.format, undefined);
+});
 
 test('옛 형식 레슨에는 도식(diagram)이 있고 노드가 2개 이상이다', () => {
   for (const l of LEGACY) {
