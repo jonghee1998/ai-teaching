@@ -45,6 +45,7 @@ import {
   homeFlows,
   expectedNewsIds,
   updateFlows,
+  changesNewestFirst,
   homeMatches,
   sheetPlacement,
   documentWidth,
@@ -238,22 +239,27 @@ async function probeOverflowCheck(page, size) {
 
 // 수준별 본문이 보이는지: 옛·새 형식은 그 수준 lede(p.lede)가, 형식 3은 그 수준 소제목·용어 풀이가 보이고
 // 다른 수준에만 있는 글은 안 보여야 해요(checks.mjs levelSignals).
+// 형식 3은 main 전체가 아니라 본문 요소만 봐요: 소제목은 `.lv3 .v3-sec` 제목, 용어 풀이는 `.lv3 .v3-terms`.
+// main에는 모바일 용어사전(같은 풀이 문장이 들어 있음)도 있어 main 전체로 보면 수준과 상관없이 걸려요.
 async function levelShows(page, signal) {
   const lede = signal?.lede === undefined ? null : normalizeText(signal.lede);
-  const show = (signal?.show ?? []).map(normalizeText);
-  const hide = (signal?.hide ?? []).map(normalizeText);
+  const sections = signal?.sections ?? { show: [], hide: [] };
+  const terms = signal?.terms ?? { show: [], hide: [] };
+  const norm = (o) => ({ show: o.show.map(normalizeText), hide: o.hide.map(normalizeText) });
   try {
     await page.waitForFunction(
-      ([l, s, h]) => {
-        if (l !== null && ![...document.querySelectorAll('p.lede')].some((el) => el.textContent.replace(/\s+/g, ' ').trim() === l && el.offsetParent !== null))
-          return false;
-        if (s.length === 0 && h.length === 0) return l !== null;
-        const main = document.querySelector('main');
-        if (!main) return false;
-        const text = main.innerText.replace(/\s+/g, ' ');
-        return s.every((w) => text.includes(w)) && h.every((w) => !text.includes(w));
+      ([l, sec, trm]) => {
+        const flat = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+        const seen = (el) => el.offsetParent !== null;
+        if (l !== null) return [...document.querySelectorAll('p.lede')].some((el) => flat(el) === l && seen(el));
+        const root = document.querySelector('main .lv3');
+        if (!root) return false;
+        const titles = [...root.querySelectorAll('.v3-sec h2')].filter(seen).map(flat);
+        const plains = [...root.querySelectorAll('.v3-terms li')].filter(seen).map(flat);
+        const ok = (list, want) => want.show.every((w) => list.some((x) => x.includes(w))) && want.hide.every((w) => !list.some((x) => x.includes(w)));
+        return ok(titles, sec) && ok(plains, trm);
       },
-      [lede, show, hide],
+      [lede, norm(sections), norm(terms)],
       { timeout: WAIT_MS },
     );
     return true;
@@ -930,8 +936,13 @@ async function checkUpdateFlows(browser, base, size, updateShots) {
           /* 아래에서 실패로 잡혀요 */
         }
         check(shown === flow.expect.notice, `${label}: 표시 '${flow.expect.notice}' (화면 '${shown}')`);
-        const items = await page.locator('.upd-review li').count();
-        check(items >= 1 && items <= 3, `${label}: 바뀐 점 요약 1~3줄 (${items}줄)`);
+        // 요약 1~3줄 제한은 변경 항목(.upd-change)마다예요. 여러 변경은 최신순이에요(docs/LESSON_FORMAT.md 'updates 표시 규칙').
+        const changes = await page.$$eval('.upd-review .upd-change', (els) =>
+          els.map((el) => ({ date: el.querySelector('time')?.getAttribute('datetime') ?? '', lines: el.querySelectorAll('li').length })),
+        );
+        check(changes.length >= 1, `${label}: 바뀐 점 항목 1개 이상 (${changes.length}개)`);
+        for (const c of changes) check(c.lines >= 1 && c.lines <= 3, `${label}: ${c.date} 바뀐 점 요약 1~3줄 (${c.lines}줄)`);
+        check(changesNewestFirst(changes.map((c) => c.date)), `${label}: 바뀐 점 최신순 (${changes.map((c) => c.date).join(', ')})`);
       }
       const text = await page.evaluate(() => document.body.innerText);
       check(!text.includes('TODO'), `${label}: 화면 글자에 TODO 없음`);

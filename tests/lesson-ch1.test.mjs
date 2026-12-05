@@ -48,19 +48,43 @@ function exemplarBlock() {
   return doc.slice(from, end + endMark.length);
 }
 
-// 문단 나누기(파일에서는 4문장 덩어리를 문단 둘로 나눔)는 줄바꿈만 다르므로 공백을 하나로 모아 비교해요.
-const squash = (s) => s.replace(/\s+/g, ' ').trim();
+/**
+ * 본보기 줄과 파일 줄을 글자 그대로 맞춰 봐요. 허용하는 차이는 하나뿐이에요:
+ * 본보기의 4문장 문단 한 줄을 파일은 문단 둘로 나눠 두므로, 연속한 본문 문단 줄을 공백 하나로 이어 붙여 본보기 줄과 같으면 돼요.
+ * 문장 안 공백·문장부호·빈 줄·목록 기호는 그대로 비교해요(공백을 모으지 않아요).
+ * 같지 않으면 처음 어긋난 본보기 줄을 돌려줘요(같으면 null).
+ */
+function exemplarMismatch(exemplar, file) {
+  const want = exemplar.split('\n');
+  const got = file.split('\n');
+  const prose = (x) => x !== '' && !/^(\*\*|- |\d+\. )/.test(x);
+  let j = 0;
+  for (const line of want) {
+    if (j >= got.length) return line;
+    let joined = got[j++];
+    while (joined !== line && prose(line) && prose(joined) && j < got.length && prose(got[j]) && line.startsWith(`${joined} `)) {
+      joined = `${joined} ${got[j++]}`;
+    }
+    if (joined !== line) return line;
+  }
+  return j === got.length ? null : `(파일에 남은 줄) ${got[j]}`;
+}
+
+test('본보기 비교는 문단 나누기만 허용하고 공백·문장부호 차이는 잡는다', () => {
+  const ex = '**제목**\n가요. 나요.\n\n- 목록';
+  assert.equal(exemplarMismatch(ex, '**제목**\n가요.\n나요.\n\n- 목록'), null);
+  assert.equal(exemplarMismatch(ex, ex), null);
+  assert.notEqual(exemplarMismatch(ex, '**제목**\n가요.  나요.\n\n- 목록'), null, '문장 안 공백 두 칸');
+  assert.notEqual(exemplarMismatch(ex, '**제목**\n가요, 나요.\n\n- 목록'), null, '문장부호');
+  assert.notEqual(exemplarMismatch(ex, '**제목**\n가요. 나요.\n- 목록'), null, '빈 줄 빠짐');
+  assert.notEqual(exemplarMismatch(ex, '**제목**\n가요. 나요.\n\n- 목록\n- 더'), null, '줄이 더 있음');
+  assert.notEqual(exemplarMismatch(ex, '**제목** 가요. 나요.\n\n- 목록'), null, '제목 줄은 잇지 않아요');
+});
 
 test('1-1 초보 본문은 확정 본보기와 글자 그대로 같다', () => {
   const l = lessonOf('1-1');
   assert.equal(l.title, 'AI에게 파일 주기');
-  assert.equal(squash(asExemplar(l, 'beginner')), squash(exemplarBlock()));
-  // 줄 단위로도: 본보기의 모든 줄(문단)이 파일 문장 그대로 들어 있어요.
-  const text = asExemplar(l, 'beginner');
-  for (const line of exemplarBlock().split('\n').filter((x) => x.trim())) {
-    // 4문장 덩어리 한 줄은 파일에서 문단 둘이라 공백만 다를 수 있어요.
-    assert.ok(squash(text).includes(squash(line)), `본보기 줄이 없음: ${line}`);
-  }
+  assert.equal(exemplarMismatch(exemplarBlock(), asExemplar(l, 'beginner')), null);
 });
 
 test('1-1 수준별 차이: 왕초보는 서버·PDF 풀이 한 줄씩, 보통·숙련자는 조금 더 소제목 하나, 본문은 같다', () => {

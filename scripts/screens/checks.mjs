@@ -256,15 +256,18 @@ export function expectedLedes(lesson) {
 }
 
 /**
- * 수준을 바꿨을 때 화면에서 확인할 글. { lede?, show: [], hide: [] }
- * - 옛·새 형식: 그 수준 explain[0]이 p.lede로 보여요(lede).
- * - 형식 3(format 3): lede가 없어요. 그 수준에 보이는 소제목 제목과 (왕초보) 용어 풀이가 본문(main)에 보이고(show),
- *   다른 수준에만 있는 소제목('조금 더')·용어 풀이는 보이지 않아요(hide). 보통·숙련자처럼 차이가 없는 수준은 같은 값이에요.
+ * 수준을 바꿨을 때 화면에서 확인할 글.
+ * - 옛·새 형식: { lede } — 그 수준 explain[0]이 p.lede로 보여요.
+ * - 형식 3(format 3): lede가 없어요. { sections: {show, hide}, terms: {show, hide} }
+ *   sections는 본문 소제목(.lv3 .v3-sec 제목): 그 수준에 보이는 소제목은 show, 다른 수준에만 있는 소제목('조금 더')은 hide.
+ *   terms는 본문 용어 풀이(.lv3 .v3-terms): 왕초보만 show, 나머지 수준은 hide.
+ *   용어사전(모바일에서 본문 안에 보임)에도 같은 풀이 문장이 있을 수 있어 main 전체가 아니라 이 두 본문 요소만 봐요.
+ *   보통·숙련자처럼 차이가 없는 수준은 같은 값이에요.
  */
 export function levelSignals(lesson) {
   if (lesson.format !== 3) {
     const ledes = expectedLedes(lesson);
-    return Object.fromEntries(LEVEL_KEYS.map((lv) => [lv, { lede: ledes[lv], show: [], hide: [] }]));
+    return Object.fromEntries(LEVEL_KEYS.map((lv) => [lv, { lede: ledes[lv] }]));
   }
   const sections = Array.isArray(lesson.sections) ? lesson.sections : [];
   const visible = (s, lv) => !Array.isArray(s.levels) || s.levels.includes(lv);
@@ -274,11 +277,20 @@ export function levelSignals(lesson) {
       const mine = sections.filter((s) => visible(s, lv));
       const others = sections.filter((s) => !visible(s, lv));
       const terms = plains(mine);
-      const show = [...mine.map((s) => s.title), ...(lv === 'beginner0' ? terms : [])];
-      const hide = [...others.map((s) => s.title), ...(lv === 'beginner0' ? [] : terms)];
-      return [lv, { show, hide }];
+      return [
+        lv,
+        {
+          sections: { show: mine.map((s) => s.title), hide: others.map((s) => s.title) },
+          terms: lv === 'beginner0' ? { show: terms, hide: [] } : { show: [], hide: terms },
+        },
+      ];
     }),
   );
+}
+
+/** '다시 보기 권장'의 바뀐 점 항목 날짜(YYYY-MM-DD)가 최신순(같은 날은 허용)인지 */
+export function changesNewestFirst(dates) {
+  return Array.isArray(dates) && dates.every((d, i) => i === 0 || d <= dates[i - 1]);
 }
 
 /** 화면에 보이는 글자와 비교하기 위해 공백을 하나로 줄여요. */
