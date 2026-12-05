@@ -32,11 +32,13 @@ export function lessonCatalog(): LessonCatalog {
       const lesson = JSON.parse(readFileSync(join(dir, d.name, f), 'utf8')) as {
         id?: unknown;
         byLevel?: Partial<Record<Level, { quiz?: unknown[] }>>;
+        /** 형식 3: 모든 수준이 같은 체크 문제를 써요 */
+        quiz?: unknown[];
       };
       if (typeof lesson.id !== 'string') continue;
       const counts = {} as Record<Level, number>;
       for (const level of LEVELS) {
-        const quiz = lesson.byLevel?.[level]?.quiz;
+        const quiz = Array.isArray(lesson.quiz) ? lesson.quiz : lesson.byLevel?.[level]?.quiz;
         const now = Array.isArray(quiz) ? quiz.length : 0;
         counts[level] = Math.max(now, PAST_QUIZ_COUNTS[lesson.id]?.[level] ?? 0);
       }

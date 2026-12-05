@@ -38,9 +38,9 @@ export const OG_IMAGE = {
   alt: `${SITE_NAME} — ${SITE_DESCRIPTION}`,
 };
 
-/** 레슨 설명: 3줄 요약 첫 줄('TODO(확인 필요)' 표시는 지워요) */
-export function lessonDescription(lesson: { summary: string[] }): string {
-  const first = lesson.summary[0];
+/** 레슨 설명: 3줄 요약 첫 줄, 형식 3은 '왜 중요한가요' 첫 문단('TODO(확인 필요)' 표시는 지워요) */
+export function lessonDescription(lesson: { summary?: string[]; why?: string[] }): string {
+  const first = lesson.summary?.[0] ?? lesson.why?.[0];
   return first ? displayUnverified(first).text : SITE_DESCRIPTION;
 }
 
