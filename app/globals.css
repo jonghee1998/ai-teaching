@@ -157,6 +157,45 @@ button {
   color: var(--sub);
   white-space: nowrap;
 }
+/* 위쪽 바 '내 AI' 알약(AiPill). 데스크톱(1024px 이상)에만 보여요 — 1023px 이하에서는 숨겨요. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pill);
+  padding: 5px 10px 5px 8px;
+  color: var(--ink);
+  font: 600 13.5px/1.4 var(--bf);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.pill:hover {
+  border-color: var(--spot);
+}
+.pill i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ai-dot);
+}
+.pill i.empty {
+  background: var(--faint);
+}
+.pill svg {
+  width: 14px;
+  height: 14px;
+  color: var(--sub);
+}
+.pill-txt {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.me .pill {
+  flex-shrink: 0;
+}
 .textbtn {
   background: none;
   border: 0;
@@ -801,8 +840,11 @@ button.feedback {
       font-size: 16px;
     }
   }
-  /* 위쪽 바에는 '내 AI' 버튼이 없어요(레슨 실습 칸 위·/me에서 시트를 열어요). */
+  /* 모바일 위쪽 바에는 '내 AI' 알약·'바꾸기'를 숨겨요(레슨 실습 칸 위·/me에서 시트를 열어요). 데스크톱에는 보여요. */
   .chap,
+  .me .label,
+  .me .pill,
+  .me .textbtn.change,
   .me .sep,
   .me .feedback,
   .site-nav {

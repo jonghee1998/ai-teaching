@@ -67,17 +67,28 @@ const px = (body, prop) => {
   return m ? Number(m[1]) : null;
 };
 
-// ---------- (a) 위쪽 바에 '내 AI' 알약·'바꾸기' 없음 ----------
+// ---------- (a) 위쪽 바 '내 AI' 알약·'바꾸기': 데스크톱에는 있고, 모바일(1023px 이하)에서는 숨김 ----------
 
-test("위쪽 바: '내 AI' 알약·'바꾸기'·'내 AI' 라벨이 없고, 시트는 보이는 버튼 없는 AiSheetHost만 그린다", () => {
+test("위쪽 바: 데스크톱에는 '내 AI' 라벨·알약·'바꾸기'가 있고, 1023px 이하에서는 CSS로 숨겨요", () => {
   const header = read('components/SiteHeader.tsx');
-  assert.doesNotMatch(header, /AiPill|MyAiControl|className="pill"|textbtn change|t\.change|t\.myAi/);
+  assert.match(header, /<span className="label">\{t\.myAi\}<\/span>/);
+  assert.match(header, /<MyAiControl providers=\{providers\} caret=\{<PillCaret \/>\} \/>/);
+  assert.match(header, /<AiPill caret=\{<PillCaret \/>\} \/>\s*<AiChangeButton \/>/, '정적 HTML fallback은 미선택 알약');
   assert.match(header, /<Suspense fallback=\{null\}>\s*<AiSheetHost /);
-  assert.ok(!fs.existsSync('components/AiPill.tsx') && !fs.existsSync('components/MyAiControl.tsx'), '알약 컴포넌트는 지웠어요');
-  assert.equal(UI_TEXT.header.change, undefined);
-  assert.equal(UI_TEXT.header.myAiOpen, undefined);
-  // 알약·'바꾸기' 전용 CSS도 남지 않아요.
-  assert.ok(!rulesFor(css, '.pill').length && !rulesFor(css, '.me .textbtn.change').length && !rulesFor(css, '.me .label').length);
+  assert.ok(fs.existsSync('components/AiPill.ts') && fs.existsSync('components/MyAiControl.tsx'));
+  assert.equal(UI_TEXT.header.change, '바꾸기');
+  assert.equal(UI_TEXT.header.myAiOpen, '내 AI 바꾸기');
+  assert.equal(UI_TEXT.header.myAi, '내 AI');
+  // 데스크톱 기본 규칙에 알약 모양이 있고, 모바일에서는 알약·'바꾸기'·라벨을 숨겨요.
+  assert.ok(rulesFor(desktopCss(), '.pill').some((b) => /display:\s*inline-flex/.test(b)));
+  const mobile = mobileCss();
+  for (const sel of ['.me .pill', '.me .textbtn.change', '.me .label']) {
+    assert.ok(rulesFor(mobile, sel).some((b) => /display:\s*none/.test(b)), `${sel} 모바일에서 숨김`);
+  }
+  // 데스크톱 기본 규칙에서는 숨기지 않아요.
+  for (const sel of ['.me .pill', '.me .textbtn.change', '.me .label', '.pill']) {
+    assert.ok(!rulesFor(desktopCss(), sel).some((b) => /display:\s*none/.test(b)), `${sel} 데스크톱에서 보임`);
+  }
 });
 
 // ---------- (b) 계정 아이콘 ----------

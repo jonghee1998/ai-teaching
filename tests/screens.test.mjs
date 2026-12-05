@@ -360,8 +360,20 @@ test('위쪽 바 넘침 판정: scrollWidth ≤ clientWidth, 항목은 화면 �
   assert.ok(headerOverflowProblems([{ sel: '.me', scrollWidth: NaN, clientWidth: NaN }], inside, 390).length > 0);
   assert.deepEqual(HEADER_BOXES, ['header.mast', 'header.mast .mast-in', 'header.mast .me']);
   for (const sel of ['a.who-icon', 'a.admin-link', '[data-feedback-entry]', '.brand']) assert.ok(HEADER_ITEMS.includes(sel));
-  // 위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요.
-  for (const sel of ['.pill', '.change']) assert.ok(!HEADER_ITEMS.includes(sel));
+  // 데스크톱 위쪽 바의 '내 AI' 알약·'바꾸기'도 화면 안이어야 해요(모바일에서는 숨겨 폭 0이라 넘침에 안 걸려요).
+  for (const sel of ['button.pill', 'button.change']) assert.ok(HEADER_ITEMS.includes(sel));
+});
+
+test("run.mjs: 위쪽 바 '내 AI' 알약·'바꾸기'는 데스크톱(1024px 이상)에 보이고 모바일에 안 보이는지, 데스크톱에서 알약으로 같은 시트가 열리는지 본다", () => {
+  const src = read('scripts/screens/run.mjs');
+  assert.match(src, /async function checkHeaderAiPill\(page, label\)/);
+  assert.match(src, /const desktop = \(page\.viewportSize\(\)\?\.width \?\? 0\) >= 1024;/);
+  assert.match(src, /header\.mast button\.pill:visible/);
+  assert.match(src, /header\.mast button\.change:visible/);
+  // 위쪽 바 상태 검사(두 크기·모든 상태), 시작 흐름, 내 AI 시트 흐름에서 불러요.
+  assert.ok((src.match(/await checkHeaderAiPill\(page, label\);/g) ?? []).length >= 3);
+  assert.match(src, /await pill\.click\(\);[\s\S]*?\[role="dialog"\]#my-ai-sheet'\)\.count\(\)/);
+  assert.doesNotMatch(src, /위쪽 바에 '내 AI' 알약·'바꾸기' 없음/);
 });
 
 test('run.mjs: 위쪽 바 상태 검사 연결, 장수가 8장이 아니거나 넘치면 실패로 센다', () => {

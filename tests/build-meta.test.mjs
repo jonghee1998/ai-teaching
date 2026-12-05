@@ -89,12 +89,16 @@ test('공유 그림: 1200×630 PNG로 미리 만들어져 있어요', { skip }, 
   assert.equal(png.readUInt32BE(20), 630);
 });
 
-test("위쪽 바 HTML: '내 AI' 알약·'바꾸기'가 없고, 레슨 정적 HTML의 실습 칸 위에 '고르기' 한 줄", { skip }, () => {
+test("위쪽 바 HTML: '내 AI' 라벨·미선택 알약·'바꾸기'(데스크톱용, 모바일은 CSS로 숨김)가 있고, 레슨 정적 HTML의 실습 칸 위에 '고르기' 한 줄", { skip }, () => {
   for (const p of ['index.html', 'learn/1-1.html', 'privacy.html']) {
     const html = readApp(p);
     const header = html.match(/<header class="mast">[\s\S]*?<\/header>/)?.[0] ?? '';
     assert.ok(header, `${p}에 위쪽 바`);
-    assert.doesNotMatch(header, /class="pill"|textbtn change|>바꾸기<|>내 AI</, `${p} 위쪽 바에 알약·'바꾸기' 없음`);
+    // 정적 HTML은 미선택 알약(Suspense fallback이나 서버 스냅샷) — 시트는 그리지 않아요(AiSheetHost가 열릴 때만 그려요).
+    assert.match(header, /<span class="label">내 AI<\/span>/, `${p} 위쪽 바에 '내 AI' 라벨`);
+    assert.match(header, /<button type="button" class="pill" aria-haspopup="dialog"(?: aria-expanded="false")? aria-label="내 AI 바꾸기: 아직 안 골랐어요"/, `${p} 위쪽 바에 알약`);
+    assert.match(header, /<button type="button" class="textbtn change" aria-haspopup="dialog"(?: aria-expanded="false")? aria-label="내 AI 구성과 수준을 바꿔요">바꾸기<\/button>/, `${p} 위쪽 바에 '바꾸기'`);
+    assert.doesNotMatch(header, /role="dialog"/, `${p} 위쪽 바 정적 HTML에 시트 없음`);
     assert.match(header, /class="brand"/);
   }
   // 정적 HTML(Suspense fallback)은 AI 미선택 — 실습 칸 위 '아직 쓰는 AI를 안 골랐어요 · 고르기'

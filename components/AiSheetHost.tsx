@@ -11,8 +11,8 @@ import { UI_TEXT } from '../lib/ui-text';
 import { AiSheet } from './AiSheet';
 import { useLearnerSettings } from './useLearnerSettings';
 
-// '내 AI' 시트를 그리는 곳(상단 바에 하나, 반드시 <Suspense> 안 — 훅이 주소 쿼리를 읽어요). 위쪽 바에 보이는 버튼은 없어요.
-// 진입점 버튼(AiSheetButton: 레슨 실습 칸 위·/me)이 같은 저장소(lib/ai-sheet.ts)로 열면 여기서 body에 그려요
+// '내 AI' 시트를 그리는 곳(상단 바에 하나, 반드시 <Suspense> 안 — 훅이 주소 쿼리를 읽어요). 호스트 자체는 버튼을 그리지 않아요.
+// 데스크톱 위쪽 바 알약·'바꾸기'(AiPill·MyAiControl)와 진입점 버튼(AiSheetButton: 레슨 실습 칸 위·/me)이 같은 저장소(lib/ai-sheet.ts)로 열면 여기서 body에 그려요
 // (.mast의 backdrop-filter가 fixed 위치의 기준이 되지 않게).
 // 저장하면 저장값이 곧바로 본문에 반영되고, 주소에 ?level·?ai가 있었으면 router.replace로 지워요
 // (그래야 새로 고쳐도 저장값이 보이고, KeepQueryLink가 다음 레슨에 옛 쿼리를 넘기지 않아요).
