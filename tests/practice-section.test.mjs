@@ -12,6 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { PracticeSectionView } from '../app/learn/[lesson]/PracticeSectionView.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
 import { displayUnverified } from '../lib/unverified.ts';
+import { v3Practice } from '../lib/lesson-view.ts';
 import { bareV2, goodV2 } from './helpers/lesson-v2.mjs';
 
 const PROVIDERS = JSON.parse(readFileSync(new URL('../content/providers.json', import.meta.url), 'utf8'));
@@ -187,14 +188,36 @@ test('1장 레슨: 같은 프롬프트가 레슨 어디에도 두 번 이상 나
   let checked = 0;
   for (const f of files) {
     const lesson = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
-    for (const [lv, c] of Object.entries(lesson.byLevel)) {
-      const p = c.practice;
+    // 형식 3(1장)은 공통 본문·실습 하나: 실습 밖 글은 알게 되는 것·왜 중요한가요·소제목(모든 수준 것을 합침)·실수·체크
+    const views =
+      lesson.format === 3
+        ? [
+            [
+              'all',
+              v3Practice(lesson.practice),
+              [
+                ...lesson.learn,
+                ...lesson.why,
+                ...lesson.sections.flatMap((x) => [x.title, ...x.paragraphs, ...(x.terms ?? []).map((t) => t.plain)]),
+                ...lesson.mistakes.flatMap((m) => [m.title, m.body]),
+                ...lesson.quiz.flatMap((q) => [q.q, ...q.choices, q.why]),
+              ],
+            ],
+          ]
+        : Object.entries(lesson.byLevel).map(([lv, c]) => [
+            lv,
+            c.practice,
+            [...lesson.summary, ...c.explain, c.misconception, ...c.quiz.flatMap((q) => [q.q, ...q.choices, q.why])],
+          ]);
+    for (const [lv, p, texts] of views) {
+      // 단계 안에 따옴표로 쓴 프롬프트("…라고 보내요")도 세요.
+      const quoted = (p.steps ?? []).flatMap((st) => [...st.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
       const prompts = new Set(
-        [p.prompt, ...Object.values(p.byAi ?? {}).map((b) => b?.prompt)]
+        [p.prompt, ...quoted, ...Object.values(p.byAi ?? {}).map((b) => b?.prompt)]
           .filter((x) => typeof x === 'string' && x.trim() !== '')
           .map((x) => displayUnverified(x).text),
       );
-      const outside = escapeHtml([...lesson.summary, ...c.explain, c.misconception, ...c.quiz.flatMap((q) => [q.q, ...q.choices, q.why])].join('\n'));
+      const outside = escapeHtml(texts.join('\n'));
       for (const profile of profiles) {
         for (const picked of [null, 'gemini']) {
           const html = render(p, profile, { picked }) + outside;

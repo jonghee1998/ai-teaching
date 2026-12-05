@@ -157,7 +157,7 @@ test('문제 수를 줄이기 전 1-1 퀴즈(2/3)를 진도·설정과 함께 �
   assert.equal(g.status, 200);
   const { readFileSync } = await import('node:fs');
   const lesson = JSON.parse(readFileSync(new URL('../../content/lessons/1/1-1.json', import.meta.url), 'utf8'));
-  assert.ok(lesson.byLevel.beginner.quiz.length < 3, '지금 1-1은 3문제보다 적음');
+  assert.ok(lesson.quiz.length < 3, '지금 1-1은 3문제보다 적음(형식 3, 모든 수준 공통)');
 
   const survey = surveyProfile();
   const old = { clientId: randomUUID(), lessonId: L1, level: 'beginner', correct: 2, total: 3, at: ago(2) };

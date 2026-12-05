@@ -32,6 +32,7 @@ import {
   documentWidth,
   expectedDirection,
   expectedLedes,
+  levelSignals,
   hasHorizontalScroll,
   isLoggedOutMe,
   isLoginRedirect,
@@ -95,11 +96,39 @@ test('run.mjs: 넘침은 window.innerWidth가 아니라 viewportSize 폭과 비�
   assert.match(OVERFLOW_PROBE.fit, /width:100%/);
 });
 
-test('expectedLedes는 수준별 explain[0]을 고른다(레슨 1-3 실제 파일)', () => {
-  const lesson = JSON.parse(read('content/lessons/1/1-3.json'));
+test('expectedLedes·levelSignals: 옛 형식(3-1)은 수준별 explain[0]을 lede로 고른다', () => {
+  const lesson = JSON.parse(read('content/lessons/3/3-1.json'));
   const ledes = expectedLedes(lesson);
-  for (const lv of LEVEL_KEYS) assert.equal(ledes[lv], lesson.byLevel[lv].explain[0]);
+  const sig = levelSignals(lesson);
+  for (const lv of LEVEL_KEYS) {
+    assert.equal(ledes[lv], lesson.byLevel[lv].explain[0]);
+    assert.deepEqual(sig[lv], { lede: ledes[lv], show: [], hide: [] });
+  }
   assert.equal(new Set(Object.values(ledes)).size, 4, '네 수준 문구가 서로 달라야 수준 전환을 확인할 수 있어요');
+});
+
+test('levelSignals: 형식 3(레슨 1-3 실제 파일)은 lede 없이 수준별 소제목·용어 풀이로 수준 전환을 확인한다', () => {
+  const lesson = JSON.parse(read('content/lessons/1/1-3.json'));
+  assert.equal(lesson.format, 3);
+  const sig = levelSignals(lesson);
+  const more = lesson.sections.find((x) => Array.isArray(x.levels));
+  const plains = lesson.sections.flatMap((x) => (x.terms ?? []).map((t) => t.plain));
+  assert.ok(more && plains.length > 0, '1-3에는 \'조금 더\' 소제목과 왕초보 용어 풀이가 있어요');
+  for (const lv of LEVEL_KEYS) {
+    assert.equal(sig[lv].lede, undefined, `${lv}: 형식 3에는 lede가 없어요`);
+    // 보이는 글과 숨는 글이 겹치지 않아요
+    assert.ok(sig[lv].show.every((w) => !sig[lv].hide.includes(w)), lv);
+  }
+  // 왕초보만 용어 풀이, 보통·숙련자만 '조금 더'
+  for (const p of plains) {
+    assert.ok(sig.beginner0.show.includes(p));
+    for (const lv of ['beginner', 'intermediate', 'advanced']) assert.ok(sig[lv].hide.includes(p), lv);
+  }
+  for (const lv of ['beginner0', 'beginner']) assert.ok(sig[lv].hide.includes(more.title), lv);
+  for (const lv of ['intermediate', 'advanced']) assert.ok(sig[lv].show.includes(more.title), lv);
+  // 시트 흐름(advanced → beginner)과 왕초보·초보 전환을 서로 가를 수 있어요
+  assert.notDeepEqual(sig.advanced, sig.beginner);
+  assert.notDeepEqual(sig.beginner0, sig.beginner);
 });
 
 test('normalizeText는 공백을 하나로 줄인다', () => {

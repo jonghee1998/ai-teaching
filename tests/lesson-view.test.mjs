@@ -16,6 +16,7 @@ import {
   LEVEL_OPTIONS,
   UNSURE_LEVEL,
   AI_OPTIONS,
+  v3Practice,
 } from '../lib/lesson-view.ts';
 
 const root = new URL('../content/', import.meta.url);
@@ -30,6 +31,11 @@ for (const dir of readdirSync(new URL('lessons/', root))) {
   }
 }
 
+/** 수준별 실습: 형식 3(1장)은 공통 practice 하나를 화면처럼 v3Practice로 넘기고, 옛·새 형식은 byLevel */
+const practiceOf = (lesson, lv) => (lesson.format === 3 ? v3Practice(lesson.practice) : lesson.byLevel[lv].practice);
+/** 수준마다 따로 쓴 레슨(옛·새 형식). 형식 3은 levelView를 쓰지 않아요(tests/lesson-v3.test.mjs). */
+const CLASSIC = LESSONS.filter((l) => l.format !== 3);
+
 test('content: 레슨 13개, 커리큘럼 모듈 10개', () => {
   assert.ok(LESSONS.length >= 13, `레슨 ${LESSONS.length}개`);
   assert.equal(CURRICULUM.length, 10);
@@ -37,7 +43,8 @@ test('content: 레슨 13개, 커리큘럼 모듈 10개', () => {
 
 test('levelView: 13개 레슨 × 4수준에서 lede·body가 수준끼리 서로 다르다', () => {
   const problems = [];
-  for (const lesson of LESSONS) {
+  assert.ok(CLASSIC.length >= 13);
+  for (const lesson of CLASSIC) {
     const views = LEVELS.map((lv) => [lv, levelView(lesson, lv)]);
     for (const [lv, v] of views) {
       const c = lesson.byLevel[lv];
@@ -108,7 +115,7 @@ test('formatAiQuery ↔ parseAiQuery 왕복', () => {
 
 test('practiceView: profile이 null이면 빈 목록', () => {
   for (const lesson of LESSONS) {
-    assert.deepEqual(practiceView(lesson.byLevel.beginner0.practice, null, PROVIDERS), []);
+    assert.deepEqual(practiceView(practiceOf(lesson, 'beginner0'), null, PROVIDERS), []);
   }
 });
 
@@ -125,7 +132,7 @@ test('practiceView: practiceAis 순서·canDo 결과와 일치(실제 레슨 + �
   // 실제 레슨이 새 형식으로 옮겨 가도 같은 경로로 검사해요. 픽스처는 도식·AI별 블록이 없는 새 형식도 포함해요.
   for (const lesson of [...LESSONS, goodV2(), bareV2()]) {
     for (const lv of LEVELS) {
-      const practice = lesson.byLevel[lv].practice;
+      const practice = practiceOf(lesson, lv);
       for (const q of queries) {
         const profile = parseAiQuery(q, PROVIDERS);
         const items = practiceView(practice, profile, PROVIDERS);
@@ -153,7 +160,7 @@ test('practiceView: practiceAis 순서·canDo 결과와 일치(실제 레슨 + �
 });
 
 test('practiceView: 무료 요금제 + minPlan paid면 freeAlt 포함, 유료면 없음', () => {
-  const base = LESSONS[0].byLevel.beginner0.practice;
+  const base = practiceOf(LESSONS[0], 'beginner0');
   const paid = { ...JSON.parse(JSON.stringify(base)), minPlan: 'paid', freeAlt: '가짜 무료 대안' };
   const items = practiceView(paid, parseAiQuery('claude:pro,chatgpt:free', PROVIDERS), PROVIDERS);
   assert.deepEqual(
@@ -172,13 +179,13 @@ test('practiceView: 무료 요금제 + minPlan paid면 freeAlt 포함, 유료면
 });
 
 test('practiceChoice: 실제 AI 하나 → 그 AI, 탭 없음', () => {
-  const p = LESSONS[0].byLevel.beginner.practice;
+  const p = practiceOf(LESSONS[0], 'beginner');
   const c = practiceChoice(p, parseAiQuery('claude:free', PROVIDERS), PROVIDERS, 'chatgpt');
   assert.deepEqual([c.tabs, c.item.ai, c.noAi], [[], 'claude', false]);
 });
 
 test('practiceChoice: 실제 AI 둘 이상 → 탭(고른 순서), picked가 목록에 있으면 그것, 없으면 처음 고른 AI', () => {
-  const p = LESSONS[0].byLevel.beginner.practice;
+  const p = practiceOf(LESSONS[0], 'beginner');
   const profile = parseAiQuery('gemini:free,chatgpt:free', PROVIDERS);
   assert.deepEqual(practiceChoice(p, profile, PROVIDERS).tabs, ['gemini', 'chatgpt']);
   assert.equal(practiceChoice(p, profile, PROVIDERS, null).item.ai, 'gemini');
@@ -188,7 +195,7 @@ test('practiceChoice: 실제 AI 둘 이상 → 탭(고른 순서), picked가 목
 });
 
 test('practiceChoice: 미선택·안 써봄 → 안 써봄 블록 하나(via), 요금제 판정은 고른 AI 기준', () => {
-  const base = LESSONS[0].byLevel.beginner0.practice;
+  const base = practiceOf(LESSONS[0], 'beginner0');
   for (const [profile, noAi] of [[null, true], [parseAiQuery('none', PROVIDERS), false]]) {
     const c = practiceChoice(base, profile, PROVIDERS, 'chatgpt');
     assert.deepEqual([c.tabs, c.item.ai, c.noAi], [[], 'none', noAi]);

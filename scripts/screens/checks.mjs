@@ -250,9 +250,35 @@ export function levelPath(lessonId, level, ai = 'chatgpt:free') {
   return `/learn/${lessonId}?level=${level}&ai=${ai}`;
 }
 
-/** 레슨 데이터에서 수준별 explain[0](화면의 lede) */
+/** 레슨 데이터에서 수준별 explain[0](화면의 lede). 형식 3에는 lede가 없어 빈 글이에요(levelSignals를 써요). */
 export function expectedLedes(lesson) {
   return Object.fromEntries(LEVEL_KEYS.map((lv) => [lv, lesson.byLevel?.[lv]?.explain?.[0] ?? '']));
+}
+
+/**
+ * 수준을 바꿨을 때 화면에서 확인할 글. { lede?, show: [], hide: [] }
+ * - 옛·새 형식: 그 수준 explain[0]이 p.lede로 보여요(lede).
+ * - 형식 3(format 3): lede가 없어요. 그 수준에 보이는 소제목 제목과 (왕초보) 용어 풀이가 본문(main)에 보이고(show),
+ *   다른 수준에만 있는 소제목('조금 더')·용어 풀이는 보이지 않아요(hide). 보통·숙련자처럼 차이가 없는 수준은 같은 값이에요.
+ */
+export function levelSignals(lesson) {
+  if (lesson.format !== 3) {
+    const ledes = expectedLedes(lesson);
+    return Object.fromEntries(LEVEL_KEYS.map((lv) => [lv, { lede: ledes[lv], show: [], hide: [] }]));
+  }
+  const sections = Array.isArray(lesson.sections) ? lesson.sections : [];
+  const visible = (s, lv) => !Array.isArray(s.levels) || s.levels.includes(lv);
+  const plains = (list) => list.flatMap((s) => (Array.isArray(s.terms) ? s.terms.map((t) => t.plain) : []));
+  return Object.fromEntries(
+    LEVEL_KEYS.map((lv) => {
+      const mine = sections.filter((s) => visible(s, lv));
+      const others = sections.filter((s) => !visible(s, lv));
+      const terms = plains(mine);
+      const show = [...mine.map((s) => s.title), ...(lv === 'beginner0' ? terms : [])];
+      const hide = [...others.map((s) => s.title), ...(lv === 'beginner0' ? [] : terms)];
+      return [lv, { show, hide }];
+    }),
+  );
 }
 
 /** 화면에 보이는 글자와 비교하기 위해 공백을 하나로 줄여요. */

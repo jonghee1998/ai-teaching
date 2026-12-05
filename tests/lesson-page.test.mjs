@@ -15,7 +15,7 @@ import {
   sortLessonIds,
   withQuery,
 } from '../lib/lesson-page.ts';
-import { parseAiQuery, practiceView } from '../lib/lesson-view.ts';
+import { parseAiQuery, practiceView, v3Practice } from '../lib/lesson-view.ts';
 import { UI_TEXT, quizCountText, quizScoreText } from '../lib/ui-text.ts';
 
 const root = new URL('../', import.meta.url);
@@ -137,7 +137,8 @@ test('withQuery: level·ai만 그대로 붙이고 나머지는 버림', () => {
 
 test('practiceView로 고른 블록: AI 미선택이면 비고(/start 안내), 고르면 고른 순서', () => {
   const lesson = JSON.parse(read('content/lessons/1/1-3.json'));
-  const pr = lesson.byLevel.beginner0.practice;
+  // 1-3은 형식 3: 실습은 모든 수준 공통이고 화면에는 v3Practice로 넘겨요.
+  const pr = v3Practice(lesson.practice);
   assert.deepEqual(practiceView(pr, null, PROVIDERS), []);
   const items = practiceView(pr, parseAiQuery('gemini:free,chatgpt:plus', PROVIDERS), PROVIDERS);
   assert.deepEqual(items.map((i) => i.ai), ['gemini', 'chatgpt']);

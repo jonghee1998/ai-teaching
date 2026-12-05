@@ -50,7 +50,7 @@ import {
   documentWidth,
   expectedDirection,
   expectedPracticeBlocks,
-  expectedLedes,
+  levelSignals,
   hasHorizontalScroll,
   isLoggedOutMe,
   isLoginRedirect,
@@ -236,12 +236,24 @@ async function probeOverflowCheck(page, size) {
   check(!hasHorizontalScroll(fit.doc, fit.viewport), `${size.name} 시험: 맞는 칸은 넘침 아님 (문서 ${fit.doc}px, 화면 ${fit.viewport}px)`);
 }
 
-async function ledeShows(page, text) {
-  const want = normalizeText(text);
+// 수준별 본문이 보이는지: 옛·새 형식은 그 수준 lede(p.lede)가, 형식 3은 그 수준 소제목·용어 풀이가 보이고
+// 다른 수준에만 있는 글은 안 보여야 해요(checks.mjs levelSignals).
+async function levelShows(page, signal) {
+  const lede = signal?.lede === undefined ? null : normalizeText(signal.lede);
+  const show = (signal?.show ?? []).map(normalizeText);
+  const hide = (signal?.hide ?? []).map(normalizeText);
   try {
     await page.waitForFunction(
-      (w) => [...document.querySelectorAll('p.lede')].some((el) => el.textContent.replace(/\s+/g, ' ').trim() === w && el.offsetParent !== null),
-      want,
+      ([l, s, h]) => {
+        if (l !== null && ![...document.querySelectorAll('p.lede')].some((el) => el.textContent.replace(/\s+/g, ' ').trim() === l && el.offsetParent !== null))
+          return false;
+        if (s.length === 0 && h.length === 0) return l !== null;
+        const main = document.querySelector('main');
+        if (!main) return false;
+        const text = main.innerText.replace(/\s+/g, ' ');
+        return s.every((w) => text.includes(w)) && h.every((w) => !text.includes(w));
+      },
+      [lede, show, hide],
       { timeout: WAIT_MS },
     );
     return true;
@@ -516,18 +528,18 @@ async function checkPracticeTabs(page, label, names) {
 }
 
 async function checkLesson13(page, base, label, sizeName) {
-  const ledes = expectedLedes(readLesson('1-3'));
-  check(await ledeShows(page, ledes.beginner), `${label}: beginner explain[0] 보임`);
+  const ledes = levelSignals(readLesson('1-3'));
+  check(await levelShows(page, ledes.beginner), `${label}: beginner 본문 보임`);
   await checkDiagram(page, label, sizeName);
   for (const lv of LEVEL_KEYS) {
     await page.goto(base + levelPath('1-3', lv));
-    check(await ledeShows(page, ledes[lv]), `${label}: ?level=${lv} → ${lv} explain[0] 보임`);
+    check(await levelShows(page, ledes[lv]), `${label}: ?level=${lv} → ${lv} 본문(형식 3은 그 수준 소제목·용어 풀이) 보임`);
   }
 }
 
 async function checkLesson31(page, label, sizeName) {
-  const ledes = expectedLedes(readLesson('3-1'));
-  check(await ledeShows(page, ledes.advanced), `${label}: advanced explain[0] 보임`);
+  const ledes = levelSignals(readLesson('3-1'));
+  check(await levelShows(page, ledes.advanced), `${label}: advanced explain[0] 보임`);
   const claude = page.locator('section.practice .pr-ai h3', { hasText: 'Claude' }).first();
   let seen = false;
   try {
@@ -652,7 +664,7 @@ async function checkSheetFlow(context, base, size, sheetShots) {
   const label = `${size.name} 내 AI 시트`;
   console.log(`\n${label}`);
   const page = await context.newPage();
-  const ledes = expectedLedes(readLesson(f.lesson));
+  const ledes = levelSignals(readLesson(f.lesson));
   const active = () => page.evaluate(() => {
     const el = document.activeElement;
     return el
@@ -664,7 +676,7 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await page.goto(base + f.from, { waitUntil: 'networkidle' });
     await page.evaluate(() => localStorage.removeItem('ait:profile'));
     await page.reload({ waitUntil: 'networkidle' });
-    check(await ledeShows(page, ledes[f.startLevel]), `${label}: 공유 쿼리(${f.startLevel}) 본문 보임`);
+    check(await levelShows(page, ledes[f.startLevel]), `${label}: 공유 쿼리(${f.startLevel}) 본문 보임`);
 
     // 위쪽 바에는 알약·'바꾸기'가 없고, 실습 칸 위 '지금 Claude Pro 기준이에요 · 바꾸기'로 열어요(두 크기 같음).
     check((await page.locator('header.mast button.pill, header.mast button.change').count()) === 0, `${label}: 위쪽 바에 '내 AI' 알약·'바꾸기' 없음`);
@@ -713,7 +725,7 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await dialog.waitFor({ state: 'detached', timeout: WAIT_MS });
     await page.waitForURL((u) => !u.searchParams.has('level') && !u.searchParams.has('ai'), { timeout: WAIT_MS });
     check(true, `${label}: 저장 뒤 주소에서 level·ai가 빠짐 (${page.url().replace(base, '')})`);
-    check(await ledeShows(page, ledes[f.saveLevel]), `${label}: 저장한 수준(${f.saveLevel}) 본문이 바로 보임`);
+    check(await levelShows(page, ledes[f.saveLevel]), `${label}: 저장한 수준(${f.saveLevel}) 본문이 바로 보임`);
     const basisIds = () => page.locator('section.practice .pr-basis').evaluateAll((els) => els.map((el) => el.getAttribute('data-practice-basis')));
     const ids = await basisIds();
     check(ids.includes(f.add) && !ids.includes(f.remove), `${label}: 실습 칸 기준 한 줄에 저장한 AI (${ids.join(', ')})`);
@@ -727,13 +739,13 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     check(nextHref === f.next, `${label}: 다음 레슨 링크에 옛 쿼리 없음 (${nextHref})`);
 
     await page.reload({ waitUntil: 'networkidle' });
-    check(await ledeShows(page, ledes[f.saveLevel]), `${label}: 새로 고쳐도 저장한 수준 유지`);
+    check(await levelShows(page, ledes[f.saveLevel]), `${label}: 새로 고쳐도 저장한 수준 유지`);
     const idsAfter = await basisIds();
     check(idsAfter.includes(f.add) && !idsAfter.includes(f.remove), `${label}: 새로 고쳐도 기준 한 줄 유지 (${idsAfter.join(', ')})`);
 
     // 공유 링크가 저장값보다 먼저: 쿼리로 열면 쿼리 값
     await page.goto(base + f.from, { waitUntil: 'networkidle' });
-    check(await ledeShows(page, ledes[f.startLevel]), `${label}: 저장값이 있어도 공유 쿼리가 먼저`);
+    check(await levelShows(page, ledes[f.startLevel]), `${label}: 저장값이 있어도 공유 쿼리가 먼저`);
   } catch (err) {
     fail(`${label}: 확인 실패 (${err?.message ?? err})`);
   } finally {
@@ -768,7 +780,7 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     );
     const local = await page2.evaluate(() => localStorage.getItem('ait:profile'));
     check(local === null, `${label2}: 브라우저에는 쓰지 않음`);
-    check(await ledeShows(page2, ledes.intermediate), `${label2}: 저장한 수준 본문이 바로 보임`);
+    check(await levelShows(page2, ledes.intermediate), `${label2}: 저장한 수준 본문이 바로 보임`);
     check(errors.length === 0, `${label2}: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
   } catch (err) {
     fail(`${label2}: 확인 실패 (${err?.message ?? err})`);
@@ -1470,14 +1482,14 @@ async function checkAllLessons(page, base, sizeName) {
     fail(msg);
   };
   for (const lesson of allLessons()) {
-    const ledes = expectedLedes(lesson);
+    const ledes = levelSignals(lesson);
     for (const lv of LEVEL_KEYS) {
       for (const q of queries) {
         total++;
         const label = `${sizeName} ${lesson.id} ${lv} ai=${q}`;
         await page.goto(base + levelPath(lesson.id, lv, q), { waitUntil: 'networkidle' });
-        if (!(await ledeShows(page, ledes[lv]))) {
-          report(`${label}: explain[0]이 안 보여요`);
+        if (!(await levelShows(page, ledes[lv]))) {
+          report(`${label}: 수준 본문(explain[0] 또는 형식 3 소제목)이 안 보여요`);
           continue;
         }
         const picked = await page.evaluate(() => {
@@ -1607,7 +1619,7 @@ async function main() {
         if (p.practiceTabs) await page.locator('section.practice .pr-pick').first().waitFor({ state: 'visible', timeout: WAIT_MS }).catch(() => {});
         if (p.lesson === '1-3') {
           // 스크린샷은 지시한 주소(beginner) 상태로 먼저 찍고, 그다음 네 수준을 바꿔 가며 확인해요.
-          await ledeShows(page, expectedLedes(readLesson('1-3')).beginner);
+          await levelShows(page, levelSignals(readLesson('1-3')).beginner);
         }
         const file = join(OUT, shotName(size.name, p.slug));
         await page.screenshot({ path: file, fullPage: true });
