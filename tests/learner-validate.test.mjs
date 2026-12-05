@@ -65,7 +65,8 @@ test('퀴즈: 문제 수를 줄인 레슨의 예전 결과(1-1 total 3)는 결�
   const { readFileSync } = await import('node:fs');
   const lesson = JSON.parse(readFileSync(new URL('../content/lessons/1/1-1.json', import.meta.url), 'utf8'));
   for (const level of ['beginner0', 'beginner', 'intermediate', 'advanced']) {
-    assert.ok(lesson.byLevel[level].quiz.length < 3, `${level}: 지금은 3문제보다 적음`);
+    // 1-1은 형식 3이라 체크(quiz)가 모든 수준 공통이에요.
+    assert.ok(lesson.quiz.length < 3, `${level}: 지금은 3문제보다 적음`);
     assert.equal(catalog.get('1-1')[level], 3, `${level}: 상한은 예전 수 3`);
     const old = { clientId: uuid(2), lessonId: '1-1', level, correct: 2, total: 3, at: '2026-01-01T00:00:00Z' };
     assert.equal(checkQuizResult(old, catalog, NOW).ok, true, level);
