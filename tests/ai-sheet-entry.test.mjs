@@ -1,4 +1,4 @@
-// '내 AI' 시트 진입점: 위쪽 바에서 알약·'바꾸기'를 빼고, 레슨 실습 칸 위 한 줄과 /me '내 AI 구성' 칸에서 같은 시트를 열어요.
+// '내 AI' 시트 진입점: 데스크톱 위쪽 바 알약·'바꾸기'(모바일에서는 숨김), 레슨 실습 칸 위 한 줄, /me '내 AI 구성' 칸이 같은 시트를 열어요.
 // 홈 첫 화면은 아직 AI를 안 골랐으면 '시작하기' 아래에 쓰는 AI를 설문에서 고른다는 한 줄을 더해요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,6 +9,7 @@ import { AI_SHEET_ID, createAiSheetStore, needsFallbackFocus, sharedAiSheet } fr
 import { UI_TEXT } from '../lib/ui-text.ts';
 import { ME_TEXT } from '../lib/me-account.ts';
 import { AiSheetButton } from '../components/AiSheetButton.ts';
+import { AiChangeButton, AiPill } from '../components/AiPill.ts';
 import { PracticeBasis, practiceBasisLine } from '../components/PracticeBasis.ts';
 import { MeAiConfigView } from '../components/MeAiConfigView.ts';
 
@@ -21,16 +22,50 @@ const OPENER = (entry, text) => new RegExp(`<button type="button" class="[^"]*" 
 
 // ---------- 위쪽 바 ----------
 
-test("위쪽 바(SiteHeader)에는 '내 AI' 알약·'바꾸기'가 없고, 사이트 이름·의견·계정(관리)만 남아요", () => {
+test("위쪽 바(SiteHeader): 사이트 이름·'내 AI' 알약·'바꾸기'(데스크톱)·의견·계정(관리), 시트는 AiSheetHost 하나", () => {
   const header = read('components/SiteHeader.tsx');
-  assert.doesNotMatch(header, /AiPill|MyAiControl|PillCaret|className="pill"|textbtn change|className="label"/);
-  // 보이는 항목: 사이트 이름 링크, 의견(HeaderFeedback), 계정·관리(AccountLink). 시트 호스트는 버튼을 그리지 않아요.
   assert.match(header, /<Link className="brand"/);
+  assert.match(header, /<MyAiControl /);
   assert.match(header, /<HeaderFeedback /);
   assert.match(header, /<AccountLink/);
-  assert.match(header, /<AiSheetHost /);
+  assert.equal(header.match(/<AiSheetHost /g)?.length, 1, '시트 호스트는 하나');
+  assert.doesNotMatch(header, /<AiSheet /, '위쪽 바가 시트를 따로 그리지 않아요');
   const host = read('components/AiSheetHost.tsx').replace(/\/\/.*$/gm, '');
   assert.doesNotMatch(host, /<button|AiSheetButton|className="pill"/, '호스트는 버튼을 그리지 않아요');
+  // 알약·'바꾸기'는 시트를 따로 만들지 않고 같은 저장소로 열어요.
+  for (const f of ['components/MyAiControl.tsx', 'components/AiPill.ts']) {
+    const src = read(f).replace(/\/\/.*$/gm, '');
+    assert.doesNotMatch(src, /createPortal|<AiSheet\b|import \{[^}]*\bAiSheet\b[^}]*\} from '\.\/AiSheet'/, `${f}는 시트를 그리지 않아요`);
+  }
+});
+
+test("위쪽 바 알약·'바꾸기': 누르면 같은 '내 AI' 시트(공유 저장소)가 열리고, 닫으면 누른 버튼으로 포커스", () => {
+  const store = sharedAiSheet();
+  store.close(false);
+  for (const el of [AiPill({ caret: null }), AiChangeButton({})]) {
+    assert.equal(el.props['aria-haspopup'], 'dialog');
+    const btn = { focused: 0, focus() { this.focused++; } };
+    const before = store.getSnapshot().seq;
+    el.props.onClick({ currentTarget: btn });
+    assert.deepEqual(store.getSnapshot(), { open: true, seq: before + 1 }, '같은 저장소로 열려요');
+    store.close();
+    assert.equal(store.getSnapshot().open, false);
+    assert.equal(btn.focused, 1, '닫으면 누른 버튼으로 포커스');
+  }
+});
+
+test("위쪽 바 알약 모양: 미선택은 '아직 안 골랐어요', 고르면 AI 이름, '바꾸기'는 접근 이름이 따로 있어요", () => {
+  const t = UI_TEXT.header;
+  const empty = render(createElement(AiPill, { caret: null }));
+  assert.match(empty, /^<button type="button" class="pill" aria-haspopup="dialog"/);
+  assert.match(empty, new RegExp(`aria-label="${t.myAiOpen}: ${t.myAiEmpty}"`));
+  assert.match(empty, /<i class="empty"><\/i><span class="pill-txt">아직 안 골랐어요<\/span>/);
+  assert.doesNotMatch(empty, /data-ai-sheet-entry/);
+  const picked = render(createElement(AiPill, { label: 'ChatGPT Plus', full: 'ChatGPT Plus', caret: null, expanded: true, controls: AI_SHEET_ID }));
+  assert.match(picked, /aria-expanded="true" aria-controls="my-ai-sheet" aria-label="내 AI 바꾸기: ChatGPT Plus"/);
+  assert.match(picked, /<i><\/i><span class="pill-txt">ChatGPT Plus<\/span>/);
+  const change = render(createElement(AiChangeButton, {}));
+  assert.equal(change, `<button type="button" class="textbtn change" aria-haspopup="dialog" aria-label="${t.changeLabel}">${t.change}</button>`);
 });
 
 // ---------- 시트 저장소 ----------

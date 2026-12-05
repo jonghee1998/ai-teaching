@@ -314,6 +314,18 @@ async function fakeAccountProgress(page, progress = {}) {
   return posts;
 }
 
+// 위쪽 바 '내 AI' 알약·'바꾸기': 데스크톱(1024px 이상)에는 하나씩 보이고, 모바일(1023px 이하)에서는 보이지 않아요(CSS로 숨김).
+async function checkHeaderAiPill(page, label) {
+  const desktop = (page.viewportSize()?.width ?? 0) >= 1024;
+  const want = desktop ? 1 : 0;
+  const pills = await page.locator('header.mast button.pill:visible').count();
+  const changes = await page.locator('header.mast button.change:visible').count();
+  check(
+    pills === want && changes === want,
+    `${label}: 위쪽 바 '내 AI' 알약·'바꾸기' ${desktop ? '보임' : '안 보임'} (알약 ${pills}, 바꾸기 ${changes})`,
+  );
+}
+
 async function checkStartFlow(page, base, label) {
   const puts = await fakeLoggedInProfile(page);
   await page.goto(base + '/start', { waitUntil: 'networkidle' });
@@ -387,8 +399,8 @@ async function checkStartFlow(page, base, label) {
   // Gemini 무료는 요금제가 확인됐고 1-1 실습 본문에 TODO가 없어 안내가 붙지 않아요.
   check(!!gem && gem.count === 0, `${label}: Gemini 무료 블록 안내 없음 (${gem?.count}, '${gem?.reasons}')`);
   await page.evaluate(() => localStorage.removeItem('ait:practice-ai'));
-  // 위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요(실습 칸 위 한 줄·탭이 그 역할).
-  check((await page.locator('header.mast button.pill, header.mast button.change').count()) === 0, `${label}: 위쪽 바에 '내 AI' 알약·'바꾸기' 없음`);
+  // 위쪽 바 '내 AI' 알약·'바꾸기'는 데스크톱에만 보여요(실습 칸 위 한 줄·탭은 두 크기 모두).
+  await checkHeaderAiPill(page, label);
 }
 
 // 로그인 전(profile GET 401)이면 설문 결과가 이 브라우저('ait:profile')에 저장되는지 확인해요.
@@ -666,8 +678,23 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await page.reload({ waitUntil: 'networkidle' });
     check(await ledeShows(page, ledes[f.startLevel]), `${label}: 공유 쿼리(${f.startLevel}) 본문 보임`);
 
-    // 위쪽 바에는 알약·'바꾸기'가 없고, 실습 칸 위 '지금 Claude Pro 기준이에요 · 바꾸기'로 열어요(두 크기 같음).
-    check((await page.locator('header.mast button.pill, header.mast button.change').count()) === 0, `${label}: 위쪽 바에 '내 AI' 알약·'바꾸기' 없음`);
+    // 위쪽 바 알약·'바꾸기'는 데스크톱에만 보여요. 데스크톱이면 알약을 눌러 같은 시트(#my-ai-sheet 하나)가 열리고,
+    // Esc로 닫으면 알약으로 포커스가 돌아오는지 봐요. 아래 흐름은 두 크기 모두 실습 칸 위 '지금 Claude Pro 기준이에요 · 바꾸기'로 열어요.
+    await checkHeaderAiPill(page, label);
+    if (size.name === 'desktop') {
+      const pill = page.locator('header.mast button.pill');
+      const pillName = (await pill.getAttribute('aria-label')) ?? '';
+      check(pillName.includes('Claude Pro'), `${label}: 알약 접근 이름에 고른 AI (${pillName})`);
+      await pill.click();
+      await dialog.waitFor({ state: 'visible', timeout: WAIT_MS });
+      const sheets = await page.locator('[role="dialog"]#my-ai-sheet').count();
+      check(sheets === 1, `${label}: 알약을 누르면 같은 '내 AI' 시트 하나가 열림 (${sheets}개)`);
+      check((await pill.getAttribute('aria-expanded')) === 'true', `${label}: 열린 동안 알약 aria-expanded=true`);
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached', timeout: WAIT_MS });
+      const pillBack = await active();
+      check(pillBack?.cls === 'pill', `${label}: Esc로 닫으면 알약으로 포커스 복귀 (${pillBack?.cls})`);
+    }
     const basis = page.locator(`section.practice .pr-basis[data-practice-basis="${f.remove}"]`);
     const basisText = ((await basis.textContent()) ?? '').replace(/\s+/g, ' ').trim();
     check(basisText.includes('Claude Pro 기준이에요') && basisText.includes('바꾸기'), `${label}: 실습 칸 위 기준 한 줄 (${basisText})`);
@@ -1284,8 +1311,8 @@ async function checkHeaderStates(browser, base, size, shots) {
         check(shown && (e.account === 'login' || (accountText ?? '').includes(name)), `${label}: 계정 표시 ${e.account === 'login' ? "'로그인'" : `'${name}'`} 보임 (${accountText})`);
         const admins = await page.locator('header.mast a.admin-link:visible').count();
         check(admins === (e.admin ? 1 : 0), `${label}: '관리' 링크 ${e.admin ? '보임' : '없음'} (${admins}개)`);
-        // 위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요(모든 상태·두 크기).
-        check((await page.locator('header.mast button.pill, header.mast button.change').count()) === 0, `${label}: 위쪽 바에 '내 AI' 알약·'바꾸기' 없음`);
+        // 위쪽 바 '내 AI' 알약·'바꾸기': 데스크톱(1280)에는 보이고, 모바일(390)에는 보이지 않아요(모든 상태).
+        await checkHeaderAiPill(page, label);
         // 고른 AI는 레슨 실습 칸 위에 보여요: AI가 하나(또는 미선택)면 기준 한 줄(.pr-basis),
         // 둘 이상이면 실습은 하나만 하므로 그 자리에 'AI 고르기' 탭(.pr-pick)이 나와요(run #123, PracticeSectionView).
         if (path.startsWith('/learn/')) {
