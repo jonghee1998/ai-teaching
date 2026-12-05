@@ -1,6 +1,7 @@
 // '내 AI' 시트 열고 닫기(순수 TypeScript — JSX·DOM 없음). 모든 진입점이 같은 저장소를 써요.
-// 진입점: 레슨 실습 칸 위 '바꾸기'·'고르기'(components/PracticeAiBasis), /me '내 AI 구성' 칸 '바꾸기'.
-// 시트는 상단 바의 AiSheetHost(클라이언트, Suspense)가 한 번만 그려요. 위쪽 바에는 '내 AI' 버튼이 없어요.
+// 진입점: 데스크톱 위쪽 바 '내 AI' 알약·'바꾸기'(components/AiPill.ts, 모바일에서는 숨김),
+// 레슨 실습 칸 위 '바꾸기'·'고르기'(components/PracticeAiBasis), /me '내 AI 구성' 칸 '바꾸기'.
+// 시트는 상단 바의 AiSheetHost(클라이언트, Suspense)가 한 번만 그려요.
 // 닫으면 연 버튼으로 포커스를 돌려줘요(사라졌거나 건너뛰기 링크면 아무 데도 보내지 않아요 — lib/focus-return.ts).
 
 import { returnFocus, type FocusCandidate } from './focus-return.ts';
