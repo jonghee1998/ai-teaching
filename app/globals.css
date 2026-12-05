@@ -88,6 +88,9 @@ button {
 
 /* '본문으로 바로 가요': 키보드로 Tab을 눌렀을 때(:focus-visible)만 보여요.
    터치·마우스·페이지 로드·시트 닫기 뒤의 포커스(:focus만)로는 나오지 않아요.
+   iOS Safari는 페이지 로드·뒤로 가기(bfcache)·프로그램 포커스에도 :focus-visible을 줄 수 있어서,
+   보이는 규칙은 마우스·트랙패드가 있는 기기((hover: hover) and (pointer: fine)) 안에만 둬요.
+   터치 기기에서는 포커스를 받아도 화면 밖에 그대로 있어요(display:none이 아니라 스크린리더로는 닿아요).
    보일 때는 위쪽 바 가운데에 겹치는 작은 칩이라 사이트 이름(왼쪽)을 덮지 않아요. */
 .skip {
   position: absolute;
@@ -102,8 +105,10 @@ button {
   padding: 4px 12px;
   font: 600 13px/1.4 var(--hf);
 }
-.skip:focus-visible {
-  top: 8px;
+@media (hover: hover) and (pointer: fine) {
+  .skip:focus-visible {
+    top: 8px;
+  }
 }
 
 /* ── 상단 머리 ── */

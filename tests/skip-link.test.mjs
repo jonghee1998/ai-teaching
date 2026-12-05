@@ -1,5 +1,6 @@
 // 건너뛰기 링크('본문으로 바로 가요', .skip)와 시트 닫기 뒤 포커스 복귀.
 // - CSS: 키보드 포커스(:focus-visible)에서만 보이고, :focus만으로는 보이지 않아요. 보일 때는 위쪽 바 가운데의 작은 칩.
+//   보이는 규칙은 (hover: hover) and (pointer: fine) 안에만 있어 터치 기기에서는 포커스를 받아도 화면 밖이에요.
 // - 포커스 복귀: 시트를 닫으면 연 버튼으로 돌아가고, 건너뛰기 링크로는 절대 가지 않아요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,6 +43,60 @@ test('CSS: .skip은 :focus-visible에서만 보이고, :focus만으로는 보이
   // :focus-within·:active 같은 다른 상태로도 보이지 않아요.
   const others = rules.filter(([sel]) => sel !== '.skip' && !/\.skip:focus-visible\b/.test(sel));
   assert.deepEqual(others, [], '.skip 규칙은 기본과 :focus-visible 두 개뿐');
+});
+
+/** 선택자에 .skip이 들어간 규칙마다 감싸는 at-rule 머리(@media …) 목록 [선택자, [머리…]] */
+function skipRuleContexts() {
+  const out = [];
+  const stack = [];
+  for (const m of css.matchAll(/([^{}]*)\{|\}/g)) {
+    if (m[0] === '}') {
+      stack.pop();
+      continue;
+    }
+    const head = m[1].trim();
+    if (!head.startsWith('@') && /\.skip\b/.test(head)) out.push([head, stack.filter((h) => h.startsWith('@'))]);
+    stack.push(head);
+  }
+  return out;
+}
+
+test('CSS: .skip이 보이는 규칙은 (hover: hover) and (pointer: fine) 안의 :focus-visible에만 있어요', () => {
+  const ctx = skipRuleContexts();
+  const visible = ctx.filter(([sel]) => /\.skip:focus-visible\b/.test(sel));
+  assert.equal(visible.length, 1, '.skip:focus-visible 규칙이 하나');
+  const media = visible[0][1].map((h) => h.replace(/\s+/g, ' '));
+  assert.deepEqual(media, ['@media (hover: hover) and (pointer: fine)'], '마우스·트랙패드 기기 미디어 쿼리 안에만 있어요');
+  // 기본 .skip은 미디어 쿼리 밖이라 터치 기기(pointer: coarse)에서도 화면 밖에 있어요.
+  const base = ctx.filter(([sel]) => sel === '.skip');
+  assert.equal(base.length, 1);
+  assert.deepEqual(base[0][1], [], '기본 규칙은 미디어 쿼리 밖');
+  // 그 밖에 .skip을 건드리는 규칙(다른 미디어 쿼리 포함)은 없어요.
+  assert.equal(ctx.length, 2, '.skip 규칙은 기본과 보이는 규칙 두 개뿐');
+  // 스크린리더 접근 유지: display:none·visibility:hidden으로 숨기지 않아요.
+  for (const [, body] of skipRules()) assert.doesNotMatch(body, /display:\s*none|visibility:\s*hidden/);
+});
+
+test('코드: 건너뛰기 링크나 첫 링크에 포커스를 주는 곳이 없어요', () => {
+  const files = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(tsx?|mjs|js)$/.test(e.name)) files.push(p);
+    }
+  };
+  for (const d of ['app', 'components', 'lib']) walk(d);
+  assert.ok(files.length > 0);
+  for (const f of files) {
+    const code = read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    for (const line of code.split('\n')) {
+      if (/\.focus\(/.test(line)) {
+        assert.doesNotMatch(line, /skip|#main|querySelector(All)?\(\s*['"`]a['"`]|\.links\b/, `${f}: ${line.trim()}`);
+      }
+      if (/className="skip"/.test(line)) assert.doesNotMatch(line, /autoFocus/, f);
+    }
+  }
 });
 
 test('CSS: 보일 때도 사이트 이름(왼쪽)을 덮지 않게 위쪽 바 가운데에 겹치는 작은 칩이에요', () => {
