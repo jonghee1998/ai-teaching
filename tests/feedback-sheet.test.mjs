@@ -336,8 +336,8 @@ test('하단 탭: 4칸 모두 아이콘+글자, 의견 보내기도 같은 모�
   }
   // 화면 이동 3칸: 지금 탭은 fill, 나머지는 regular. 아이콘 위·글자 아래.
   assert.match(tabs, /<Icon name=\{TAB_ICONS\[tab\.id\]\} weight=\{on \? 'fill' : 'regular'\} \/>\s*<span className="tab-label">\{tab\.label\}<\/span>/);
-  assert.match(tabs, /<Link key=\{tab\.id\} href=\{tab\.href\} className="tab" aria-current=\{on \? 'page' : undefined\}>/);
-  assert.match(tabs, /<span key=\{tab\.id\} className="tab" aria-disabled="true"/);
+  assert.match(tabs, /<Link key=\{tab\.id\} href=\{tab\.href\} prefetch=\{false\} className="tab" aria-current=\{on \? 'page' : undefined\}>/);
+  assert.doesNotMatch(tabs, /aria-disabled/, '세 탭 모두 링크(곧 열려요 표시 없음)');
   // 의견 보내기: 같은 .tab 모양, 아이콘 regular, 글자 아래, aria-current 없음
   const fb = tabs.slice(tabs.indexOf('<FeedbackButton'), tabs.indexOf('</FeedbackButton>'));
   assert.match(fb, /<Icon name=\{TAB_ICONS\.feedback\} weight="regular" \/>\s*<span className="tab-label">\{UI_TEXT\.feedback\.open\}<\/span>/);

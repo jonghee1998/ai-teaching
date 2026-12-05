@@ -899,9 +899,6 @@ button.feedback {
     text-decoration: none;
     cursor: pointer;
   }
-  .tabs .tab[aria-disabled] {
-    cursor: default;
-  }
   .tabs .tab svg {
     flex-shrink: 0;
     width: 22px;
@@ -1593,6 +1590,121 @@ button.feedback {
 .mtoc li .tick svg {
   width: 14px;
   height: 14px;
+}
+
+/* ── 용어(/glossary): 맨 위 장 거르기·검색, 아래 가나다순 목록 ── */
+.gl-filter {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 12px;
+  margin: 0 0 14px;
+}
+.gl-field label {
+  display: block;
+  font: 650 14px/1.4 var(--hf);
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.gl-field select,
+.gl-field input {
+  width: 100%;
+  min-height: 48px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  padding: 10px 12px;
+  border: 1px solid #d5dae2;
+  border-radius: var(--r-box);
+  background: var(--sheet);
+}
+.gl-field input::placeholder {
+  color: var(--sub);
+}
+.gl-field select:focus-visible,
+.gl-field input:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.gl-count {
+  margin: 0 0 10px;
+  font: 600 13.5px/1.4 var(--hf);
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.gl-empty {
+  margin: 0;
+  padding: 20px 0;
+  border-top: 1px solid var(--rule);
+  color: var(--sub);
+}
+.gl-list {
+  margin: 0;
+}
+.gl-item {
+  padding: 16px 0;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: var(--sticky-top);
+}
+.gl-item:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+.gl-item dt {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 4px;
+}
+.gl-word {
+  font: 700 17px/1.5 var(--hf);
+  color: var(--ink);
+}
+.gl-ch {
+  font: 600 13px/1.4 var(--hf);
+  color: var(--sub);
+}
+.gl-item dd {
+  margin: 0;
+}
+.gl-short {
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--text);
+}
+.gl-item .gl-ana {
+  margin-top: 2px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--sub);
+}
+.gl-item .gl-from {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+.gl-from a {
+  font-weight: 650;
+  color: var(--spot);
+}
+.gl-from a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── 내 진도(/progress): 비로그인 안내 한 줄 ── */
+.pg-login {
+  margin: -14px 0 28px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--sub);
+}
+.pg-login .textlink {
+  font-size: 15px;
 }
 
 /* 모듈 진도 'n/전체'(홈 ModuleCount · 내 정보 MeProgress) */

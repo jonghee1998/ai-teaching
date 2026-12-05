@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 
 // 모바일 하단 탭: 같은 모양의 4칸(배우기·용어·내 진도·의견 보내기). 1024px 이상에서는 CSS로 숨깁니다.
 // 칸마다 Phosphor 아이콘(위)과 글자(아래). 지금 탭은 아이콘 fill + 글자 ink, 나머지는 regular + sub 색이에요.
-// 아직 없는 화면은 링크 대신 '곧 열려요' 표시만 둡니다.
+// 세 탭 모두 화면 링크예요: 배우기 → 홈(/)·레슨, 용어 → /glossary, 내 진도 → /progress. 지금 탭은 PageFrame의 tab으로 받아요.
 // '의견 보내기'는 화면 이동이 아니라 시트를 여는 버튼이라 aria-current가 없어요(docs/PROJECT_PLAN.md 피드백 절).
 
 export type TabId = 'learn' | 'glossary' | 'progress';
@@ -17,10 +17,10 @@ export const TAB_ICONS = {
   feedback: 'chat-circle-text',
 } as const;
 
-const TABS: { id: TabId; label: string; href?: string }[] = [
+export const TABS: { id: TabId; label: string; href: string }[] = [
   { id: 'learn', label: UI_TEXT.tabs.learn, href: '/' },
-  { id: 'glossary', label: UI_TEXT.tabs.glossary },
-  { id: 'progress', label: UI_TEXT.tabs.progress },
+  { id: 'glossary', label: UI_TEXT.tabs.glossary, href: '/glossary' },
+  { id: 'progress', label: UI_TEXT.tabs.progress, href: '/progress' },
 ];
 
 export function BottomTabs({ current = 'learn' }: { current?: TabId }) {
@@ -34,14 +34,11 @@ export function BottomTabs({ current = 'learn' }: { current?: TabId }) {
             <span className="tab-label">{tab.label}</span>
           </>
         );
-        return tab.href ? (
-          <Link key={tab.id} href={tab.href} className="tab" aria-current={on ? 'page' : undefined}>
+        return (
+          // 미리 받지 않아요: 첫 화면 요청 예산(docs/QUALITY.md, scripts/screens/a11y.mjs BUDGET)을 지켜요.
+          <Link key={tab.id} href={tab.href} prefetch={false} className="tab" aria-current={on ? 'page' : undefined}>
             {inner}
           </Link>
-        ) : (
-          <span key={tab.id} className="tab" aria-disabled="true" title={UI_TEXT.tabs.soon}>
-            {inner}
-          </span>
         );
       })}
       <FeedbackButton className="tab tab-feedback" entry="tabs">
