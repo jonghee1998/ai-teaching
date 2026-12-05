@@ -147,3 +147,46 @@ test('slug는 GitHub 앵커 규칙을 따라요', () => {
   assert.equal(slug('DB 마이그레이션과 학습 기록 API'), 'db-마이그레이션과-학습-기록-api');
   assert.equal(slug('다음 할 일'), '다음-할-일');
 });
+
+const DEPLOY_LINK_RE = /\]\(DEPLOY\.md(?:#([^)\s]*))?\)/g;
+const deployLinks = (text) => [...text.matchAll(DEPLOY_LINK_RE)];
+
+/** a부터 b 전까지(없으면 테스트 실패) */
+function between(text, a, b) {
+  const i = text.indexOf(a);
+  assert.ok(i >= 0, `'${a}'가 없어요`);
+  const j = text.indexOf(b, i + a.length);
+  assert.ok(j >= 0, `'${a}' 뒤에 '${b}'가 없어요`);
+  return text.slice(i, j);
+}
+
+test('⑪ ORCH_MANUAL·PM_HANDOFF의 DEPLOY.md 링크가 있고 앵커가 모두 실제 제목이에요', () => {
+  const anchors = anchorsOf(read());
+  for (const f of ['ORCH_MANUAL.md', 'PM_HANDOFF.md']) {
+    const links = deployLinks(readFileSync(join(DOCS, f), 'utf8'));
+    assert.ok(links.length > 0, `${f}에 DEPLOY.md 링크가 없어요`);
+    for (const [whole, anchor] of links) {
+      if (anchor !== undefined) assert.ok(anchors.has(anchor), `${f}: ${whole} 앵커 없음`);
+    }
+  }
+});
+
+test('⑫ PM_HANDOFF 0.의 1.·2.·5. 항목마다 DEPLOY.md 링크가 있어요', () => {
+  const t = readFileSync(join(DOCS, 'PM_HANDOFF.md'), 'utf8');
+  const ranges = [
+    ['   1. **검증 환경', '   2. **운영 Neon'],
+    ['   2. **운영 Neon', '   3. **'],
+    ['   5. **운영 기능 공개', '- **월 1회'],
+  ];
+  for (const [a, b] of ranges) {
+    assert.ok(deployLinks(between(t, a, b)).length > 0, `'${a.trim()}' 항목에 DEPLOY.md 링크가 없어요`);
+  }
+});
+
+test('⑬ PM_HANDOFF 0.에 옛 psql 명령이 없고 1.은 가짜 데이터 전용 대상을 말해요', () => {
+  const t = readFileSync(join(DOCS, 'PM_HANDOFF.md'), 'utf8');
+  assert.ok(!between(t, '0. **계정 기능 공개 전', '- **월 1회').includes('psql -v ON_ERROR_STOP=1 -f'));
+  const first = between(t, '   1. **검증 환경', '\n');
+  assert.ok(first.includes('가짜 데이터'));
+  assert.ok(!first.includes('별도 Neon 브랜치에'));
+});
