@@ -10,6 +10,8 @@ import {
   formatAiQuery,
   levelView,
   practiceView,
+  practiceChoice,
+  NO_AI_PROFILE,
   lessonNeighbors,
   LEVEL_OPTIONS,
   UNSURE_LEVEL,
@@ -167,6 +169,37 @@ test('practiceView: 무료 요금제 + minPlan paid면 freeAlt 포함, 유료면
     none.map((x) => [x.ai, x.canDo, x.freeAlt]),
     [['none', false, '가짜 무료 대안']],
   );
+});
+
+test('practiceChoice: 실제 AI 하나 → 그 AI, 탭 없음', () => {
+  const p = LESSONS[0].byLevel.beginner.practice;
+  const c = practiceChoice(p, parseAiQuery('claude:free', PROVIDERS), PROVIDERS, 'chatgpt');
+  assert.deepEqual([c.tabs, c.item.ai, c.noAi], [[], 'claude', false]);
+});
+
+test('practiceChoice: 실제 AI 둘 이상 → 탭(고른 순서), picked가 목록에 있으면 그것, 없으면 처음 고른 AI', () => {
+  const p = LESSONS[0].byLevel.beginner.practice;
+  const profile = parseAiQuery('gemini:free,chatgpt:free', PROVIDERS);
+  assert.deepEqual(practiceChoice(p, profile, PROVIDERS).tabs, ['gemini', 'chatgpt']);
+  assert.equal(practiceChoice(p, profile, PROVIDERS, null).item.ai, 'gemini');
+  assert.equal(practiceChoice(p, profile, PROVIDERS, 'chatgpt').item.ai, 'chatgpt');
+  assert.equal(practiceChoice(p, profile, PROVIDERS, 'claude').item.ai, 'gemini');
+  assert.equal(practiceChoice(p, profile, PROVIDERS, 'none').item.ai, 'gemini');
+});
+
+test('practiceChoice: 미선택·안 써봄 → 안 써봄 블록 하나(via), 요금제 판정은 고른 AI 기준', () => {
+  const base = LESSONS[0].byLevel.beginner0.practice;
+  for (const [profile, noAi] of [[null, true], [parseAiQuery('none', PROVIDERS), false]]) {
+    const c = practiceChoice(base, profile, PROVIDERS, 'chatgpt');
+    assert.deepEqual([c.tabs, c.item.ai, c.noAi], [[], 'none', noAi]);
+  }
+  assert.equal(practiceChoice(base, null, PROVIDERS).profile, NO_AI_PROFILE);
+  const paid = { ...JSON.parse(JSON.stringify(base)), minPlan: 'paid', freeAlt: '가짜 무료 대안' };
+  const profile = parseAiQuery('claude:pro,chatgpt:free', PROVIDERS);
+  const pro = practiceChoice(paid, profile, PROVIDERS).item;
+  assert.deepEqual([pro.ai, pro.canDo, pro.freeAlt], ['claude', true, undefined]);
+  const free = practiceChoice(paid, profile, PROVIDERS, 'chatgpt').item;
+  assert.deepEqual([free.ai, free.canDo, free.freeAlt], ['chatgpt', false, '가짜 무료 대안']);
 });
 
 test('lessonNeighbors: 이전·다음 id', () => {

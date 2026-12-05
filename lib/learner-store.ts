@@ -43,6 +43,8 @@ export const STORAGE_KEYS = Object.freeze({
   visits: 'ait:visits',
   quiz: 'ait:quiz',
   importPending: 'ait:import-pending',
+  /** 실습 칸 AI 고르기 탭에서 마지막으로 고른 AI(이 브라우저에만, 계정에 옮기지 않아요) */
+  practiceAi: 'ait:practice-ai',
 });
 
 export type KeyValueStorage = {

@@ -70,11 +70,15 @@ test('ai=none: via 글자 포함, 블록은 하나', () => {
   assert.ok(!blocks[0].title.includes('TODO'));
 });
 
-test('여러 AI는 practiceAis 순서이고 via 없음, ai가 틀리면 빈 목록', () => {
+test('여러 AI는 탭(practiceAis 순서) + 고른 블록 하나이고 via 없음, ai가 틀리면 빈 목록', () => {
   const lesson = read('lessons/1/1-3.json');
-  const blocks = expectedPracticeBlocks(lesson, 'beginner', 'chatgpt:free,claude:free,gemini:free', providers);
-  assert.deepEqual(blocks.map((b) => b.ai), ['chatgpt', 'claude', 'gemini']);
+  const q = 'chatgpt:free,claude:free,gemini:free';
+  const blocks = expectedPracticeBlocks(lesson, 'beginner', q, providers);
+  assert.deepEqual(blocks.map((b) => b.ai), ['chatgpt']);
+  assert.deepEqual(blocks[0].tabs, ['ChatGPT', 'Claude', 'Gemini']);
+  assert.deepEqual(expectedPracticeBlocks(lesson, 'beginner', q, providers, 'gemini').map((b) => b.ai), ['gemini']);
   assert.ok(blocks.every((b) => b.via === null && (b.noteCount === 0 || b.noteCount === 1)));
+  assert.deepEqual(expectedPracticeBlocks(lesson, 'beginner', 'chatgpt:free', providers)[0].tabs, []);
   assert.deepEqual(expectedPracticeBlocks(lesson, 'beginner', 'zzz', providers), []);
 });
 

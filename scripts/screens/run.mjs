@@ -1,6 +1,6 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 14장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 16장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
 //       + 의견 시트 5장(feedback-*: 데스크톱 상단 바·레슨 버튼, 모바일 하단 메뉴·상단 바 모바일 버튼·레슨 버튼)
 //       + 위쪽 바 8장(header-<크기>-<상태>.png: 비로그인·로그인 일반·로그인 관리자·'내 AI' 두 개 × 두 크기, 넘침 검사 포함).
 // 검사가 하나라도 어긋나면 종료 코드 1.
@@ -306,8 +306,14 @@ async function checkStartFlow(page, base, label) {
   check(!!gpt && gpt.title.includes('Go') && !gpt.title.includes('TODO'), `${label}: ChatGPT 블록 제목에 Go, TODO 없음 (${gpt?.title})`);
   const gr = (gpt?.reasons ?? '').split(' ');
   check(!!gpt && gpt.count === 1 && gr.includes('plan') && gr.includes('content'), `${label}: ChatGPT 안내 한 번, data-unverified에 plan·content (${gpt?.count}, '${gpt?.reasons}')`);
+  // AI 둘(ChatGPT·Gemini): 실습은 하나만, 처음엔 처음 고른 ChatGPT. Gemini는 탭을 눌러 봐요.
+  const tabs = await page.locator('section.practice .pr-pick input[type="radio"]').count();
+  const shown = await page.locator('section.practice .pr-ai').count();
+  check(tabs === 2 && shown === 1, `${label}: 실습 칸 탭 2개 + 실습 1개 (${tabs}, ${shown})`);
+  await page.locator('section.practice .pr-pick label', { hasText: 'Gemini' }).click();
   const gem = await info('Gemini');
   check(!!gem && gem.count === 1 && !(gem.reasons ?? '').split(' ').includes('plan'), `${label}: Gemini 무료 블록 안내 한 번, plan 없음 (${gem?.count}, '${gem?.reasons}')`);
+  await page.evaluate(() => localStorage.removeItem('ait:practice-ai'));
   const pill = page.locator('button.pill').first();
   const title = (await pill.getAttribute('title')) ?? '';
   const aria = (await pill.getAttribute('aria-label')) ?? '';
@@ -406,6 +412,38 @@ async function checkDiagram(page, label, sizeName) {
   const dir = layoutDirection(boxes);
   const want = expectedDirection(sizeName);
   check(dir === want, `${label}: 도식 ${want === 'horizontal' ? '가로' : '세로'} 배치 (판정 ${dir}, 칸 ${boxes.length}개)`);
+}
+
+// AI 둘을 고른 레슨: 실습 칸 맨 위 탭(고른 AI 순서) + 실습 하나, 탭을 바꾸면 그 AI로, 새로고침해도 기억해요.
+// 끝나면 기억한 값을 지워 다음 검사(처음 고른 AI 기대)에 영향을 주지 않아요.
+async function checkPracticeTabs(page, label, names) {
+  const tabLabels = page.locator('section.practice .pr-pick label');
+  const blocks = page.locator('section.practice .pr-ai');
+  const head = async () => normalizeText(await blocks.first().locator('h3').innerText());
+  const got = (await tabLabels.allInnerTexts()).map(normalizeText);
+  check(JSON.stringify(got) === JSON.stringify(names), `${label}: 실습 탭 ${names.join('·')} (${got.join('·')})`);
+  check((await blocks.count()) === 1 && (await head()).startsWith(names[0]), `${label}: 실습 하나, 처음엔 ${names[0]} (${await head()})`);
+  const prompts = await page.locator('section.practice .copy.prompt').count();
+  check(prompts === 1, `${label}: 프롬프트 복사 상자 하나 (${prompts})`);
+  const last = names[names.length - 1];
+  await tabLabels.filter({ hasText: last }).click();
+  let switched = true;
+  try {
+    await page.waitForFunction((n) => document.querySelector('section.practice .pr-ai h3')?.textContent?.startsWith(n), last, { timeout: WAIT_MS });
+  } catch {
+    switched = false;
+  }
+  check(switched && (await blocks.count()) === 1, `${label}: 탭 ${last}를 누르면 ${last} 실습 하나로 바뀜`);
+  await page.reload({ waitUntil: 'networkidle' });
+  let kept = true;
+  try {
+    await page.waitForFunction((n) => document.querySelector('section.practice .pr-ai h3')?.textContent?.startsWith(n), last, { timeout: WAIT_MS });
+  } catch {
+    kept = false;
+  }
+  const checked = await page.locator(`section.practice .pr-pick input:checked`).getAttribute('value').catch(() => null);
+  check(kept && checked === last.toLowerCase(), `${label}: 새로고침해도 고른 탭(${last}) 기억 (${checked})`);
+  await page.evaluate(() => localStorage.removeItem('ait:practice-ai'));
 }
 
 async function checkLesson13(page, base, label, sizeName) {
@@ -1218,7 +1256,14 @@ async function checkAllLessons(page, base, sizeName) {
           report(`${label}: explain[0]이 안 보여요`);
           continue;
         }
-        const want = expectedPracticeBlocks(lesson, lv, q, providers);
+        const picked = await page.evaluate(() => {
+          try {
+            return localStorage.getItem('ait:practice-ai');
+          } catch {
+            return null;
+          }
+        });
+        const want = expectedPracticeBlocks(lesson, lv, q, providers, picked);
         const blocks = page.locator('section.practice .pr-ai');
         if (want.length > 0) {
           try {
@@ -1245,6 +1290,11 @@ async function checkAllLessons(page, base, sizeName) {
           report(`${label}: 블록 ${got.length}개, 기대 ${want.length}개`);
           continue;
         }
+        const tabs = (await page.locator('section.practice .pr-pick label').allInnerTexts()).map(normalizeText);
+        const wantTabs = want[0]?.tabs ?? [];
+        if (JSON.stringify(tabs) !== JSON.stringify(wantTabs)) report(`${label}: 탭 '${tabs.join('·')}' ≠ '${wantTabs.join('·')}'`);
+        const prompts = await page.locator('section.practice .copy.prompt').count();
+        if (prompts > 1) report(`${label}: 프롬프트 복사 상자가 ${prompts}개예요(하나여야 해요)`);
         want.forEach((w, i) => {
           const g = got[i];
           if (g.title !== normalizeText(w.title)) report(`${label} #${i}: 제목 '${g.title}' ≠ '${w.title}'`);
@@ -1327,6 +1377,7 @@ async function main() {
         if (p.slug === 'about') await checkAbout(page, label);
         if (p.account) await checkAccountForm(page, label, p.account);
         if (p.lesson === '3-1') await checkLesson31(page, label, size.name);
+        if (p.practiceTabs) await page.locator('section.practice .pr-pick').first().waitFor({ state: 'visible', timeout: WAIT_MS }).catch(() => {});
         if (p.lesson === '1-3') {
           // 스크린샷은 지시한 주소(beginner) 상태로 먼저 찍고, 그다음 네 수준을 바꿔 가며 확인해요.
           await ledeShows(page, expectedLedes(readLesson('1-3')).beginner);
@@ -1335,6 +1386,7 @@ async function main() {
         await page.screenshot({ path: file, fullPage: true });
         saved.push(file);
         if (p.lesson === '1-3') await checkLesson13(page, base, label, size.name);
+        if (p.practiceTabs) await checkPracticeTabs(page, label, p.practiceTabs);
         if (p.slug === 'start') await checkStartFlow(page, base, label);
         if (p.slug === 'start') await checkStartSavesToBrowser(context, base, label);
         if (p.slug === 'start') await checkStartDiagnosis(context, base, size, diagShots);

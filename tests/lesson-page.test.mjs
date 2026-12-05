@@ -177,9 +177,9 @@ test('?level·?ai는 Suspense 안 클라이언트 코드만 읽고, 헤더와 �
   assert.match(KEEP, /<Suspense fallback=\{<Link/);
 });
 
-test('실습 블록은 practiceView(→ practiceAis·canDo)로만 고른다', () => {
-  assert.match(BODY, /<PracticeSectionView\b/);
-  assert.match(PRACTICE, /practiceView\(practice, profile, providers\)/);
+test('실습 블록은 practiceChoice(→ practiceView·practiceAis·canDo)로만 고른다', () => {
+  assert.match(BODY, /<PracticeSection\b/);
+  assert.match(PRACTICE, /practiceChoice\(practice, profile, providers, picked\)/);
   for (const src of [BODY, PRACTICE, FROM_QUERY, PAGE]) {
     assert.ok(!/\bpracticeAis\(|\bcanDo\(/.test(src), 'practiceAis·canDo를 직접 부르지 않음');
     assert.ok(!/byAi\[/.test(src), 'byAi를 직접 고르지 않음');
