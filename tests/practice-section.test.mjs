@@ -13,6 +13,7 @@ import { PracticeSectionView } from '../app/learn/[lesson]/PracticeSectionView.t
 import { UI_TEXT } from '../lib/ui-text.ts';
 import { displayUnverified } from '../lib/unverified.ts';
 import { v3Practice } from '../lib/lesson-view.ts';
+import { blockTexts } from '../lib/curriculum.ts';
 import { bareV2, goodV2 } from './helpers/lesson-v2.mjs';
 
 const PROVIDERS = JSON.parse(readFileSync(new URL('../content/providers.json', import.meta.url), 'utf8'));
@@ -189,8 +190,11 @@ test('1장 레슨: 같은 프롬프트가 레슨 어디에도 두 번 이상 나
   for (const f of files) {
     const lesson = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
     // 형식 3(1장)은 공통 본문·실습 하나: 실습 밖 글은 알게 되는 것·왜 중요한가요·소제목(모든 수준 것을 합침)·실수·체크
+    // 해 보기가 없는 형식 3 레슨은 볼 실습이 없어요.
     const views =
-      lesson.format === 3
+      lesson.format === 3 && !lesson.practice
+        ? []
+        : lesson.format === 3
         ? [
             [
               'all',
@@ -198,7 +202,7 @@ test('1장 레슨: 같은 프롬프트가 레슨 어디에도 두 번 이상 나
               [
                 ...lesson.learn,
                 ...lesson.why,
-                ...lesson.sections.flatMap((x) => [x.title, ...x.paragraphs, ...(x.terms ?? []).map((t) => t.plain)]),
+                ...lesson.sections.flatMap((x) => [x.title, ...x.paragraphs.flatMap(blockTexts), ...(x.terms ?? []).map((t) => t.plain)]),
                 ...lesson.mistakes.flatMap((m) => [m.title, m.body]),
                 ...lesson.quiz.flatMap((q) => [q.q, ...q.choices, q.why]),
               ],

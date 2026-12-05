@@ -15,21 +15,30 @@
 | `id`·`module`·`title`·`terms`·`updates` | | 다른 형식과 같은 규칙(아래 '필드') |
 | `learn` | 문자열 2~4개 | 이 레슨에서 알게 되는 것 |
 | `why` | 문단 1~2개 | 왜 중요한가요 |
-| `sections` | 배열(1개 이상, 수준마다 보이는 것 ≤ 4는 분량 검사) | 소제목 본문. 항목 `{ title, paragraphs, diagram?, levels?, terms? }` |
+| `sections` | 배열(1개 이상, 수준마다 보이는 것 ≤ 4는 분량 검사) | 소제목 본문. 항목 `{ title, paragraphs, diagram?, levels?, terms? }` — `paragraphs`는 블록 목록(아래) |
 | `mistakes` | 2~3개 | 자주 하는 실수 `{ title(굵은 한 줄), body(짧은 설명) }` |
-| `practice` | 객체 | 해 보기. 아래 |
+| `practice` | 객체(선택) | 해 보기. 아래. 없으면 '해 보기' 칸을 그리지 않고 체크로 넘어간다 |
 | `quiz` | 2~3개 | 체크. 모든 수준 공통. 종류 규칙은 새 형식과 같다(`situation` 꼭 1개, 종류마다 많아야 1개) |
 
-- **소제목** `sections[]`: `title`·`paragraphs`(비어 있지 않은 문단 배열) 필수. 다른 키는 오류.
-  - `diagram`: 구조·흐름을 설명할 때만. 형식은 아래 '도식'과 같고, 화면은 이 소제목 문단 아래에 그린다(page가 서버에서 소제목 자리별로 그려 넘긴다).
+- **소제목** `sections[]`: `title`·`paragraphs`(비어 있지 않은 블록 배열) 필수. 다른 키는 오류.
+  - **본문 블록** `paragraphs[]`(타입 `SectionBlock`, 검사 `checkBlock`): 문자열은 문단으로 읽는다(예전 파일 그대로). 객체는 `type`으로 고른다. 블록마다 정해진 키 말고는 오류.
+    | `type` | 모양 | 화면 |
+    | --- | --- | --- |
+    | `p` | `{ type, text }` | 문단(문자열과 같다) |
+    | `list` | `{ type, items }` — 항목 2개 이상, 항목은 글자 또는 `{ head, text }`(굵은 머리말 + 설명) | 점 목록 `.v3-list` |
+    | `steps` | `{ type, items }` — 글자 2개 이상 | 번호 단계 `.v3-steps` |
+    | `table` | `{ type, head, rows }` — 머리행 2~4칸, 줄마다 같은 칸 수 | 얇은 선 표 `.v3-table`. 첫 칸은 줄 머리. 767px 이하(390 포함)는 줄마다 카드로 접히고 칸 앞에 머리행 이름 |
+    | `callout` | `{ type, tone, text }` — `tone`은 `remember`(기억할 것)·`caution`(주의) | 강조 한 줄 `.v3-callout`: 왼쪽 굵은 선 + 옅은 면 |
+    | `diagram` | `{ type }` | 이 소제목 `diagram`을 그릴 자리. 하나까지, `diagram`이 있어야 하고 글 블록이 하나 이상 있어야 한다 |
+  - `diagram`: 구조·흐름을 설명할 때만. 형식은 아래 '도식'과 같고, 화면은 `{ type: 'diagram' }` 자리에, 자리 블록이 없으면 이 소제목 블록들 아래에 그린다(page가 서버에서 소제목 자리별로 그려 넘긴다).
   - `levels`: 이 수준들에서만 보인다(네 수준 중 하나 이상, 중복 금지). 없으면 모든 수준. 보통·숙련자용 '조금 더' 소제목에 쓴다.
   - `terms`: 왕초보(`beginner0`)에게만 보이는 용어 풀이 `{ word, plain }[]`. 레슨의 `terms`(용어사전 id)와 다르다.
   - 수준별 계산은 `lib/lesson-view.ts` `v3Sections(lesson, level)`.
-- **해 보기** `practice`: 새 형식 실습과 같은 규칙(공통 `steps`·`prompt`·`check`, 선택 `byAi` 차이 블록, `minPlan`·`load`·`freeAlt`)에 더해 공통 `steps`는 **2~3개**. `common`(실습 소개)·`material`(예시 자료)·`selfCheck`는 **쓰면 오류**이고 화면도 그리지 않는다(`v3Practice`). 화면은 기존 실습 칸(고른 AI 하나·탭·'지금 ○○ 기준이에요' 한 줄) 그대로, 제목만 '해 보기'.
+- **해 보기** `practice`(선택 — 직접 해 봐야 이해되거나 바로 쓸모가 생길 때만, 개념 설명 레슨에는 두지 않는다. 없으면 화면에 '해 보기' 칸이 없다): 새 형식 실습과 같은 규칙(공통 `steps`·`prompt`·`check`, 선택 `byAi` 차이 블록, `minPlan`·`load`·`freeAlt`)에 더해 공통 `steps`는 **2~3개**. `common`(실습 소개)·`material`(예시 자료)·`selfCheck`는 **쓰면 오류**이고 화면도 그리지 않는다(`v3Practice`). 화면은 기존 실습 칸(고른 AI 하나·탭·'지금 ○○ 기준이에요' 한 줄) 그대로, 제목만 '해 보기'.
 - **쓰지 않는 필드**: `summary`(3줄 요약)·레슨 머리 `diagram`·`byLevel`은 쓰면 오류. 화면에도 lede·3줄 요약·'차근차근 알아봐요'·알아두기·예시 자료 칸이 없다.
-- **화면 순서**: 제목 → 이 레슨에서 알게 되는 것 → 왜 중요한가요 → 소제목 본문(도식은 그 소제목 안) → 자주 하는 실수('이해 안 돼요' 줄 포함) → 해 보기 → 체크(`QuizSection`, 제목만 '체크'). `tests/lesson-v3.test.mjs`가 렌더해 순서와 없는 칸을 확인한다.
+- **화면 순서**: 제목 → 이 레슨에서 알게 되는 것 → 왜 중요한가요 → 소제목 본문(도식은 그 소제목 안) → 자주 하는 실수('이해 안 돼요' 줄 포함) → 해 보기(있을 때만) → 체크(`QuizSection`, 제목만 '체크'). `tests/lesson-v3.test.mjs`가 렌더해 순서와 없는 칸을 확인한다.
 - **검색 설명**: `lessonDescription`은 형식 3이면 `why[0]`을 쓴다. 퀴즈 수 상한(`lib/lesson-catalog.ts`)은 형식 3이면 공통 `quiz` 수를 네 수준에 똑같이 쓴다.
-- **분량·금지 표현 검사**(`lessonStyleProblems`): 알게 되는 것 ≤ 4(`V3_LEARN_MAX`), 수준마다 보이는 소제목 ≤ 4(`V3_SECTIONS_MAX`), 문단(`why`·소제목 문단·실수 `body`)당 문장 ≤ 3(`V3_PARAGRAPH_MAX_SENTENCES`), 이모지 0, `!` 0(프롬프트 제외), 금지 비유·칭찬 단어 0(용어 풀이 포함), '볼까요?' 레슨당 ≤ 1.
+- **분량·금지 표현 검사**(`lessonStyleProblems`): 알게 되는 것 ≤ 4(`V3_LEARN_MAX`), 수준마다 보이는 소제목 ≤ 4(`V3_SECTIONS_MAX`), 문단(`why`·소제목 문단·강조 한 줄·실수 `body`)당 문장 ≤ 3(`V3_PARAGRAPH_MAX_SENTENCES`), 소제목 안 이어지는 문단(문자열·`p`) ≤ 2(`V3_MAX_CONSECUTIVE_PARAGRAPHS`), 레슨 소제목 본문 전체의 문단 외 요소(`list`·`steps`·`table`·`callout`·도식 — 소제목 `diagram`은 자리 블록이 없어도 하나로 센다, 알게 되는 것·실수 목록은 세지 않음) ≥ 2(`V3_MIN_NON_PARAGRAPH`, `v3StructureProblems`), 이모지 0, `!` 0(프롬프트 제외), 금지 비유·칭찬 단어 0(용어 풀이 포함), '볼까요?' 레슨당 ≤ 1.
 
 ## 새 형식과 옛 형식
 - **새 형식**: 레슨에 `"format": 2`. [CONTENT_GUIDE.md](CONTENT_GUIDE.md) 새 기준(성인 초보·짧게·실습 중복 금지)으로 쓴 레슨. 실습은 공통 `steps`·`prompt`·`check`를 한 번만 쓰고 `byAi`에는 AI별 차이만 둔다(아래 '새 형식 실습'). 도식·예시 자료·실습 소개는 선택.
@@ -118,7 +127,7 @@
 
 ## 검사가 보장하는 것
 `validateLesson(x, glossaryIds, iconNames?)`는 어떤 입력에도 예외 없이 오류 문장 배열을 돌려준다(빈 배열 = 통과).
-- 보장(형식 3): learn·why·sections·mistakes·practice·quiz의 존재·타입·개수 범위, 소제목 `levels`·`terms`·`diagram` 형식, 실습 공통 steps 2~3개와 쓰지 않는 필드(`common`·`material`·`selfCheck`·`summary`·머리 `diagram`·`byLevel`) 금지.
+- 보장(형식 3): learn·why·sections·mistakes·quiz의 존재·타입·개수 범위(practice는 있으면 검사), 소제목 `levels`·`terms`·`diagram` 형식, 본문 블록 종류·필드·표 칸 수·강조 종류·도식 자리, 실습 공통 steps 2~3개와 쓰지 않는 필드(`common`·`material`·`selfCheck`·`summary`·머리 `diagram`·`byLevel`) 금지.
 - 보장(옛·새 형식): 위 필드의 존재·타입, summary 3줄, 네 수준, byAi 네 키(옛 형식), quiz 개수(옛 3개, 새 1~3개)·kind 규칙·answer 범위·보기 수·중복·금지 보기·why 길이, `misconception`·`practice.check` 공백 금지, 숙련자 `selfCheck` 2개 이상, 유료 실습의 `freeAlt`, `none.via` 값과 via AI가 `paidOnly`일 때 `none.paidOnly`, `terms`가 용어사전에 있음, id와 module 일치, diagram 형식, updates의 date 형식·level·note, major의 summary 1~3줄(없음·빈 배열·4줄 이상·빈 줄이면 오류)과 major가 아닌 항목의 summary 금지.
 - **아이콘 존재 검사는 `iconNames`를 넘겼을 때만** 한다. `lib/`는 `node_modules`를 읽지 않으므로, `npm test`(CI)에서 `tests/helpers/icons.mjs`가 설치된 `@phosphor-icons/core`로 이름 집합을 만들어 넘긴다.
 - 보장하지 않음: 내용의 정확성·퀴즈 품질(정의 암기 금지, 그럴듯한 오답) — 사람 검토와 CONTENT_GUIDE로 본다.

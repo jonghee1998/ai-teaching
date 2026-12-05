@@ -181,6 +181,8 @@ export const UI_TEXT = {
     quiz: '체크',
     /** 왕초보용 용어 풀이 한 줄 앞 표시(스크린 리더) */
     termLabel: '용어 풀이',
+    /** 본문 강조 한 줄(callout) 머리말 */
+    callout: { remember: '기억할 것', caution: '주의' },
   },
   account: {
     login: '로그인',
