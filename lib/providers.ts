@@ -124,6 +124,9 @@ export function canDo(profile: unknown, practice: Practice, ai: AiId, providers:
     // '안 써봄': 가입 안내가 가리키는 AI(via)의 무료 요금제로 그대로 되는가
     const none = byAi.none;
     const via = isObj(none) ? none.via : undefined;
+    // 새 형식(공통 steps가 있는 실습)은 none.via를 생략할 수 있어요: 그때는 어느 AI 블록도 paidOnly가 아닌 무료 실습이면 돼요.
+    if (via === undefined && isObj(pr) && Array.isArray(pr.steps))
+      return minPlan === 'free' && AI_IDS.every((id) => !blockPaidOnly(id));
     return (
       minPlan === 'free' &&
       !blockPaidOnly('none') &&

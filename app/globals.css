@@ -1266,6 +1266,14 @@ button.feedback {
   color: var(--ok);
   background: var(--ok-soft);
 }
+/* 고른 AI가 둘 이상일 때 실습 칸 맨 위 AI 고르기(.seg 알약 라디오와 같은 모양) */
+.seg.pr-pick {
+  margin: 0 0 4px;
+}
+.seg.pr-pick span {
+  font-size: 14px;
+  padding: 7px 16px;
+}
 .practice h3 {
   font: 700 17px/1.4 var(--hf);
   letter-spacing: -0.015em;

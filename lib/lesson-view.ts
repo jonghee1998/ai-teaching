@@ -4,6 +4,7 @@
 
 import {
   AI_IDS,
+  isPracticeV2,
   LEVELS,
   type AiBlock,
   type AiId,
@@ -11,6 +12,7 @@ import {
   type Level,
   type Practice,
   type QuizItem,
+  type RealAiId,
 } from './curriculum.ts';
 import { canDo, practiceAis, validateProfile, type Profile, type ProfileEntry } from './providers.ts';
 import { UI_TEXT } from './ui-text.ts';
@@ -72,15 +74,60 @@ export type PracticeItem = {
   freeAlt?: string;
 };
 
+/** AI별 안내 블록. 새 형식은 차이 블록(없으면 빈 블록)을 AiBlock 모양으로 — 공통 단계·프롬프트는 화면이 따로 한 번 그려요. */
+export function aiBlockOf(practice: Practice, ai: AiId): AiBlock {
+  if (!isPracticeV2(practice)) return practice.byAi[ai];
+  const d = practice.byAi?.[ai];
+  const block: AiBlock = { steps: d?.steps ?? [] };
+  if (d?.note !== undefined) block.note = d.note;
+  if (d?.paidOnly !== undefined) block.paidOnly = d.paidOnly;
+  if (d?.via !== undefined) block.via = d.via;
+  return block;
+}
+
 /** practiceAis 순서대로 AI별 안내 블록과 판정. profile이 null(AI 미선택)이면 빈 목록 */
 export function practiceView(practice: Practice, profile: Profile | null, providers: unknown): PracticeItem[] {
   if (!profile) return [];
   return practiceAis(profile, providers).map((ai) => {
     const ok = canDo(profile, practice, ai, providers);
-    const item: PracticeItem = { ai, block: practice.byAi[ai], canDo: ok };
+    const item: PracticeItem = { ai, block: aiBlockOf(practice, ai), canDo: ok };
     if (!ok) item.freeAlt = practice.freeAlt;
     return item;
   });
+}
+
+/** AI를 안 골랐을 때 실습 칸이 쓰는 구성('안 써봄'과 같은 via 경로) */
+export const NO_AI_PROFILE: Profile = Object.freeze({ ais: Object.freeze([{ ai: 'none' }]) as ProfileEntry[] });
+
+export type PracticeChoice = {
+  /** 실습 칸 맨 위 AI 고르기 탭. 고른 실제 AI가 둘 이상일 때만(profile 순서), 아니면 빈 배열 */
+  tabs: RealAiId[];
+  /** 보여 줄 실습 하나(고른 AI, 아니면 '안 써봄' via 경로) */
+  item: PracticeItem;
+  /** item의 제목·판정에 쓴 구성(AI 미선택이면 NO_AI_PROFILE) */
+  profile: Profile;
+  /** AI를 아예 안 골랐는지(profile null 또는 잘못된 값) */
+  noAi: boolean;
+};
+
+const isRealAi = (ai: AiId): ai is RealAiId => ai !== 'none';
+
+/**
+ * 실습 칸에 보여 줄 AI 하나를 골라요. 규칙: docs/LESSON_FORMAT.md '화면 판정 규칙'
+ * - 고른 실제 AI가 하나면 그 AI, 둘 이상이면 picked(탭에서 고른 값)가 그중 하나일 때 그것, 아니면 처음 고른 AI
+ * - 실제 AI가 없으면(미선택·'안 써봄') '안 써봄' 블록(via 무료 가입 경로)
+ */
+export function practiceChoice(practice: Practice, profile: Profile | null, providers: unknown, picked?: string | null): PracticeChoice {
+  const items = practiceView(practice, profile, providers);
+  const real = items.map((i) => i.ai).filter(isRealAi);
+  if (profile && real.length > 0) {
+    const ai = real.find((x) => x === picked) ?? real[0];
+    return { tabs: real.length > 1 ? real : [], item: items.find((i) => i.ai === ai)!, profile, noAi: false };
+  }
+  const noAi = items.length === 0;
+  const used = noAi ? NO_AI_PROFILE : (profile as Profile);
+  const item = practiceView(practice, used, providers)[0] ?? { ai: 'none', block: aiBlockOf(practice, 'none'), canDo: false };
+  return { tabs: [], item, profile: used, noAi };
 }
 
 /** 이전·다음 레슨 id. 없거나 목록에 없는 id면 null */

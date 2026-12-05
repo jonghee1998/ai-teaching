@@ -33,9 +33,20 @@ export type Diagram = {
   nodes: DiagramNode[];
 };
 
+/** 옛 형식: AI마다 실습 전체(단계·프롬프트). 새 형식은 practiceView가 차이 블록을 이 모양으로 바꿔 넘겨요. */
 export type AiBlock = {
   steps: string[];
   prompt?: string;
+  /** 새 형식 차이 블록의 한 줄 설명(앱·기능 이름, 요금제 차이) */
+  note?: string;
+  paidOnly?: boolean;
+  via?: RealAiId;
+};
+
+/** 새 형식(format 2): 그 AI에서만 다른 점. 공통 단계·프롬프트·확인할 것은 practice에 한 번만 써요. */
+export type AiDiff = {
+  note?: string;
+  steps?: string[];
   paidOnly?: boolean;
   via?: RealAiId;
 };
@@ -43,7 +54,8 @@ export type AiBlock = {
 export type Plan = 'free' | 'paid';
 export type Load = 'light' | 'medium' | 'heavy';
 
-export type Practice = {
+/** 옛 형식 실습(2~10장, 개편 때 없앰): common 필수, 네 AI 블록에 실습 전체를 씀 */
+export type LegacyPractice = {
   common: string;
   check: string;
   selfCheck?: string[];
@@ -53,6 +65,28 @@ export type Practice = {
   byAi: Record<AiId, AiBlock>;
   freeAlt?: string;
 };
+
+/** 새 형식 실습(format 2): 공통 steps·prompt·check는 한 번만, byAi는 AI별 차이만(선택) */
+export type PracticeV2 = {
+  /** 실습 소개 한 줄(선택) */
+  common?: string;
+  steps: string[];
+  prompt?: string;
+  check: string;
+  selfCheck?: string[];
+  material?: string;
+  minPlan: Plan;
+  load: Load;
+  byAi?: Partial<Record<AiId, AiDiff>>;
+  freeAlt?: string;
+};
+
+export type Practice = LegacyPractice | PracticeV2;
+
+/** 새 형식 실습인가(공통 steps 배열이 practice 바로 아래에 있음) */
+export function isPracticeV2(p: Practice): p is PracticeV2 {
+  return Array.isArray((p as { steps?: unknown }).steps);
+}
 
 export type QuizKind = 'situation' | 'misconception' | 'apply';
 const QUIZ_KINDS: readonly QuizKind[] = ['situation', 'misconception', 'apply'];
@@ -76,7 +110,12 @@ export type LevelContent = {
 export type UpdateLevel = 'minor' | 'added' | 'major';
 const UPDATE_LEVELS: readonly UpdateLevel[] = ['minor', 'added', 'major'];
 
+/** 새 작성 기준(docs/CONTENT_GUIDE.md) 레슨 표시. 없으면 옛 형식 */
+export const LESSON_FORMAT_V2 = 2;
+
 export type Lesson = {
+  /** 2 = 새 형식(실습은 PracticeV2). 없으면 옛 형식 */
+  format?: typeof LESSON_FORMAT_V2;
   id: string;
   module: number;
   title: string;
@@ -144,6 +183,10 @@ export function validateLesson(
     errs.push(`id '${String(x.id)}'의 앞 숫자가 module(${x.module})과 다릅니다`);
   const at = isStr(x.id) ? x.id : '?';
 
+  if (x.format !== undefined && x.format !== LESSON_FORMAT_V2)
+    errs.push(`format은 ${LESSON_FORMAT_V2}(새 형식)이거나 없어야(옛 형식) 합니다`);
+  const v2 = x.format === LESSON_FORMAT_V2;
+
   if (!isFilled(x.title)) errs.push('title이 비어 있습니다');
   if (!isStrArr(x.summary) || x.summary.length !== 3 || !x.summary.every(isFilled))
     errs.push('summary는 비어 있지 않은 문자열 정확히 3줄이어야 합니다');
@@ -179,7 +222,7 @@ export function validateLesson(
     for (const lv of LEVELS) {
       const c = x.byLevel[lv];
       if (c === undefined) errs.push(`byLevel.${lv}: 수준 내용이 없습니다`);
-      else checkLevel(c, lv, errs);
+      else checkLevel(c, lv, v2, errs);
     }
 
   return errs.map((e) => `[${at}] ${e}`);
@@ -205,20 +248,19 @@ function checkDiagram(d: unknown, iconNames: Set<string> | undefined, errs: stri
   });
 }
 
-function checkLevel(c: unknown, lv: Level, errs: string[]): void {
+function checkLevel(c: unknown, lv: Level, v2: boolean, errs: string[]): void {
   const p = `byLevel.${lv}`;
   if (!isObj(c)) return void errs.push(`${p}: 객체가 아닙니다`);
   if (!isStrArr(c.explain) || c.explain.length === 0 || !c.explain.every(isFilled))
     errs.push(`${p}.explain은 비어 있지 않은 문단 배열이어야 합니다`);
   if (!isFilled(c.misconception)) errs.push(`${p}.misconception이 비어 있습니다`);
-  checkPractice(c.practice, lv, errs);
-  checkQuiz(c.quiz, p, errs);
+  if (v2) checkPracticeV2(c.practice, lv, errs);
+  else checkPractice(c.practice, lv, errs);
+  checkQuiz(c.quiz, p, v2, errs);
 }
 
-function checkPractice(pr: unknown, lv: Level, errs: string[]): void {
-  const p = `byLevel.${lv}.practice`;
-  if (!isObj(pr)) return void errs.push(`${p}: 객체가 아닙니다`);
-  if (!isFilled(pr.common)) errs.push(`${p}.common이 비어 있습니다`);
+/** 옛·새 형식 공통: check·selfCheck·material·minPlan·load·freeAlt 형식 */
+function checkPracticeShared(pr: Obj, p: string, lv: Level, errs: string[]): void {
   if (!isFilled(pr.check)) errs.push(`${p}.check(결과에서 확인·비교할 것)가 비어 있습니다`);
   if (pr.selfCheck !== undefined && !isStrArr(pr.selfCheck)) errs.push(`${p}.selfCheck는 문자열 배열이어야 합니다`);
   if (lv === 'advanced') {
@@ -230,6 +272,24 @@ function checkPractice(pr: unknown, lv: Level, errs: string[]): void {
   if (pr.load !== 'light' && pr.load !== 'medium' && pr.load !== 'heavy')
     errs.push(`${p}.load는 light·medium·heavy 중 하나여야 합니다`);
   if (pr.freeAlt !== undefined && !isStr(pr.freeAlt)) errs.push(`${p}.freeAlt는 문자열이어야 합니다`);
+}
+
+/** none.via 값과, via AI 블록이 paidOnly일 때 none.paidOnly도 true인지 */
+function checkNoneVia(byAi: Obj, b: Obj, bp: string, errs: string[]): void {
+  if (!oneOf(REAL_AI_IDS, b.via))
+    return void errs.push(`${bp}.via는 chatgpt·claude·gemini 중 하나여야 합니다('안 써봄' 학습자가 가입할 AI)`);
+  const target = byAi[b.via];
+  if (isObj(target) && target.paidOnly === true && b.paidOnly !== true)
+    errs.push(`${bp}.paidOnly: via '${b.via}' 블록이 paidOnly이므로 none.paidOnly도 true여야 합니다`);
+}
+
+function checkPractice(pr: unknown, lv: Level, errs: string[]): void {
+  const p = `byLevel.${lv}.practice`;
+  if (!isObj(pr)) return void errs.push(`${p}: 객체가 아닙니다`);
+  if (pr.steps !== undefined)
+    errs.push(`${p}.steps: 공통 단계는 새 형식(format ${LESSON_FORMAT_V2}) 레슨에서만 씁니다`);
+  if (!isFilled(pr.common)) errs.push(`${p}.common이 비어 있습니다`);
+  checkPracticeShared(pr, p, lv, errs);
 
   let anyPaidOnly = false;
   if (!isObj(pr.byAi)) errs.push(`${p}.byAi가 없거나 객체가 아닙니다`);
@@ -246,17 +306,8 @@ function checkPractice(pr: unknown, lv: Level, errs: string[]): void {
       if (b.prompt !== undefined && !isStr(b.prompt)) errs.push(`${bp}.prompt는 문자열이어야 합니다`);
       if (b.paidOnly !== undefined && typeof b.paidOnly !== 'boolean') errs.push(`${bp}.paidOnly는 true/false여야 합니다`);
       if (b.paidOnly === true) anyPaidOnly = true;
-      if (ai === 'none') {
-        if (!oneOf(REAL_AI_IDS, b.via))
-          errs.push(`${bp}.via는 chatgpt·claude·gemini 중 하나여야 합니다('안 써봄' 학습자가 가입할 AI)`);
-        else {
-          const target = byAi[b.via];
-          if (isObj(target) && target.paidOnly === true && b.paidOnly !== true)
-            errs.push(
-              `${bp}.paidOnly: via '${b.via}' 블록이 paidOnly이므로 none.paidOnly도 true여야 합니다`,
-            );
-        }
-      } else if (b.via !== undefined) {
+      if (ai === 'none') checkNoneVia(byAi, b, bp, errs);
+      else if (b.via !== undefined) {
         errs.push(`${bp}.via는 none 블록에서만 쓸 수 있습니다`);
       }
     }
@@ -266,10 +317,62 @@ function checkPractice(pr: unknown, lv: Level, errs: string[]): void {
     errs.push(`${p}.freeAlt: 유료 실습(minPlan 'paid' 또는 paidOnly)에는 무료 대안이 필요합니다`);
 }
 
-function checkQuiz(quiz: unknown, lp: string, errs: string[]): void {
+/** 새 형식 실습: 공통 steps(필수)·prompt·check는 한 번만, byAi는 AI별 차이만(선택) */
+function checkPracticeV2(pr: unknown, lv: Level, errs: string[]): void {
+  const p = `byLevel.${lv}.practice`;
+  if (!isObj(pr)) return void errs.push(`${p}: 객체가 아닙니다`);
+  if (pr.common !== undefined && !isFilled(pr.common)) errs.push(`${p}.common은 쓰려면 비어 있지 않아야 합니다`);
+  if (!isStrArr(pr.steps) || pr.steps.length === 0 || !pr.steps.every(isFilled))
+    errs.push(`${p}.steps(공통 단계)는 비어 있지 않은 문자열 배열이어야 합니다`);
+  if (pr.prompt !== undefined && !isFilled(pr.prompt)) errs.push(`${p}.prompt는 쓰려면 비어 있지 않아야 합니다`);
+  checkPracticeShared(pr, p, lv, errs);
+
+  let anyPaidOnly = false;
+  if (pr.byAi !== undefined) {
+    if (!isObj(pr.byAi)) errs.push(`${p}.byAi는 객체여야 합니다`);
+    else {
+      const byAi = pr.byAi;
+      for (const key of Object.keys(byAi))
+        if (!oneOf(AI_IDS, key)) errs.push(`${p}.byAi: 모르는 AI '${key}'`);
+      for (const ai of AI_IDS) {
+        const b = byAi[ai];
+        if (b === undefined) continue;
+        const bp = `${p}.byAi.${ai}`;
+        if (!isObj(b)) {
+          errs.push(`${bp}: 객체가 아닙니다`);
+          continue;
+        }
+        for (const key of Object.keys(b))
+          if (!['note', 'steps', 'paidOnly', 'via'].includes(key))
+            errs.push(`${bp}.${key}: AI별 블록에는 그 AI에서만 다른 점(note·steps·paidOnly·via)만 씁니다(공통 prompt·check는 practice에 한 번)`);
+        if (b.note !== undefined && !isFilled(b.note)) errs.push(`${bp}.note는 쓰려면 비어 있지 않아야 합니다`);
+        if (b.steps !== undefined && (!isStrArr(b.steps) || b.steps.length === 0 || !b.steps.every(isFilled)))
+          errs.push(`${bp}.steps는 쓰려면 비어 있지 않은 문자열 배열이어야 합니다`);
+        if (b.paidOnly !== undefined && typeof b.paidOnly !== 'boolean') errs.push(`${bp}.paidOnly는 true/false여야 합니다`);
+        if (b.paidOnly === true) anyPaidOnly = true;
+        if (b.note === undefined && b.steps === undefined && b.paidOnly === undefined && b.via === undefined)
+          errs.push(`${bp}: 다른 점이 없으면 블록을 두지 않습니다`);
+        if (ai === 'none') {
+          if (b.via !== undefined) checkNoneVia(byAi, b, bp, errs);
+        } else if (b.via !== undefined) errs.push(`${bp}.via는 none 블록에서만 쓸 수 있습니다`);
+      }
+    }
+  }
+
+  if ((pr.minPlan === 'paid' || anyPaidOnly) && !isFilled(pr.freeAlt))
+    errs.push(`${p}.freeAlt: 유료 실습(minPlan 'paid' 또는 paidOnly)에는 무료 대안이 필요합니다`);
+}
+
+/** 새 형식(format 2) 확인 문제 수 범위. 쉬운 레슨은 줄일 수 있지만 상황 판단(situation)은 꼭 둬요. */
+export const QUIZ_V2_MIN = 1;
+export const QUIZ_V2_MAX = 3;
+
+function checkQuiz(quiz: unknown, lp: string, v2: boolean, errs: string[]): void {
   const p = `${lp}.quiz`;
-  if (!Array.isArray(quiz)) return void errs.push(`${p}는 배열이어야 합니다(정확히 3개)`);
-  if (quiz.length !== 3) errs.push(`${p}는 정확히 3개여야 합니다(지금 ${quiz.length}개)`);
+  const range = v2 ? `${QUIZ_V2_MIN}~${QUIZ_V2_MAX}개` : '정확히 3개';
+  if (!Array.isArray(quiz)) return void errs.push(`${p}는 배열이어야 합니다(${range})`);
+  if (v2 ? quiz.length < QUIZ_V2_MIN || quiz.length > QUIZ_V2_MAX : quiz.length !== 3)
+    errs.push(`${p}는 ${range}여야 합니다(지금 ${quiz.length}개)`);
   const kinds: unknown[] = [];
   quiz.forEach((q, i) => {
     const qp = `${p}[${i}]`;
@@ -295,6 +398,8 @@ function checkQuiz(quiz: unknown, lp: string, errs: string[]): void {
   });
   for (const k of QUIZ_KINDS) {
     const n = kinds.filter((x) => x === k).length;
-    if (n !== 1) errs.push(`${p}: kind '${k}'는 정확히 1개여야 합니다(지금 ${n}개)`);
+    // 옛 형식: 세 종류 하나씩. 새 형식: 종류마다 많아야 1개, 상황 판단은 꼭 1개.
+    if (v2 ? n > 1 || (k === 'situation' && n !== 1) : n !== 1)
+      errs.push(`${p}: kind '${k}'는 ${v2 && k !== 'situation' ? '많아야 1개' : '정확히 1개'}여야 합니다(지금 ${n}개)`);
   }
 }
