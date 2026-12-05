@@ -1,5 +1,5 @@
-// 모바일(1023px 이하) 상단 바 정리: '바꾸기' 숨김 + 알약 접근 이름, 계정·관리 아이콘 링크, 아이콘 누르는 영역 44px.
-// 데스크톱(1024px 이상)은 '바꾸기'·이름 글자·'관리' 글자 그대로예요. 이름·아이디는 지어낸 값이에요.
+// 상단 바 정리: '내 AI' 알약·'바꾸기'는 위쪽 바에 없음(데스크톱·모바일 모두), 모바일은 계정·관리 아이콘 링크, 아이콘 누르는 영역 44px.
+// 데스크톱(1024px 이상)은 이름 글자·'관리' 글자 그대로예요. 이름·아이디는 지어낸 값이에요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -67,26 +67,17 @@ const px = (body, prop) => {
   return m ? Number(m[1]) : null;
 };
 
-// ---------- (a) '바꾸기' 숨김 + 알약 접근 이름 ----------
+// ---------- (a) 위쪽 바에 '내 AI' 알약·'바꾸기' 없음 ----------
 
-test("모바일: '바꾸기' 글자 버튼은 숨기고 데스크톱은 그대로", () => {
-  const hidden = rulesFor(mobileCss(), '.me .textbtn.change');
-  assert.ok(hidden.some((b) => /display:\s*none/.test(b)), '1023px 이하에서 .me .textbtn.change { display: none }');
-  assert.ok(!rulesFor(desktopCss(), '.me .textbtn.change').some((b) => /display:\s*none/.test(b)), '데스크톱 규칙에서는 숨기지 않음');
-  // 기능은 그대로: 서버 fallback·MyAiControl 모두 '바꾸기' 버튼을 그려요(데스크톱용).
-  assert.match(read('components/MyAiControl.tsx'), /className="textbtn change"/);
-  assert.match(read('components/SiteHeader.tsx'), /className="textbtn change"/);
-});
-
-test("알약 접근 이름은 '내 AI 바꾸기'로 시작하고 같은 시트를 연다", () => {
-  assert.equal(UI_TEXT.header.myAiOpen, '내 AI 바꾸기');
-  const pill = read('components/AiPill.tsx');
-  assert.match(pill, /aria-label=\{`\$\{t\.myAiOpen\}: \$\{full \?\? shown\}`\}/);
-  assert.match(pill, /aria-haspopup="dialog"/);
-  // 알약과 '바꾸기'는 같은 openFrom으로 같은 시트를 열어요.
-  const ctl = read('components/MyAiControl.tsx');
-  assert.match(ctl, /onClick=\{\(\) => openFrom\(pillRef\.current\)\}/);
-  assert.match(ctl, /onClick=\{\(\) => openFrom\(changeRef\.current\)\}/);
+test("위쪽 바: '내 AI' 알약·'바꾸기'·'내 AI' 라벨이 없고, 시트는 보이는 버튼 없는 AiSheetHost만 그린다", () => {
+  const header = read('components/SiteHeader.tsx');
+  assert.doesNotMatch(header, /AiPill|MyAiControl|className="pill"|textbtn change|t\.change|t\.myAi/);
+  assert.match(header, /<Suspense fallback=\{null\}>\s*<AiSheetHost /);
+  assert.ok(!fs.existsSync('components/AiPill.tsx') && !fs.existsSync('components/MyAiControl.tsx'), '알약 컴포넌트는 지웠어요');
+  assert.equal(UI_TEXT.header.change, undefined);
+  assert.equal(UI_TEXT.header.myAiOpen, undefined);
+  // 알약·'바꾸기' 전용 CSS도 남지 않아요.
+  assert.ok(!rulesFor(css, '.pill').length && !rulesFor(css, '.me .textbtn.change').length && !rulesFor(css, '.me .label').length);
 });
 
 // ---------- (b) 계정 아이콘 ----------

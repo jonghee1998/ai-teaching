@@ -9,6 +9,7 @@ import { saveSurveyProfile, surveyLearnerProfile } from '../../lib/learner-actio
 import type { Providers } from '../../lib/providers';
 import { aiHasUnverifiedPlan, planDisplayLabel, plansFor, surveyHref, surveyProfile, toggleAi } from '../../lib/survey';
 import { UI_TEXT } from '../../lib/ui-text';
+import { PlanDesc, planDescId } from '../../components/PlanDesc';
 import { DiagnosisPanel } from './DiagnosisPanel';
 
 // 첫 설문: ① 내 수준 ② 쓰는 AI(여러 개, 안 써봄은 단독) ③ 고른 AI마다 요금제.
@@ -126,7 +127,13 @@ export function StartSurvey({ providers, diagnosis }: { providers: Providers; di
             {realAis.map((ai) => {
               const label = AI_OPTIONS.find((o) => o.value === ai)?.label ?? ai;
               return (
-                <div key={ai} className="ai" role="radiogroup" aria-label={`${label} ${t.planTitle}`}>
+                <div
+                  key={ai}
+                  className="ai"
+                  role="radiogroup"
+                  aria-label={`${label} ${t.planTitle}`}
+                  aria-describedby={planDescId('survey', ai)}
+                >
                   <b>{label}</b>
                   <div className="seg">
                     {plansFor(providers, ai).map((pl) => (
@@ -142,6 +149,13 @@ export function StartSurvey({ providers, diagnosis }: { providers: Providers; di
                       </label>
                     ))}
                   </div>
+                  <PlanDesc
+                    providers={providers}
+                    ai={ai}
+                    planId={plans[ai]}
+                    id={planDescId('survey', ai)}
+                    className="hint"
+                  />
                   {aiHasUnverifiedPlan(providers, ai) ? (
                     <p className="hint plan-pending" data-plan-pending={ai}>
                       {t.planPendingNote}

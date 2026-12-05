@@ -1,6 +1,6 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CopyBlock } from '../../../components/CopyBlock';
+import { PracticeBasis, practiceBasisLine } from '../../../components/PracticeBasis';
 import { FeedbackButton } from '../../../components/FeedbackButton';
 import type { Lesson, Level, Practice } from '../../../lib/curriculum';
 import { aiName, aiPlanUnverified, aiWithPlan, practiceTags } from '../../../lib/lesson-page';
@@ -15,6 +15,8 @@ import { QuizSection } from './QuizSection';
 // LessonFromQuery(클라이언트, ?level·?ai)와 page의 Suspense fallback(beginner0·AI 미선택)이 같이 써요.
 // 수준과 무관한 도식·3줄 요약은 서버에서 그려 slot으로 받아요(시안 순서: lede → 도식 → 요약 → 설명).
 // '이해 안 돼요'는 의견 보내기 시트를 종류 '이해 안 돼요'로 미리 고른 채 열어요 — 첨부 수준·AI는 이 본문이 적용한 level·profile이에요.
+// 실습 칸 머리에는 '지금 ○○ 기준이에요 · 바꾸기'(안 골랐으면 '아직 쓰는 AI를 안 골랐어요 · 고르기') 한 줄이 있고,
+// 버튼은 '내 AI' 시트를 열어요(PracticeBasis → AiSheetButton → 상단 바의 AiSheetHost). 위쪽 바에는 '내 AI' 버튼이 없어요.
 // 확인 문제는 QuizSection(클라이언트, 고르면 바로 채점)이 그리고, 레슨·수준이 바뀌면 key로 처음부터 다시 그려요.
 
 export type LessonBodyProps = {
@@ -41,6 +43,7 @@ function AiPractice({ item, profile, providers }: { item: PracticeItem; profile:
   const prompt = block.prompt ? u(block.prompt) : '';
   return (
     <div className="pr-ai">
+      <PracticeBasis line={practiceBasisLine(profile, providers, ai)} />
       <h3>
         {title}
         {ai === 'none' && block.via ? <small>{`${aiName(block.via)} ${t.via}`}</small> : null}
@@ -95,11 +98,8 @@ function PracticeSection({ practice, profile, providers }: { practice: Practice;
         items.map((item) => <AiPractice key={item.ai} item={item} profile={profile} providers={providers} />)
       ) : (
         <div className="pr-empty">
-          <b>{t.noAiTitle}</b>
+          <PracticeBasis line={practiceBasisLine(null, providers, null)} />
           <p>{t.noAiBody}</p>
-          <Link className="textlink" href="/start">
-            {t.noAiLink}
-          </Link>
         </div>
       )}
       <div className="pr-check">

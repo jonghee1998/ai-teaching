@@ -69,17 +69,18 @@ AI별 요금제 목록. 타입·검사기는 `lib/providers.ts`(파일을 직접
 ```json
 [
   { "ai": "chatgpt", "plans": [
-    { "id": "free", "label": "무료", "paid": false },
-    { "id": "plus", "label": "Plus", "paid": true },
-    { "id": "unknown", "label": "잘 모르겠음", "paid": false }
+    { "id": "free", "label": "무료", "paid": false, "desc": "돈을 내지 않고 쓰는 기본 요금제예요." },
+    { "id": "plus", "label": "Plus", "paid": true, "desc": "…" },
+    { "id": "unknown", "label": "잘 모르겠음", "paid": false, "desc": "…" }
   ] },
   { "ai": "none", "plans": [] }
 ]
 ```
-- 항목 `{ ai, plans: { id, label, paid }[] }`. `chatgpt`·`claude`·`gemini`·`none` **각각 정확히 한 번**.
+- 항목 `{ ai, plans: { id, label, paid, desc }[] }`. `chatgpt`·`claude`·`gemini`·`none` **각각 정확히 한 번**.
 - 실제 AI(chatgpt·claude·gemini)는 `free`(무료)·유료 단계들(`paid:true`)·`unknown`(잘 모르겠음)을 가진다. **`free`·`unknown`은 반드시 `paid:false`** — '잘 모르겠음'은 무료로 취급한다.
 - `none`(안 써봄)은 요금제를 묻지 않으므로 `plans: []`.
 - plan 항목은 `id`(공백 아닌 문자열, AI 안에서 중복 금지)·`label`(공백 아닌 문자열)·`paid`(진짜 `true`/`false` — 문자열 `'false'`·숫자·누락은 오류) 필수.
+- `desc`(공백 아닌 문자열) 필수: 완전 초보용 한 줄 설명. 해요체, 40자 안팎, **가격 숫자(원·달러) 금지**(자주 바뀜). 확인된 사실만 쓰고, 확실하지 않으면 끝에 `TODO(확인 필요)`를 붙인다 — 화면은 표시를 지우고 '확인 중' 안내를 붙인다. 시트·첫 설문은 칩 아래에 지금 고른 요금제의 설명 하나만 보여 준다(`components/PlanDesc.ts`).
 - 요금제 이름이 확실하지 않으면 `label`에 `TODO(확인 필요)`를 붙인다. 이름·포함 기능이 자주 바뀌므로 월 1회 점검.
 - 검사: `validateProviders(x)` — 예외 없이 오류 문장 배열(빈 배열 = 통과). `tests/providers.test.mjs`가 실제 파일을 검사한다.
 

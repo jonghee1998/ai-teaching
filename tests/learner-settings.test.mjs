@@ -318,7 +318,7 @@ test('저장소: 저장 전에 시작한 느린 읽기가 성공한 저장을 �
 
 // ---------- 화면 파일 소스 검사 ----------
 const SHEET = src('components/AiSheet.tsx');
-const CONTROL = src('components/MyAiControl.tsx');
+const CONTROL = src('components/AiSheetHost.tsx');
 const CSS = src('app/globals.css');
 
 test('시트: 대화상자 역할·제목 연결, 열면 제목으로 포커스, Esc로 닫고 Tab은 시트 안에서 돔', () => {
@@ -343,23 +343,14 @@ test('시트: 저장값 읽기가 끝나기 전에는 편집 칸을 만들지 �
   assert.match(CONTROL, /ready=\{settings\.snapshot\.status === 'ready'\}/);
 });
 
-test('알약·바꾸기: 같은 시트를 열고, 닫히면 연 버튼으로 포커스, 저장 뒤 주소의 level·ai를 router.replace로 지움', () => {
-  assert.match(CONTROL, /onClick=\{\(\) => openFrom\(pillRef\.current\)\}/);
-  assert.match(CONTROL, /onClick=\{\(\) => openFrom\(changeRef\.current\)\}/);
-  assert.match(CONTROL, /if \(wasOpen\.current && !open\) openerRef\.current\?\.focus\(\)/);
-  assert.match(CONTROL, /createPortal\(/);
+test('내 AI 시트 호스트: 진입점 버튼이 같은 저장소로 열고, body에 그리며, 저장 뒤 주소의 level·ai를 router.replace로 지움', () => {
+  assert.match(CONTROL, /useSyncExternalStore\(store\.subscribe, store\.getSnapshot/);
+  assert.match(CONTROL, /snap\.open\s*\?\s*createPortal\(/);
   assert.match(CONTROL, /save=\{settings\.store\.save\}/);
   assert.match(CONTROL, /if \(hasSettingsQuery\(search\)\) \{\s*router\.replace\(`\$\{pathname\}\$\{withoutSettingsQuery\(search\)\}/);
 });
 
-test("모바일 상단은 '바꾸기' 글자를 숨기고 알약으로 같은 시트를 연다(데스크톱은 '바꾸기' 그대로)", () => {
-  const mobile = (CSS.match(/@media \(max-width: 1023px\) \{\s*html \{[\s\S]*?\n\}/)?.[0] ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.ok(mobile.length > 0, '첫 모바일 블록을 찾음');
-  const hidden = mobile.match(/([^{}]*)\{\s*display: none;\s*\}/)?.[1] ?? '';
-  assert.ok(hidden.includes('.me .label'), '라벨은 숨김');
-  assert.ok(hidden.includes('.me .textbtn.change'), "'바꾸기'(.textbtn.change)는 모바일에서 숨김");
-  assert.match(CONTROL, /onClick=\{\(\) => openFrom\(pillRef\.current\)\}/, '알약이 같은 시트를 엶');
-  // 시트: 데스크톱 오른쪽 440px, 모바일 아래에서 올라옴
+test('시트 자리: 데스크톱 오른쪽 440px, 모바일 아래에서 올라옴', () => {
   assert.match(CSS, /\.aisheet \{[^}]*right: 0;[^}]*width: 440px;/);
   assert.match(CSS, /@media \(max-width: 1023px\) \{\s*\.aisheet \{[^}]*top: auto;[^}]*border-radius: 16px 16px 0 0;/);
 });

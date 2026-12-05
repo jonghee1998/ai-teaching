@@ -3,6 +3,7 @@
 // 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 14장 + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
 //       + 의견 시트 5장(feedback-*: 데스크톱 상단 바·레슨 버튼, 모바일 하단 메뉴·상단 바 모바일 버튼·레슨 버튼)
 //       + 위쪽 바 8장(header-<크기>-<상태>.png: 비로그인·로그인 일반·로그인 관리자·'내 AI' 두 개 × 두 크기, 넘침 검사 포함).
+//       위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요 — 고른 AI는 레슨 실습 칸 위 한 줄('지금 ○○ 기준이에요 · 바꾸기')로 확인해요.
 // 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
@@ -22,6 +23,7 @@ import {
   SHEET_FLOW,
   SIZES,
   boxInside,
+  boxInViewport,
   FEEDBACK_ENTRY_PAGES,
   FEEDBACK_FLOW,
   HEADER_BOXES,
@@ -308,12 +310,13 @@ async function checkStartFlow(page, base, label) {
   check(!!gpt && gpt.count === 1 && gr.includes('plan') && gr.includes('content'), `${label}: ChatGPT 안내 한 번, data-unverified에 plan·content (${gpt?.count}, '${gpt?.reasons}')`);
   const gem = await info('Gemini');
   check(!!gem && gem.count === 1 && !(gem.reasons ?? '').split(' ').includes('plan'), `${label}: Gemini 무료 블록 안내 한 번, plan 없음 (${gem?.count}, '${gem?.reasons}')`);
-  const pill = page.locator('button.pill').first();
-  const title = (await pill.getAttribute('title')) ?? '';
-  const aria = (await pill.getAttribute('aria-label')) ?? '';
-  const pillText = await pill.innerText();
-  check(title.includes(PENDING) && aria.includes(PENDING), `${label}: 알약 title·aria-label에 확인 중 문구`);
-  check(!pillText.includes('TODO') && !title.includes('TODO') && !aria.includes('TODO'), `${label}: 알약에 TODO 없음`);
+  // 실습 칸 위 '지금 ○○ 기준이에요' 한 줄: 칸마다 그 칸의 AI, TODO 표시 없음(위쪽 바에는 '내 AI' 알약이 없어요)
+  const bases = await page.locator('section.practice .pr-basis').evaluateAll((els) =>
+    els.map((el) => ({ id: el.getAttribute('data-practice-basis'), text: (el.textContent || '').replace(/\s+/g, ' ').trim() })),
+  );
+  const gptBasis = bases.find((b) => b.id === 'chatgpt');
+  check(!!gptBasis && gptBasis.text.includes('ChatGPT Go') && bases.every((b) => !b.text.includes('TODO')), `${label}: 실습 칸 위 기준 한 줄(ChatGPT Go), TODO 없음 (${bases.map((b) => b.text).join(' / ')})`);
+  check((await page.locator('header.mast button.pill, header.mast button.change').count()) === 0, `${label}: 위쪽 바에 '내 AI' 알약·'바꾸기' 없음`);
 }
 
 // 로그인 전(profile GET 401)이면 설문 결과가 이 브라우저('ait:profile')에 저장되는지 확인해요.
@@ -510,7 +513,7 @@ async function checkLongName(context, base, size) {
     check(shown, `${label}: 상단 바 '${name} 님'(모바일은 내 정보 아이콘) 링크 보임`);
     await noHorizontalScroll(page, size, label);
     const viewport = Math.min(page.viewportSize()?.width ?? NaN, size.width);
-    const boxes = await page.locator('header.mast .brand, header.mast .me .pill, header.mast a.who, header.mast a.who-icon').evaluateAll((els) =>
+    const boxes = await page.locator('header.mast .brand, header.mast a.who, header.mast a.who-icon').evaluateAll((els) =>
       els
         .map((el) => {
           const r = el.getBoundingClientRect();
@@ -519,16 +522,26 @@ async function checkLongName(context, base, size) {
         .filter((b) => b.w > 0),
     );
     const outside = boxes.filter((b) => !boxInside(b, viewport));
-    check(boxes.length === 3 && outside.length === 0, `${label}: 상단 바 항목이 화면 안 (${boxes.length}개, 넘침 ${outside.map((b) => `${b.cls}→${Math.round(b.right)}px`).join(', ') || '없음'})`);
+    check(boxes.length === 2 && outside.length === 0, `${label}: 상단 바 항목이 화면 안 (${boxes.length}개, 넘침 ${outside.map((b) => `${b.cls}→${Math.round(b.right)}px`).join(', ') || '없음'})`);
   }
   check(errors.length === 0, `${size.name} 긴 이름 로그인: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
   await page.close();
 }
 
-// '내 AI' 시트: 공유 쿼리가 있는 레슨 주소에서 '바꾸기'(모바일은 알약)로 열고 Esc·포커스 복귀·Tab 가두기를 본 뒤,
-// AI 빼기·더하기·요금제·수준을 바꿔 저장 → 주소에서 level·ai가 빠지고 본문·알약에 바로 반영, 새로 고쳐도 유지,
+// '내 AI' 시트: 공유 쿼리가 있는 레슨 주소에서 실습 칸 위 '바꾸기'로 열고(위쪽 바에는 '내 AI' 버튼이 없어요)
+// Esc·포커스 복귀·Tab 가두기를 본 뒤,
+// AI 빼기·더하기·요금제·수준을 바꿔 저장 → 주소에서 level·ai가 빠지고 본문·실습 칸 기준 한 줄에 바로 반영, 새로 고쳐도 유지,
 // 다음 레슨 링크에 옛 쿼리 없음. 로그인 전(브라우저 저장)과 로그인 상태(세션 티켓 PUT, 가짜 응답) 둘 다 확인해요.
 // 로그인 전 저장은 profile GET 401(로그인 전이라는 정상 신호)이 콘솔에 찍혀서 이 페이지의 콘솔은 검사하지 않아요.
+// 시트를 열자마자(스크롤 없이) 아래 버튼 줄의 첫 버튼(저장·보내기)이 화면 안에 다 보이는지 봐요.
+// 버튼 줄은 시트 안에 붙어 있고(sticky), 아래에 안전 영역 여백이 있어요(app/globals.css .aisheet-foot).
+async function footInViewport(dialog, vp, label) {
+  const r = await dialog.locator('.aisheet-foot button.btn').first().boundingBox();
+  const b = r ? { left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height } : null;
+  const shown = b ? `${Math.round(b.top)}~${Math.round(b.bottom)}px / 화면 높이 ${vp.height}px` : '없음';
+  check(boxInViewport(b, vp), `${label}: 아래 버튼 줄 첫 버튼이 스크롤 없이 화면 안 (${shown})`);
+}
+
 // 시트를 연 모습을 크기마다 한 장(sheet) 찍어요(PAGES 장수와 따로).
 async function checkSheetFlow(context, base, size, sheetShots) {
   const f = SHEET_FLOW;
@@ -538,7 +551,9 @@ async function checkSheetFlow(context, base, size, sheetShots) {
   const ledes = expectedLedes(readLesson(f.lesson));
   const active = () => page.evaluate(() => {
     const el = document.activeElement;
-    return el ? { cls: el.className || '', id: el.id || '', text: (el.textContent || '').trim(), inSheet: !!el.closest('[role="dialog"]') } : null;
+    return el
+      ? { cls: el.className || '', id: el.id || '', text: (el.textContent || '').trim(), inSheet: !!el.closest('[role="dialog"]'), entry: el.getAttribute('data-ai-sheet-entry') }
+      : null;
   });
   const dialog = page.locator('[role="dialog"]#my-ai-sheet');
   try {
@@ -547,11 +562,13 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await page.reload({ waitUntil: 'networkidle' });
     check(await ledeShows(page, ledes[f.startLevel]), `${label}: 공유 쿼리(${f.startLevel}) 본문 보임`);
 
-    // 데스크톱은 '바꾸기' 글자 버튼, 모바일은 '바꾸기'를 숨기고 알약(접근 이름 '내 AI 바꾸기')으로 열어요.
-    const desktop = size.name === 'desktop';
-    const change = page.locator('header.mast button.textbtn.change');
-    check((await change.isVisible()) === desktop, `${label}: 상단 '바꾸기' 버튼이 ${desktop ? '보임' : '숨겨짐'}`);
-    const opener = desktop ? change : page.locator('header.mast button.pill');
+    // 위쪽 바에는 알약·'바꾸기'가 없고, 실습 칸 위 '지금 Claude Pro 기준이에요 · 바꾸기'로 열어요(두 크기 같음).
+    check((await page.locator('header.mast button.pill, header.mast button.change').count()) === 0, `${label}: 위쪽 바에 '내 AI' 알약·'바꾸기' 없음`);
+    const basis = page.locator(`section.practice .pr-basis[data-practice-basis="${f.remove}"]`);
+    const basisText = ((await basis.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+    check(basisText.includes('Claude Pro 기준이에요') && basisText.includes('바꾸기'), `${label}: 실습 칸 위 기준 한 줄 (${basisText})`);
+    const opener = basis.locator('button[data-ai-sheet-entry="practice"]');
+    await opener.scrollIntoViewIfNeeded();
     await opener.click();
     await dialog.waitFor({ state: 'visible', timeout: WAIT_MS });
     const first = await active();
@@ -562,6 +579,7 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     const box = r ? { left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height, width: r.width } : null;
     const vp = { width: Math.min(page.viewportSize()?.width ?? NaN, size.width), height: size.height };
     check(sheetPlacement(box, vp, size.name), `${label}: ${size.name === 'desktop' ? '오른쪽' : '아래'} 시트 자리 (${JSON.stringify(box)})`);
+    await footInViewport(dialog, vp, label);
     const file = join(OUT, shotName(size.name, f.slug));
     await page.screenshot({ path: file });
     sheetShots.push(file);
@@ -577,10 +595,10 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached', timeout: WAIT_MS });
     const back = await active();
-    check(back?.cls.includes(desktop ? 'change' : 'pill'), `${label}: Esc로 닫으면 연 버튼으로 포커스 복귀 (${back?.cls})`);
+    check(back?.entry === 'practice' && back.text === '바꾸기', `${label}: Esc로 닫으면 연 버튼으로 포커스 복귀 (${back?.entry} ${back?.text})`);
 
-    // 알약으로 다시 열어 바꾸고 저장
-    await page.locator('header.mast button.pill').click();
+    // 같은 버튼으로 다시 열어 바꾸고 저장
+    await opener.click();
     await dialog.waitFor({ state: 'visible', timeout: WAIT_MS });
     await dialog.locator(`[data-ai="${f.remove}"] button.aisheet-x`).click();
     await dialog.locator('button.sheet-add').click();
@@ -592,10 +610,13 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await page.waitForURL((u) => !u.searchParams.has('level') && !u.searchParams.has('ai'), { timeout: WAIT_MS });
     check(true, `${label}: 저장 뒤 주소에서 level·ai가 빠짐 (${page.url().replace(base, '')})`);
     check(await ledeShows(page, ledes[f.saveLevel]), `${label}: 저장한 수준(${f.saveLevel}) 본문이 바로 보임`);
-    const pillText = await page.locator('header.mast button.pill').innerText();
-    check(pillText.includes('ChatGPT') && !pillText.includes('Claude'), `${label}: 알약에 저장한 AI (${pillText.trim()})`);
+    const basisIds = () => page.locator('section.practice .pr-basis').evaluateAll((els) => els.map((el) => el.getAttribute('data-practice-basis')));
+    const ids = await basisIds();
+    check(ids.includes(f.add) && !ids.includes(f.remove), `${label}: 실습 칸 기준 한 줄에 저장한 AI (${ids.join(', ')})`);
+    // 연 버튼(뺀 AI의 칸)이 사라졌으니 남은 진입점(실습 칸 위 버튼)으로 포커스가 가요.
+    await page.waitForFunction(() => document.activeElement?.hasAttribute('data-ai-sheet-entry'), null, { timeout: WAIT_MS }).catch(() => {});
     const focused = await active();
-    check(focused?.cls.includes('pill'), `${label}: 저장해 닫으면 연 알약으로 포커스 복귀 (${focused?.cls})`);
+    check(focused?.entry === 'practice', `${label}: 저장해 닫으면 실습 칸 위 버튼으로 포커스 (${focused?.entry ?? focused?.cls})`);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ait:profile') || 'null'));
     check(saved?.level === f.saveLevel && saved?.ais?.[0]?.ai === f.add, `${label}: 로그인 전이면 브라우저(ait:profile)에 저장`);
     const nextHref = await page.locator('nav.next a.go').getAttribute('href');
@@ -603,8 +624,8 @@ async function checkSheetFlow(context, base, size, sheetShots) {
 
     await page.reload({ waitUntil: 'networkidle' });
     check(await ledeShows(page, ledes[f.saveLevel]), `${label}: 새로 고쳐도 저장한 수준 유지`);
-    const pillAfter = await page.locator('header.mast button.pill').innerText();
-    check(pillAfter.includes('ChatGPT'), `${label}: 새로 고쳐도 알약 유지 (${pillAfter.trim()})`);
+    const idsAfter = await basisIds();
+    check(idsAfter.includes(f.add) && !idsAfter.includes(f.remove), `${label}: 새로 고쳐도 기준 한 줄 유지 (${idsAfter.join(', ')})`);
 
     // 공유 링크가 저장값보다 먼저: 쿼리로 열면 쿼리 값
     await page.goto(base + f.from, { waitUntil: 'networkidle' });
@@ -630,7 +651,7 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await fakeAccountProgress(page2);
     await page2.goto(base + f.from, { waitUntil: 'networkidle' });
     await page2.evaluate(() => localStorage.removeItem('ait:profile'));
-    await page2.locator(size.name === 'desktop' ? 'header.mast button.textbtn.change' : 'header.mast button.pill').click();
+    await page2.locator('section.practice button[data-ai-sheet-entry="practice"]').first().click();
     const d2 = page2.locator('[role="dialog"]#my-ai-sheet');
     await d2.waitFor({ state: 'visible', timeout: WAIT_MS });
     await d2.locator('input[name="sheet-level"][value="intermediate"]').evaluate((el) => el.closest('label').click());
@@ -861,7 +882,7 @@ async function checkFeedbackEntries(browser, base, size, shots) {
       await page.goto(base + p.path, { waitUntil: 'networkidle' });
       const visible = await visibleFeedbackEntries(page);
       check(feedbackEntryOk(visible, want), `${label}: 보이는 진입점 하나(${want}) (${JSON.stringify(visible)})`);
-      const boxes = await page.locator('header.mast .brand, header.mast .me .pill, header.mast .me .change, header.mast [data-feedback-entry], header.mast a.who, header.mast a.who-icon, header.mast a.admin-link').evaluateAll((els) =>
+      const boxes = await page.locator(HEADER_ITEMS).evaluateAll((els) =>
         els
           .map((el) => {
             const r = el.getBoundingClientRect();
@@ -878,6 +899,7 @@ async function checkFeedbackEntries(browser, base, size, shots) {
       const r = await dialog.boundingBox();
       const box = r ? { left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height, width: r.width } : null;
       check(sheetPlacement(box, vp, size.name), `${label}: ${size.name === 'desktop' ? '오른쪽' : '아래'} 시트 자리`);
+      await footInViewport(dialog, vp, label);
       const radios = await dialog.locator('input[name="feedback-kind"]').count();
       check(radios === 5, `${label}: 종류 5개 (${radios}개)`);
       await noHorizontalScroll(page, size, `${label}(열림)`);
@@ -1026,24 +1048,25 @@ async function checkHeaderStates(browser, base, size, shots) {
         check(shown && (e.account === 'login' || (accountText ?? '').includes(name)), `${label}: 계정 표시 ${e.account === 'login' ? "'로그인'" : `'${name}'`} 보임 (${accountText})`);
         const admins = await page.locator('header.mast a.admin-link:visible').count();
         check(admins === (e.admin ? 1 : 0), `${label}: '관리' 링크 ${e.admin ? '보임' : '없음'} (${admins}개)`);
-        if (e.ais.length > 0) {
-          const pill = page.locator('header.mast button.pill');
-          let aria = '';
+        // 위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요(모든 상태·두 크기).
+        check((await page.locator('header.mast button.pill, header.mast button.change').count()) === 0, `${label}: 위쪽 바에 '내 AI' 알약·'바꾸기' 없음`);
+        // 고른 AI는 레슨 실습 칸 위 한 줄로 보여요(칸마다 그 칸의 AI).
+        if (path.startsWith('/learn/')) {
+          const want = e.ais.length > 0 ? e.ais : ['아직 쓰는 AI를 안 골랐어요'];
           try {
             await page.waitForFunction(
               (names) => {
-                const el = document.querySelector('header.mast button.pill');
-                const a = el?.getAttribute('aria-label') ?? '';
-                return names.every((n) => a.includes(n));
+                const t = [...document.querySelectorAll('section.practice .pr-basis')].map((el) => el.textContent ?? '').join(' / ');
+                return names.every((n) => t.includes(n));
               },
-              e.ais,
+              want,
               { timeout: WAIT_MS },
             );
           } catch {
             /* 아래 비교에서 실패로 잡혀요 */
           }
-          aria = (await pill.getAttribute('aria-label')) ?? '';
-          check(e.ais.every((n) => aria.includes(n)), `${label}: 알약에 고른 AI ${e.ais.join('·')} (${aria})`);
+          const basisText = (await page.locator('section.practice .pr-basis').allTextContents()).map((x) => x.replace(/\s+/g, ' ').trim()).join(' / ');
+          check(want.every((n) => basisText.includes(n)), `${label}: 실습 칸 위 기준 한 줄 ${want.join('·')} (${basisText})`);
         }
         const containers = await page.evaluate((sels) =>
           sels.map((sel) => {

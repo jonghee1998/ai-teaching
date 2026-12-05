@@ -27,7 +27,11 @@ export function HomeStart({ lessonIds, titles, arrow }: { lessonIds: string[]; t
           {t.start}
           {arrow}
         </Link>
-        <p>{t.startNote}</p>
+        {/* 아직 AI를 안 골랐어요: 쓰는 AI는 설문에서 고른다는 걸 한 줄 더 알려요(위쪽 바에는 '내 AI' 버튼이 없어요). */}
+        <div className="start-notes">
+          <p>{t.startNote}</p>
+          <p data-home-ai-note>{t.startAiNote}</p>
+        </div>
       </div>
     );
   }

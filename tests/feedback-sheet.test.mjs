@@ -288,12 +288,12 @@ test('상단 바·하단 메뉴로 열어도 레슨 화면이 알려 준 값, �
   assert.equal(attachmentRows(a).some((r) => r.key === 'lesson'), false);
 });
 
-test('시트는 쿼리를 따로 읽지 않고 레슨·알약과 같은 해석 훅을 씀', () => {
+test('시트는 쿼리를 따로 읽지 않고 레슨·내 AI 시트와 같은 해석 훅을 씀', () => {
   for (const f of ['components/FeedbackHost.tsx', 'components/FeedbackSheet.tsx', 'components/FeedbackSheetView.ts', 'components/FeedbackButton.ts', 'lib/feedback-sheet.ts']) {
     const s = src(f);
     assert.doesNotMatch(s, /useSearchParams|location\.search|searchParams/, `${f}는 주소 쿼리를 읽지 않음`);
   }
-  for (const f of ['components/FeedbackHost.tsx', 'components/MyAiControl.tsx', 'app/learn/[lesson]/LessonFromQuery.tsx']) {
+  for (const f of ['components/FeedbackHost.tsx', 'components/AiSheetHost.tsx', 'app/learn/[lesson]/LessonFromQuery.tsx']) {
     assert.match(src(f), /useLearnerSettings\(/, `${f}는 useLearnerSettings 사용`);
   }
   assert.match(src('app/learn/[lesson]/LessonFromQuery.tsx'), /setPage\(\{ lessonId: props\.lesson\.id, level, profile \}\)/);

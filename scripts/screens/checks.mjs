@@ -121,6 +121,18 @@ export function sheetPlacement(box, viewport, sizeName) {
   return near(box.left, 0) && near(box.right, viewport.width) && near(box.bottom, viewport.height) && box.top > 0;
 }
 
+/**
+ * 상자(버튼 등)가 화면(폭·높이) 안에 다 보이는지. 시트 아래 저장·보내기 버튼 줄이
+ * 화면 아래로 밀려 잘리지 않았는지 볼 때 써요. 크기가 0인 상자(숨김)는 보이지 않는 것으로 봐요.
+ */
+export function boxInViewport(box, viewport) {
+  if (!box || !viewport) return false;
+  const vals = [box.left, box.top, box.right, box.bottom, viewport.width, viewport.height];
+  if (!vals.every(Number.isFinite)) return false;
+  if (box.right - box.left <= 0 || box.bottom - box.top <= 0) return false;
+  return box.left >= 0 && box.top >= 0 && box.right <= viewport.width && box.bottom <= viewport.height;
+}
+
 /** 상단 바 항목 상자가 화면 폭 안에 들어오는지 */
 export function boxInside(box, viewportWidth) {
   return !!box && Number.isFinite(box.left) && Number.isFinite(box.right) && box.left >= 0 && box.right <= viewportWidth;
@@ -164,9 +176,9 @@ export const HEADER_STATES = [
  */
 export const HEADER_PATHS = ['/learn/1-3', '/privacy'];
 
-/** 넘침 검사에 쓰는 위쪽 바 항목 선택자(보이는 것만 재요) */
+/** 넘침 검사에 쓰는 위쪽 바 항목 선택자(보이는 것만 재요). '내 AI' 알약·'바꾸기'는 위쪽 바에 없어요. */
 export const HEADER_ITEMS =
-  'header.mast .brand, header.mast .me .pill, header.mast .me .change, header.mast [data-feedback-entry], header.mast a.who, header.mast a.who-icon, header.mast a.admin-link';
+  'header.mast .brand, header.mast [data-feedback-entry], header.mast a.who, header.mast a.who-icon, header.mast a.admin-link';
 
 /** 넘침 검사에 쓰는 위쪽 바 묶음 선택자(scrollWidth ≤ clientWidth) */
 export const HEADER_BOXES = ['header.mast', 'header.mast .mast-in', 'header.mast .me'];
