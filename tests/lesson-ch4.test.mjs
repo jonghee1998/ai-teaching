@@ -144,7 +144,7 @@ test('4장은 지어낸 모델 이름·버튼 이름·요금 수치를 쓰지 �
   }
 });
 
-test('4-2 해 보기 메모의 점심 합계는 확인할 것에 적은 값(25,500원)과 같다', () => {
+test('4-2 해 보기 메모의 점심 합계는 확인할 것에 적은 값(2만 5,500원)과 같다', () => {
   const p = lessonOf('4-2').practice;
   const memo = p.prompt.split('\n')[1];
   const lunch = memo
@@ -152,5 +152,5 @@ test('4-2 해 보기 메모의 점심 합계는 확인할 것에 적은 값(25,5
     .filter((x) => x.includes('점심'))
     .map((x) => Number(x.split(' ').at(-1).replace(',', '')));
   assert.equal(lunch.reduce((a, b) => a + b, 0), 25500);
-  assert.match(p.check, /25,500원/);
+  assert.match(p.check, /2만 5,500원/);
 });
