@@ -35,14 +35,15 @@ test('빌드가 있어요', { skip }, () => {
   assert.ok(built, '.next/BUILD_ID가 없어요 — 먼저 npm run build');
 });
 
-test('레슨 HTML: 제목 "레슨 · 사이트", 설명은 요약 첫 줄, 공유 미리보기·canonical', { skip }, () => {
+test('레슨 HTML: 제목 "레슨 · 사이트", 설명은 요약 첫 줄(형식 3은 왜 중요한가요 첫 문단), 공유 미리보기·canonical', { skip }, () => {
   assert.ok(lessons.length >= 13);
   for (const l of lessons) {
     const html = readApp(`learn/${l.id}.html`);
     const title = `${l.title} · ${SITE}`;
     assert.ok(html.includes(`<title>${title}</title>`) || unescape(html).includes(`<title>${title}</title>`), `${l.id} 제목`);
     const desc = meta(html, 'name', 'description');
-    assert.equal(desc, displayUnverified(l.summary[0]).text, `${l.id} 설명은 요약 첫 줄`);
+    const first = l.format === 3 ? l.why[0] : l.summary[0];
+    assert.equal(desc, displayUnverified(first).text, `${l.id} 설명은 요약 첫 줄(형식 3은 why[0])`);
     assert.ok(desc.length > 0 && !desc.includes(TODO), `${l.id} 설명에 확인 표시가 남지 않아요`);
     assert.equal(meta(html, 'property', 'og:title'), title, `${l.id} og:title`);
     assert.equal(meta(html, 'property', 'og:description'), desc, `${l.id} og:description`);

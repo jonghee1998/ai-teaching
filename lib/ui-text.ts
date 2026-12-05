@@ -149,6 +149,16 @@ export const UI_TEXT = {
     lastLesson: '지금 있는 레슨은 여기까지예요. 처음 화면으로 가요',
     termsTitle: '이 레슨의 용어',
   },
+  /** 레슨 형식 3(format 3) 칸 제목. 순서: 알게 되는 것 → 왜 중요한가요 → 소제목 본문 → 자주 하는 실수 → 해 보기 → 체크 */
+  lessonV3: {
+    learn: '이 레슨에서 알게 되는 것',
+    why: '왜 중요한가요',
+    mistakes: '자주 하는 실수',
+    practice: '해 보기',
+    quiz: '체크',
+    /** 왕초보용 용어 풀이 한 줄 앞 표시(스크린 리더) */
+    termLabel: '용어 풀이',
+  },
   account: {
     login: '로그인',
     loading: '잠시만요',

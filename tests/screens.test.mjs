@@ -32,6 +32,8 @@ import {
   documentWidth,
   expectedDirection,
   expectedLedes,
+  levelSignals,
+  changesNewestFirst,
   hasHorizontalScroll,
   isLoggedOutMe,
   isLoginRedirect,
@@ -95,11 +97,64 @@ test('run.mjs: 넘침은 window.innerWidth가 아니라 viewportSize 폭과 비�
   assert.match(OVERFLOW_PROBE.fit, /width:100%/);
 });
 
-test('expectedLedes는 수준별 explain[0]을 고른다(레슨 1-3 실제 파일)', () => {
-  const lesson = JSON.parse(read('content/lessons/1/1-3.json'));
+test('expectedLedes·levelSignals: 옛 형식(3-1)은 수준별 explain[0]을 lede로 고른다', () => {
+  const lesson = JSON.parse(read('content/lessons/3/3-1.json'));
   const ledes = expectedLedes(lesson);
-  for (const lv of LEVEL_KEYS) assert.equal(ledes[lv], lesson.byLevel[lv].explain[0]);
+  const sig = levelSignals(lesson);
+  for (const lv of LEVEL_KEYS) {
+    assert.equal(ledes[lv], lesson.byLevel[lv].explain[0]);
+    assert.deepEqual(sig[lv], { lede: ledes[lv] });
+  }
   assert.equal(new Set(Object.values(ledes)).size, 4, '네 수준 문구가 서로 달라야 수준 전환을 확인할 수 있어요');
+});
+
+for (const id of ['1-1', '1-2', '1-3', '1-4']) {
+  test(`levelSignals: 형식 3(레슨 ${id} 실제 파일)은 lede 없이 본문 소제목·본문 용어 풀이로 수준 전환을 확인한다`, () => {
+    const lesson = JSON.parse(read(`content/lessons/1/${id}.json`));
+    assert.equal(lesson.format, 3);
+    const sig = levelSignals(lesson);
+    const more = lesson.sections.find((x) => Array.isArray(x.levels));
+    const plains = lesson.sections.flatMap((x) => (x.terms ?? []).map((t) => t.plain));
+    assert.ok(more && plains.length > 0, `${id}에는 '조금 더' 소제목과 왕초보 용어 풀이가 있어요`);
+    for (const lv of LEVEL_KEYS) {
+      assert.equal(sig[lv].lede, undefined, `${lv}: 형식 3에는 lede가 없어요`);
+      for (const part of ['sections', 'terms'])
+        assert.ok(sig[lv][part].show.every((w) => !sig[lv][part].hide.includes(w)), `${lv} ${part}: 보이는 글과 숨는 글이 겹치지 않아요`);
+    }
+    // 왕초보만 용어 풀이, 보통·숙련자만 '조금 더'
+    for (const p of plains) {
+      assert.ok(sig.beginner0.terms.show.includes(p));
+      for (const lv of ['beginner', 'intermediate', 'advanced']) assert.ok(sig[lv].terms.hide.includes(p), lv);
+    }
+    for (const lv of ['beginner0', 'beginner']) assert.ok(sig[lv].sections.hide.includes(more.title), lv);
+    for (const lv of ['intermediate', 'advanced']) assert.ok(sig[lv].sections.show.includes(more.title), lv);
+    assert.notDeepEqual(sig.advanced, sig.beginner);
+    assert.notDeepEqual(sig.beginner0, sig.beginner);
+  });
+}
+
+test('levelSignals와 화면 검사: 용어 풀이는 main 전체가 아니라 본문 .v3-terms에서 찾는다(모바일 용어사전과 겹쳐도 됨)', () => {
+  // 1-4의 왕초보 풀이 문장 중 하나는 용어사전 설명에도 들어 있어요 — main 전체로 보면 초보 이상에서 늘 '보임'으로 걸려요.
+  const lesson = JSON.parse(read('content/lessons/1/1-4.json'));
+  const glossary = JSON.parse(read('content/glossary.json'));
+  const defs = JSON.stringify(glossary);
+  const plains = lesson.sections.flatMap((x) => (x.terms ?? []).map((t) => t.plain));
+  assert.ok(plains.some((p) => defs.includes(p.split('. ')[0])), '겹침 사례가 실제로 있어요(이 검사가 의미 있는 이유)');
+  const run = read('scripts/screens/run.mjs');
+  const fn = run.slice(run.indexOf('async function levelShows'), run.indexOf('async function checkHome'));
+  assert.match(fn, /main \.lv3/);
+  assert.match(fn, /\.v3-sec h2/);
+  assert.match(fn, /\.v3-terms li/);
+  assert.doesNotMatch(fn, /main\.innerText/);
+});
+
+test('changesNewestFirst: 바뀐 점 항목은 최신순(같은 날 허용)', () => {
+  assert.ok(changesNewestFirst(['2026-12-05']));
+  assert.ok(changesNewestFirst(['2026-12-05', '2026-12-05', '2026-12-04']));
+  assert.ok(!changesNewestFirst(['2026-12-04', '2026-12-05']));
+  const run = read('scripts/screens/run.mjs');
+  assert.match(run, /\.upd-review \.upd-change/);
+  assert.doesNotMatch(run, /locator\('\.upd-review li'\)\.count\(\)/, '요약 줄 수는 알림 전체가 아니라 변경 항목마다 세요');
 });
 
 test('normalizeText는 공백을 하나로 줄인다', () => {

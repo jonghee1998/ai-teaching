@@ -1264,6 +1264,92 @@ button.feedback {
 .lesson .note {
   margin: 22px 0 0;
 }
+
+/* ── 레슨 형식 3(app/learn/[lesson]/LessonV3View.ts). DESIGN.md '레슨 형식 3' 절.
+   읽기 타이포: 본문 17px(1023px 이하 16px)·줄간격 1.7, 소제목 위 여백 넉넉히. 색·글꼴은 기존 토큰 그대로. ── */
+.lv3 {
+  font-size: 17px;
+  line-height: 1.7;
+}
+.lesson .lv3 > section {
+  margin: 0 0 52px;
+}
+.lesson .lv3 section p {
+  margin: 0 0 16px;
+  max-width: 38em;
+}
+/* 목록·굵은 글씨는 형식 3 칸(알게 되는 것·용어 풀이·자주 하는 실수)에만 — 해 보기·체크는 기존 규칙 그대로 */
+.v3-learn ul,
+.v3-mistakes ul {
+  margin: 0;
+  padding-left: 22px;
+}
+.v3-learn li,
+.v3-mistakes li {
+  margin: 0 0 8px;
+  max-width: 38em;
+}
+.v3-learn li::marker,
+.v3-mistakes li::marker {
+  color: var(--spot);
+}
+.v3-mistakes b,
+.v3-terms b {
+  font-weight: 700;
+  color: var(--ink);
+}
+/* 이 레슨에서 알게 되는 것: 3줄 요약 자리의 옅은 코발트 상자(.sum과 같은 토큰) */
+.lesson .lv3 > section.v3-learn {
+  margin-bottom: 44px;
+  padding: 22px 26px;
+  border-radius: var(--r-box);
+  background: var(--spot-soft);
+}
+.sheet .v3-learn h2 {
+  font: 700 14px/1.4 var(--hf);
+  letter-spacing: 0.01em;
+  color: var(--spot);
+  margin: 0 0 10px;
+}
+.v3-learn li:last-child {
+  margin-bottom: 0;
+}
+/* 소제목 본문: 위 여백을 넉넉히(앞 칸 아래 52px + 8px) */
+.lv3 .v3-sec {
+  padding-top: 8px;
+}
+/* 왕초보용 용어 풀이 한 줄 */
+.lv3 .v3-terms {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 12px 16px;
+  border-radius: var(--r-box);
+  background: var(--ground);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.lv3 .v3-terms li {
+  margin: 0;
+}
+.lv3 .v3-terms li + li {
+  margin-top: 4px;
+}
+/* 자주 하는 실수: 굵은 한 줄 + 짧은 설명 */
+.lv3 .v3-mistakes li {
+  margin-bottom: 12px;
+}
+.lv3 .v3-sec .dg-fig {
+  margin: 8px 0 24px;
+}
+@media (max-width: 1023px) {
+  /* 레슨 형식 3: 모바일 본문 16px */
+  .lv3 {
+    font-size: 16px;
+  }
+  .lesson .lv3 > section.v3-learn {
+    padding: 18px;
+  }
+}
 .stuck {
   display: flex;
   align-items: center;

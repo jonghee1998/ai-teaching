@@ -75,8 +75,10 @@ test('새 형식: paidOnly 블록이 있으면 freeAlt 필요, via AI가 paidOnl
   );
 });
 
-test('format 값은 2이거나 없어야 하고, 옛 형식 실습에 공통 steps를 쓰면 오류', () => {
-  hasError(errorsOf((l) => (l.format = 3)), /format/);
+test('format 값은 2·3이거나 없어야 하고, 옛 형식 실습에 공통 steps를 쓰면 오류', () => {
+  hasError(errorsOf((l) => (l.format = 4)), /format/);
+  // 새 형식 레슨에 format 3만 붙이면 형식 3에 없는 필드(summary·byLevel)로 오류
+  hasError(errorsOf((l) => (l.format = 3)), /byLevel: format 3/);
   const legacy = goodV2();
   delete legacy.format;
   hasError(validateLesson(legacy, GLOSSARY, ICONS), /새 형식\(format 2\) 레슨에서만/);
@@ -193,8 +195,8 @@ const REAL_GLOSSARY = glossaryIds(JSON.parse(readFileSync(join(ROOT, 'content', 
 test('실제 새 형식 레슨은 분량·금지 표현 검사를 통과한다(옛 형식은 대상 아님)', () => {
   const v2 = REAL.filter(isV2Lesson);
   assert.deepEqual(v2.flatMap(lessonStyleProblems), []);
-  // 옛 형식은 검사 대상이 아니므로 언제나 빈 결과
-  for (const l of REAL.filter((x) => !isV2Lesson(x))) assert.deepEqual(lessonStyleProblems(l), []);
+  // 옛 형식은 검사 대상이 아니므로 언제나 빈 결과(형식 3은 tests/lesson-ch1.test.mjs가 봐요)
+  for (const l of REAL.filter((x) => !isV2Lesson(x) && x.format === undefined)) assert.deepEqual(lessonStyleProblems(l), []);
 });
 
 test('새 형식은 1장부터 옮겨요: 2~10장 레슨은 아직 옛 형식이고 validateLesson을 그대로 통과한다', () => {
@@ -246,28 +248,4 @@ test('옛 형식 퀴즈는 여전히 정확히 3개·종류 하나씩', () => {
   hasError(short, /kind 'apply'는 정확히 1개/);
 });
 
-// ---------- 1장(새 기준으로 다시 쓴 레슨) ----------
-const CH1 = REAL.filter((l) => l.module === 1);
-
-test('1장 레슨 1-1~1-4는 모두 새 형식이고 스키마·분량·금지 표현 검사를 통과한다', () => {
-  assert.deepEqual(CH1.map((l) => l.id).sort(), ['1-1', '1-2', '1-3', '1-4']);
-  for (const l of CH1) {
-    assert.equal(l.format, 2, `${l.id}: 새 형식`);
-    assert.deepEqual(validateLesson(l, REAL_GLOSSARY, ICONS), [], l.id);
-    assert.deepEqual(lessonStyleProblems(l), [], l.id);
-    for (const lv of LEVELS) assert.ok(isPracticeV2(l.byLevel[lv].practice), `${l.id} ${lv}: 새 형식 실습`);
-  }
-});
-
-test('1-1(파일과 폴더)은 최소화: 도식·실습 소개(common)·예시 자료 없음, 설명 2문단 이하, 퀴즈 2개 이하(상황 판단 포함)', () => {
-  const l = CH1.find((x) => x.id === '1-1');
-  assert.equal(l.diagram, undefined, '1-1에는 도식이 없어요');
-  for (const lv of LEVELS) {
-    const c = l.byLevel[lv];
-    assert.equal(c.practice.common, undefined, `${lv}: practice.common 없음`);
-    assert.equal(c.practice.material, undefined, `${lv}: 예시 자료 없음`);
-    assert.ok(c.explain.length >= 1 && c.explain.length <= 2, `${lv}: explain ${c.explain.length}문단(최대 2)`);
-    assert.ok(c.quiz.length <= 2, `${lv}: 퀴즈 ${c.quiz.length}개(최대 2)`);
-    assert.ok(c.quiz.some((q) => q.kind === 'situation'), `${lv}: 상황 판단 문제 있음`);
-  }
-});
+// 1장(1-1~1-4)은 형식 3으로 옮겼어요. 실제 1장 검사는 tests/lesson-ch1.test.mjs에 있어요.
