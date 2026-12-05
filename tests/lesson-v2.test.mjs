@@ -199,12 +199,13 @@ test('실제 새 형식 레슨은 분량·금지 표현 검사를 통과한다(�
   for (const l of REAL.filter((x) => !isV2Lesson(x) && x.format === undefined)) assert.deepEqual(lessonStyleProblems(l), []);
 });
 
-test('형식 3은 1장부터 옮겨요: 1·2장은 형식 3, 3~10장 레슨은 아직 옛 형식이고 validateLesson을 그대로 통과한다', () => {
-  for (const l of REAL.filter((x) => x.module <= 2)) assert.equal(l.format, 3, `${l.id}: 1·2장은 형식 3`);
-  const later = REAL.filter((l) => l.module >= 3);
+test('형식 3은 장 단위로 옮겨요: 1·2·4장은 형식 3, 나머지 장 레슨은 아직 옛 형식이고 validateLesson을 그대로 통과한다', () => {
+  const V3_MODULES = [1, 2, 4];
+  for (const l of REAL.filter((x) => V3_MODULES.includes(x.module))) assert.equal(l.format, 3, `${l.id}: 1·2·4장은 형식 3`);
+  const later = REAL.filter((l) => !V3_MODULES.includes(l.module));
   assert.ok(later.length > 0);
   for (const l of later) {
-    assert.equal(l.format, undefined, `${l.id}: 3~10장은 개편 전까지 옛 형식`);
+    assert.equal(l.format, undefined, `${l.id}: 나머지 장은 개편 전까지 옛 형식`);
     assert.deepEqual(validateLesson(l, REAL_GLOSSARY, ICONS), []);
   }
 });
