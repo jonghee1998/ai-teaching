@@ -23,6 +23,7 @@ import {
   SHEET_FLOW,
   SIZES,
   boxInside,
+  boxInViewport,
   FEEDBACK_ENTRY_PAGES,
   FEEDBACK_FLOW,
   HEADER_BOXES,
@@ -532,6 +533,15 @@ async function checkLongName(context, base, size) {
 // AI 빼기·더하기·요금제·수준을 바꿔 저장 → 주소에서 level·ai가 빠지고 본문·실습 칸 기준 한 줄에 바로 반영, 새로 고쳐도 유지,
 // 다음 레슨 링크에 옛 쿼리 없음. 로그인 전(브라우저 저장)과 로그인 상태(세션 티켓 PUT, 가짜 응답) 둘 다 확인해요.
 // 로그인 전 저장은 profile GET 401(로그인 전이라는 정상 신호)이 콘솔에 찍혀서 이 페이지의 콘솔은 검사하지 않아요.
+// 시트를 열자마자(스크롤 없이) 아래 버튼 줄의 첫 버튼(저장·보내기)이 화면 안에 다 보이는지 봐요.
+// 버튼 줄은 시트 안에 붙어 있고(sticky), 아래에 안전 영역 여백이 있어요(app/globals.css .aisheet-foot).
+async function footInViewport(dialog, vp, label) {
+  const r = await dialog.locator('.aisheet-foot button.btn').first().boundingBox();
+  const b = r ? { left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height } : null;
+  const shown = b ? `${Math.round(b.top)}~${Math.round(b.bottom)}px / 화면 높이 ${vp.height}px` : '없음';
+  check(boxInViewport(b, vp), `${label}: 아래 버튼 줄 첫 버튼이 스크롤 없이 화면 안 (${shown})`);
+}
+
 // 시트를 연 모습을 크기마다 한 장(sheet) 찍어요(PAGES 장수와 따로).
 async function checkSheetFlow(context, base, size, sheetShots) {
   const f = SHEET_FLOW;
@@ -569,6 +579,7 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     const box = r ? { left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height, width: r.width } : null;
     const vp = { width: Math.min(page.viewportSize()?.width ?? NaN, size.width), height: size.height };
     check(sheetPlacement(box, vp, size.name), `${label}: ${size.name === 'desktop' ? '오른쪽' : '아래'} 시트 자리 (${JSON.stringify(box)})`);
+    await footInViewport(dialog, vp, label);
     const file = join(OUT, shotName(size.name, f.slug));
     await page.screenshot({ path: file });
     sheetShots.push(file);
@@ -888,6 +899,7 @@ async function checkFeedbackEntries(browser, base, size, shots) {
       const r = await dialog.boundingBox();
       const box = r ? { left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height, width: r.width } : null;
       check(sheetPlacement(box, vp, size.name), `${label}: ${size.name === 'desktop' ? '오른쪽' : '아래'} 시트 자리`);
+      await footInViewport(dialog, vp, label);
       const radios = await dialog.locator('input[name="feedback-kind"]').count();
       check(radios === 5, `${label}: 종류 5개 (${radios}개)`);
       await noHorizontalScroll(page, size, `${label}(열림)`);
