@@ -1372,6 +1372,80 @@ button.feedback {
 .lv3 .v3-sec .dg-fig {
   margin: 8px 0 24px;
 }
+/* 소제목 본문 블록(문단 외): 점 목록·번호 단계·표·강조 한 줄. 기존 토큰만, 장식 없이. */
+.lv3 .v3-list,
+.lv3 .v3-steps {
+  margin: 0 0 16px;
+  padding-left: 22px;
+  max-width: 38em;
+}
+.lv3 .v3-list li,
+.lv3 .v3-steps li {
+  margin: 0 0 8px;
+}
+.lv3 .v3-list li:last-child,
+.lv3 .v3-steps li:last-child {
+  margin-bottom: 0;
+}
+.lv3 .v3-list li::marker {
+  color: var(--spot);
+}
+.lv3 .v3-steps li::marker {
+  color: var(--spot);
+  font: 700 0.94em var(--hf);
+}
+.lv3 .v3-list b {
+  font-weight: 700;
+  color: var(--ink);
+}
+/* 강조 한 줄: 왼쪽 굵은 선 + 옅은 면(기억할 것은 코발트, 주의는 알아두기 미색·황토) */
+.lesson .lv3 section p.v3-callout {
+  margin: 4px 0 20px;
+  padding: 12px 16px;
+  border-left: 3px solid var(--spot);
+  border-radius: 0 var(--r-btn) var(--r-btn) 0;
+  background: var(--spot-soft);
+}
+.lesson .lv3 section p.v3-callout-caution {
+  border-left-color: var(--noteink);
+  background: var(--note);
+}
+.v3-callout b {
+  display: block;
+  font: 700 14px/1.4 var(--hf);
+  color: var(--spot);
+  margin-bottom: 2px;
+}
+.v3-callout-caution b {
+  color: var(--noteink);
+}
+/* 표: 얇은 선만. 첫 칸은 줄 머리(먹색 600) */
+.lv3 .v3-table {
+  margin: 4px 0 20px;
+  max-width: 38em;
+}
+.lv3 .v3-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.lv3 .v3-table th,
+.lv3 .v3-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.lv3 .v3-table thead th {
+  font: 600 13.5px/1.4 var(--hf);
+  color: var(--sub);
+  border-bottom-color: var(--faint);
+}
+.lv3 .v3-table tbody th {
+  font-weight: 600;
+  color: var(--ink);
+}
 @media (max-width: 1023px) {
   /* 레슨 형식 3: 모바일 본문 16px */
   .lv3 {
@@ -1379,6 +1453,49 @@ button.feedback {
   }
   .lesson .lv3 > section.v3-learn {
     padding: 18px;
+  }
+}
+/* 표: 좁은 화면(767px 이하, 390 포함)은 줄마다 카드 — 머리행은 화면에서 숨기고(읽기 도구에는 남김), 칸은 '칸 이름 | 값' 2열 */
+@media (max-width: 767px) {
+  .lv3 .v3-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .lv3 .v3-table table,
+  .lv3 .v3-table tbody,
+  .lv3 .v3-table tr,
+  .lv3 .v3-table th,
+  .lv3 .v3-table td {
+    display: block;
+    width: auto;
+  }
+  .lv3 .v3-table tr {
+    border: 1px solid var(--rule);
+    border-radius: var(--r-box);
+    padding: 10px 14px;
+    margin: 0 0 10px;
+  }
+  .lv3 .v3-table tbody th,
+  .lv3 .v3-table td {
+    border-bottom: 0;
+    padding: 3px 0;
+  }
+  .lv3 .v3-table tbody th {
+    padding-bottom: 6px;
+  }
+  .lv3 .v3-table td {
+    display: grid;
+    grid-template-columns: 6.5em minmax(0, 1fr);
+    gap: 8px;
+  }
+  .lv3 .v3-table td::before {
+    content: attr(data-label);
+    color: var(--sub);
+    font-size: 13px;
   }
 }
 .stuck {

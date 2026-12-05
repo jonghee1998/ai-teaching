@@ -7,7 +7,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LessonV3View } from '../app/learn/[lesson]/LessonV3View.ts';
 import { PracticeSectionView } from '../app/learn/[lesson]/PracticeSectionView.ts';
-import { LESSON_FORMAT_V3, LEVELS, V3_LIMITS, isLessonV3, validateLesson } from '../lib/curriculum.ts';
+import { LESSON_FORMAT_V3, LEVELS, V3_LIMITS, blockTexts, isLessonV3, validateLesson } from '../lib/curriculum.ts';
 import { V3_LEARN_MAX, V3_PARAGRAPH_MAX_SENTENCES, V3_SECTIONS_MAX, isV3Lesson, lessonStyleProblems } from '../lib/lesson-style.ts';
 import { v3Practice, v3Sections } from '../lib/lesson-view.ts';
 import { lessonDescription } from '../lib/seo.ts';
@@ -280,7 +280,7 @@ test('CONTENT_GUIDE: 확정 구성·본보기 1-1(글자 그대로)·비유/도�
   const lines = [
     ...l.learn,
     ...l.why,
-    ...l.sections.filter((s) => !s.levels).flatMap((s) => [s.title, ...s.paragraphs]),
+    ...l.sections.filter((s) => !s.levels).flatMap((s) => [s.title, ...s.paragraphs.flatMap(blockTexts)]),
     ...l.mistakes.flatMap((m) => [m.title, m.body]),
     ...l.practice.steps,
     ...l.quiz.map((q) => q.q),
