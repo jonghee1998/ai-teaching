@@ -106,7 +106,9 @@ export const UI_TEXT = {
     freeAltTitle: '내 요금제로는 그대로 하기 어려워요',
     freeAltLead: '대신 이렇게 해 봐요.',
     noAiTitle: '아직 내 AI를 안 골랐어요',
-    noAiBody: '쓰는 AI와 요금제를 고르면, 그 AI에 맞춘 순서와 복사할 프롬프트를 여기에 보여 드려요.',
+    noAiBody: '아래는 AI를 처음 쓰는 경우의 순서예요. 쓰는 AI와 요금제를 고르면 그 AI에 맞춘 순서로 바꿔 보여 드려요.',
+    /** 고른 AI가 둘 이상일 때 실습 칸 맨 위 AI 고르기 탭의 이름(스크린 리더) */
+    practicePick: '어느 AI로 해 볼지 고르기',
     noAiLink: '내 AI 고르기',
     copy: '복사',
     copied: '복사했어요',

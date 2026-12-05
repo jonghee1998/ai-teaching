@@ -141,9 +141,13 @@ type Profile = { ais: ProfileEntry[] };
   - 예외(새 형식 실습, `byAi.none.via` 없음): `minPlan === 'free'`이고 `none`을 포함해 어느 AI 블록도 `paidOnly`가 아니면 `true`.
 
 ### 화면 판정 규칙
-1. 실습 영역에는 `practiceAis(profile, providers)`에 든 AI마다 (그 순서대로) `byAi.<AI>` 안내 블록을 보여 준다.
-2. 그중 `canDo(profile, practice, ai, providers)`가 `false`인 AI에는 안내 블록과 함께 **`freeAlt`(무료 대안)**를 보여 준다.
-3. `none`도 같다: 안내 블록은 항상 보이고, via AI 무료로 안 되는 실습이면 안내 블록 + `freeAlt`.
+1. 실습 영역에는 **AI 하나의 안내 블록만** 보여 준다(`practiceChoice`, `lib/lesson-view.ts`). 같은 실습을 AI마다 늘어놓지 않는다.
+   - `practiceAis(profile, providers)` 중 실제 AI(chatgpt·claude·gemini)가 하나면 그 AI의 `byAi.<AI>` 블록.
+   - 둘 이상이면 실습 칸 맨 위에 AI 고르기 탭(고른 순서)을 두고 고른 AI 하나의 블록. 고른 탭은 브라우저(`ait:practice-ai`)에 기억하고, 기억한 값이 없거나 지금 고른 AI가 아니면 처음 고른 AI를 연다. 탭이 있으면 탭이 '지금 어느 AI 기준인지'를 알려 주는 역할을 한다(따로 한 줄을 더 두지 않는다).
+   - 고른 AI가 없거나 `none`(안 써봄)이면 `byAi.none` 블록(via 무료 가입 경로) 하나. AI를 안 골랐으면 그 위에 'AI 고르기' 안내를 둔다.
+   - 새 형식은 고른 AI의 차이 블록을 그린 뒤 공통 `steps`·`prompt`를 한 번만 그리고, 옛 형식은 고른 AI 블록 안의 단계·프롬프트를 그린다. 어느 쪽이든 프롬프트는 레슨 화면에 한 번만 나온다.
+2. 보여 주는 AI의 `canDo(profile, practice, ai, providers)`가 `false`이면 안내 블록과 함께 **`freeAlt`(무료 대안)**를 보여 준다(요금제 판정은 고른 AI 기준).
+3. `none`도 같다: via AI 무료로 안 되는 실습이면 안내 블록 + `freeAlt`.
 
 ## 용어사전 `content/glossary.json`
 용어(`Term`) 배열. 타입·검사기는 `lib/glossary.ts`.
