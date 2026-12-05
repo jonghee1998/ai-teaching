@@ -1,6 +1,7 @@
 // 건너뛰기 링크('본문으로 바로 가요', .skip)와 시트 닫기 뒤 포커스 복귀.
 // - CSS: 키보드 포커스(:focus-visible)에서만 보이고, :focus만으로는 보이지 않아요. 보일 때는 위쪽 바 가운데의 작은 칩.
-//   보이는 규칙은 (hover: hover) and (pointer: fine) 안에만 있어 터치 기기에서는 포커스를 받아도 화면 밖이에요.
+//   보이는 규칙은 (hover: hover) and (pointer: fine) 안, 그리고 Tab을 누른 뒤(<html data-kbd>)에만 있어요.
+//   터치 기기에서는 Tab 없이 포커스를 받아도 화면 밖이에요. 외부 키보드로 Tab을 누르면 보여요.
 // - 포커스 복귀: 시트를 닫으면 연 버튼으로 돌아가고, 건너뛰기 링크로는 절대 가지 않아요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,6 +11,7 @@ import { pickFocusReturn, returnFocus, isSkipLink } from '../lib/focus-return.ts
 import { createAiSheetStore } from '../lib/ai-sheet.ts';
 import { createFeedbackSheetStore } from '../lib/feedback-sheet.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
+import { trackKeyboardModality, KBD_ATTR } from '../lib/input-modality.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -35,14 +37,14 @@ test('CSS: .skip은 기본으로 화면 밖(top 음수)이에요', () => {
 test('CSS: .skip은 :focus-visible에서만 보이고, :focus만으로는 보이지 않아요', () => {
   const rules = skipRules();
   const visible = rules.filter(([sel]) => sel.split(',').some((s) => /\.skip:focus-visible\b/.test(s.trim())));
-  assert.equal(visible.length, 1, '.skip:focus-visible 규칙이 하나 있어요');
-  assert.match(visible[0][1], /top:\s*\d+px;/, '보일 때는 위쪽 바 안(양수 top)');
+  assert.equal(visible.length, 2, '.skip:focus-visible 규칙은 마우스 기기용·키보드 표시용 두 개');
+  for (const [, body] of visible) assert.match(body, /top:\s*\d+px;/, '보일 때는 위쪽 바 안(양수 top)');
   // .skip:focus(뒤에 -visible 없이)로 위치를 바꾸는 규칙이 없어요 — 터치·마우스·프로그램 포커스로는 안 보여요.
   const plainFocus = rules.filter(([sel]) => sel.split(',').some((s) => /\.skip:focus(?!-visible)(?![\w-])/.test(s.trim())));
   assert.deepEqual(plainFocus, [], ':focus만으로 보이는 규칙이 없어요');
   // :focus-within·:active 같은 다른 상태로도 보이지 않아요.
   const others = rules.filter(([sel]) => sel !== '.skip' && !/\.skip:focus-visible\b/.test(sel));
-  assert.deepEqual(others, [], '.skip 규칙은 기본과 :focus-visible 두 개뿐');
+  assert.deepEqual(others, [], '.skip 규칙은 기본과 :focus-visible 규칙뿐');
 });
 
 /** 선택자에 .skip이 들어간 규칙마다 감싸는 at-rule 머리(@media …) 목록 [선택자, [머리…]] */
@@ -61,20 +63,70 @@ function skipRuleContexts() {
   return out;
 }
 
-test('CSS: .skip이 보이는 규칙은 (hover: hover) and (pointer: fine) 안의 :focus-visible에만 있어요', () => {
+test('CSS: .skip이 보이는 규칙은 (hover: hover) and (pointer: fine) 안의 :focus-visible과 Tab 표시(data-kbd) 뒤의 :focus-visible에만 있어요', () => {
   const ctx = skipRuleContexts();
   const visible = ctx.filter(([sel]) => /\.skip:focus-visible\b/.test(sel));
-  assert.equal(visible.length, 1, '.skip:focus-visible 규칙이 하나');
-  const media = visible[0][1].map((h) => h.replace(/\s+/g, ' '));
-  assert.deepEqual(media, ['@media (hover: hover) and (pointer: fine)'], '마우스·트랙패드 기기 미디어 쿼리 안에만 있어요');
+  assert.equal(visible.length, 2, '.skip:focus-visible 규칙이 두 개');
+  const norm = (hs) => hs.map((h) => h.replace(/\s+/g, ' '));
+  // 1) 마우스·트랙패드 기기: 미디어 쿼리 안의 맨 .skip:focus-visible
+  const mouse = visible.filter(([sel, hs]) => sel === '.skip:focus-visible');
+  assert.equal(mouse.length, 1);
+  assert.deepEqual(norm(mouse[0][1]), ['@media (hover: hover) and (pointer: fine)'], '마우스·트랙패드 기기 미디어 쿼리 안');
+  // 2) 터치 기기 + 외부 키보드: Tab을 눌러야 붙는 <html data-kbd> 아래에서만
+  const kbd = visible.filter(([sel]) => sel !== '.skip:focus-visible');
+  assert.equal(kbd.length, 1);
+  assert.equal(kbd[0][0].replace(/\s+/g, ' '), ':root[data-kbd] .skip:focus-visible', 'Tab 표시가 있어야만 보여요');
+  // 미디어 쿼리 밖의 맨 .skip:focus-visible은 없어요 — iOS의 가짜 :focus-visible만으로는 안 보여요.
+  assert.ok(!visible.some(([sel, hs]) => sel === '.skip:focus-visible' && hs.length === 0));
   // 기본 .skip은 미디어 쿼리 밖이라 터치 기기(pointer: coarse)에서도 화면 밖에 있어요.
   const base = ctx.filter(([sel]) => sel === '.skip');
   assert.equal(base.length, 1);
   assert.deepEqual(base[0][1], [], '기본 규칙은 미디어 쿼리 밖');
   // 그 밖에 .skip을 건드리는 규칙(다른 미디어 쿼리 포함)은 없어요.
-  assert.equal(ctx.length, 2, '.skip 규칙은 기본과 보이는 규칙 두 개뿐');
+  assert.equal(ctx.length, 3, '.skip 규칙은 기본과 보이는 규칙 두 개뿐');
   // 스크린리더 접근 유지: display:none·visibility:hidden으로 숨기지 않아요.
   for (const [, body] of skipRules()) assert.doesNotMatch(body, /display:\s*none|visibility:\s*hidden/);
+});
+
+function fakeEnv() {
+  const listeners = [];
+  const target = (name) => ({
+    addEventListener: (type, fn, cap) => listeners.push({ name, type, fn, cap }),
+    removeEventListener: (type, fn) => {
+      const i = listeners.findIndex((l) => l.name === name && l.type === type && l.fn === fn);
+      if (i >= 0) listeners.splice(i, 1);
+    },
+  });
+  const attrs = new Map();
+  const root = { setAttribute: (k, v) => attrs.set(k, v), removeAttribute: (k) => attrs.delete(k) };
+  const fire = (name, type, e = {}) => listeners.filter((l) => l.name === name && l.type === type).forEach((l) => l.fn(e));
+  return { doc: target('doc'), win: target('win'), root, attrs, fire, listeners };
+}
+
+test('Tab 표시: Tab을 누르면 data-kbd가 붙고, 누르기·뒤로 가기 복원에서는 떼요', () => {
+  const env = fakeEnv();
+  const stop = trackKeyboardModality(env.doc, env.win, env.root);
+  assert.equal(env.attrs.has(KBD_ATTR), false, '처음(페이지 로드)에는 없어요');
+  env.fire('doc', 'keydown', { key: 'a' });
+  assert.equal(env.attrs.has(KBD_ATTR), false, 'Tab이 아닌 키(글자 입력)로는 붙지 않아요');
+  env.fire('doc', 'keydown', { key: 'Tab' });
+  assert.equal(env.attrs.has(KBD_ATTR), true, 'Tab을 누르면 붙어요');
+  env.fire('doc', 'pointerdown', {});
+  assert.equal(env.attrs.has(KBD_ATTR), false, '손가락·마우스로 누르면 떼요');
+  env.fire('doc', 'keydown', { key: 'Tab' });
+  env.fire('win', 'pageshow', { persisted: false });
+  assert.equal(env.attrs.has(KBD_ATTR), true, '보통 페이지 표시로는 그대로');
+  env.fire('win', 'pageshow', { persisted: true });
+  assert.equal(env.attrs.has(KBD_ATTR), false, '뒤로 가기(bfcache) 복원에서는 떼요');
+  // keydown·pointerdown은 캡처 단계에서 들어 포커스가 옮겨 가기 전에 표시가 바뀌어요.
+  assert.ok(env.listeners.filter((l) => l.name === 'doc').every((l) => l.cap === true));
+  stop();
+  assert.equal(env.listeners.length, 0, '멈추면 듣기를 모두 떼요');
+});
+
+test('Tab 표시는 루트 레이아웃에서 모든 화면에 켜져요', () => {
+  const layout = read('app/layout.tsx');
+  assert.match(layout, /<KeyboardModality \/>/);
 });
 
 test('코드: 건너뛰기 링크나 첫 링크에 포커스를 주는 곳이 없어요', () => {
