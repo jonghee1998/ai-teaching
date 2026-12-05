@@ -169,6 +169,20 @@ button {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* 데스크톱 화면 이동(SiteHeader .site-nav): 하단 탭이 숨겨지는 1024px 이상의 '용어'·'내 진도' 진입점. 모바일에서는 숨겨요. */
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.site-nav a {
+  color: var(--sub);
+  font-weight: 600;
+}
+.site-nav a:hover,
+.site-nav a[aria-current] {
+  color: var(--ink);
+}
 .me .sep {
   width: 1px;
   height: 18px;
@@ -790,7 +804,8 @@ button.feedback {
   /* 위쪽 바에는 '내 AI' 버튼이 없어요(레슨 실습 칸 위·/me에서 시트를 열어요). */
   .chap,
   .me .sep,
-  .me .feedback {
+  .me .feedback,
+  .site-nav {
     display: none;
   }
   .me {

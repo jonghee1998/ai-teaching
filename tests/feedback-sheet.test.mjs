@@ -317,7 +317,7 @@ test('/me·계정·약관·시작은 SiteHeader 기본(하단 탭 없음) → �
     assert.doesNotMatch(s, /hasBottomTabs|BottomTabs/, `${f}에는 하단 탭 없음`);
   }
   const frame = src('components/PageFrame.tsx');
-  assert.match(frame, /<SiteHeader chapter=\{chapter\} hasBottomTabs \/>/);
+  assert.match(frame, /<SiteHeader chapter=\{chapter\} hasBottomTabs current=\{tab\} \/>/);
   assert.match(frame, /<BottomTabs /);
   assert.doesNotMatch(frame, /href="#feedback"/, '자리만 있던 링크는 없음');
   const header = src('components/SiteHeader.tsx');

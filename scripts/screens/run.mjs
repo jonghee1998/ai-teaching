@@ -241,6 +241,8 @@ async function checkGlossary(page, label, sizeName) {
   if (sizeName === 'mobile') {
     const cur = await page.locator('nav.tabs a.tab[aria-current="page"]').getAttribute('href');
     check(cur === '/glossary', `${label}: 하단 탭 지금 탭 = 용어 (${cur})`);
+  } else {
+    await checkDesktopNav(page, label, '/glossary');
   }
 }
 
@@ -255,7 +257,18 @@ async function checkProgress(page, label, sizeName) {
   if (sizeName === 'mobile') {
     const cur = await page.locator('nav.tabs a.tab[aria-current="page"]').getAttribute('href');
     check(cur === '/progress', `${label}: 하단 탭 지금 탭 = 내 진도 (${cur})`);
+  } else {
+    await checkDesktopNav(page, label, '/progress');
   }
+}
+
+// 데스크톱(하단 탭 숨김): 위쪽 바 '용어'·'내 진도' 링크가 보이고, 지금 화면에 aria-current가 있어요.
+async function checkDesktopNav(page, label, current) {
+  const links = page.locator('header.mast nav.site-nav a:visible');
+  const hrefs = await links.evaluateAll((els) => els.map((e) => e.getAttribute('href')));
+  check(hrefs.join(',') === '/glossary,/progress', `${label}: 위쪽 바 '용어'·'내 진도' 링크 보임 (${hrefs.join(',')})`);
+  const cur = await page.locator('header.mast nav.site-nav a[aria-current="page"]').getAttribute('href');
+  check(cur === current, `${label}: 위쪽 바 지금 화면 = ${current} (${cur})`);
 }
 
 async function checkStart(page, label) {

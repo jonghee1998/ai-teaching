@@ -181,3 +181,16 @@ test('하단 탭: aria-disabled 없음, 세 탭 모두 링크, 화면마다 지�
   assert.match(src('components/PageFrame.tsx'), /<BottomTabs current=\{tab\} \/>/);
   assert.doesNotMatch(src('app/globals.css'), /\.tab\[aria-disabled\]/);
 });
+
+test('데스크톱 진입점: 위쪽 바에 용어·내 진도 링크(하단 탭이 숨겨지는 1024px 이상), 모바일은 숨김', () => {
+  const header = src('components/SiteHeader.tsx');
+  assert.match(header, /<nav className="site-nav" aria-label=\{UI_TEXT\.tabs\.label\}>/);
+  assert.match(header, /TABS\.filter\(\(tab\) => tab\.id !== 'learn'\)/, '용어·내 진도는 하단 탭과 같은 TABS(href)를 써요');
+  assert.match(header, /<Link key=\{tab\.id\} href=\{tab\.href\} prefetch=\{false\} aria-current=\{tab\.id === current \? 'page' : undefined\}>/);
+  assert.match(src('components/PageFrame.tsx'), /<SiteHeader chapter=\{chapter\} hasBottomTabs current=\{tab\} \/>/);
+  const css = src('app/globals.css');
+  const base = css.slice(0, css.indexOf('@media (max-width: 1023px)', css.indexOf('/* ── 하단 탭(모바일) ── */')));
+  assert.match(base, /\.site-nav \{\s*display: flex;/, '기본(데스크톱)은 보임');
+  const mobile = css.slice(css.indexOf('@media (max-width: 1023px)', css.indexOf('/* ── 하단 탭(모바일) ── */')));
+  assert.match(mobile, /\.me \.feedback,\s*\.site-nav \{\s*display: none;/, '모바일은 하단 탭이 진입점이라 숨김');
+});
