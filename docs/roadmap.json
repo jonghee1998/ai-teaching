@@ -152,7 +152,7 @@
       "id": "5",
       "title": "배포·첫 사용자",
       "status": "doing",
-      "note": "AI: 배포·DB 설정 문서 · 나: Vercel 연결, Neon 연결(Marketplace), 친구에게 써 보게 하고 피드백 전달"
+      "note": "AI: 배포·DB 설정 문서(docs/DEPLOY.md) · 나: Vercel 연결, Neon 연결(Marketplace), 친구에게 써 보게 하고 피드백 전달"
     },
     {
       "id": "6",
