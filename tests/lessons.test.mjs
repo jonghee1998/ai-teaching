@@ -145,13 +145,15 @@ test('빈 steps·prompt가 있으면 어느 레슨·수준·AI인지 알려 준�
   ]);
 });
 
-test('2-3(환각) 레슨은 네 수준 모두 지어낸 기준 자료(practice.material)가 비어 있지 않다', () => {
+test('2-3(환각) 레슨은 형식 3이고, 해 보기에서 출처를 받아 직접 확인하게 한다(예시 자료 칸 없음)', () => {
   const l = LESSONS.find((x) => x.data.id === '2-3');
   assert.ok(l, "레슨 '2-3'이 없습니다");
-  for (const lv of LEVELS) {
-    const m = l.data.byLevel?.[lv]?.practice?.material;
-    assert.ok(isFilled(m), `2-3 · ${lv}: practice.material이 비어 있습니다`);
-  }
+  assert.equal(l.data.format, 3);
+  const p = l.data.practice;
+  assert.ok(p, '2-3: 해 보기가 있어야 해요');
+  assert.equal(p.material, undefined);
+  assert.match(p.prompt, /출처/);
+  assert.match(p.check, /출처/);
 });
 
 test('3모듈 레슨(3-1~3-5)은 네 수준 × 네 AI의 prompt에 나쁜 예와 좋은 예가 함께 있다', () => {

@@ -1,5 +1,5 @@
 // 새 작성 기준(docs/CONTENT_GUIDE.md '분량'·'유치함 금지') 기계 검사. 순수 TypeScript(파일 읽기 없음).
-// 새 형식(format 2)·형식 3(format 3) 레슨에만 적용해요. 옛 형식(2~10장)은 개편 때 이 검사 대상으로 옮겨요.
+// 새 형식(format 2)·형식 3(format 3) 레슨에만 적용해요. 옛 형식(3~10장)은 개편 때 이 검사 대상으로 옮겨요.
 
 import { LESSON_FORMAT_V2, LESSON_FORMAT_V3, LEVELS } from './curriculum.ts';
 

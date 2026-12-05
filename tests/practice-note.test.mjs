@@ -82,6 +82,14 @@ test('여러 AI는 탭(practiceAis 순서) + 고른 블록 하나이고 via 없�
   assert.deepEqual(expectedPracticeBlocks(lesson, 'beginner', 'zzz', providers), []);
 });
 
+test('expectedPracticeBlocks: 해 보기가 없는 형식 3 레슨(2-1 개념 레슨)은 블록 0개(화면 검사가 멈추지 않음)', () => {
+  const lesson = read('lessons/2/2-1.json');
+  assert.equal(lesson.practice, undefined);
+  for (const q of ['chatgpt:free,claude:free,gemini:free', 'none'])
+    for (const lv of ['beginner0', 'beginner', 'intermediate', 'advanced'])
+      assert.deepEqual(expectedPracticeBlocks(lesson, lv, q, providers), [], `${lv} ${q}`);
+});
+
 test('안내 문구에 화면 이름·위치, 기능, 한도가 모두 있고 해요체', () => {
   const n = UI_TEXT.lesson.unverifiedNote;
   assert.ok(n.includes('화면 이름·위치') && n.includes('기능') && n.includes('한도'));
