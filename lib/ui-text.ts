@@ -4,11 +4,6 @@
 export const UI_TEXT = {
   header: {
     homeLabel: '처음 화면으로 가요',
-    myAi: '내 AI',
-    myAiEmpty: '아직 안 골랐어요',
-    myAiOpen: '내 AI 바꾸기',
-    change: '바꾸기',
-    changeLabel: '내 AI 구성과 수준을 바꿔요',
     feedback: '의견 보내기',
     /** 모바일 사람 아이콘 링크(→ /me) 접근 이름 앞부분: '내 정보 (이름)' */
     meInfo: '내 정보',
@@ -39,6 +34,11 @@ export const UI_TEXT = {
     errInvalid: '보낸 내용을 확인하지 못했어요. 내용을 살펴본 뒤 다시 보내 주세요.',
     errLimited: '짧은 시간에 의견을 많이 보냈어요. 잠시 뒤 다시 보내 주세요.',
     errFailed: '지금은 의견을 보내지 못했어요. 잠시 뒤 다시 보내 주세요.',
+  },
+  /** 시트·첫 설문에서 칩 아래에 보이는 '지금 고른 요금제' 한 줄 설명(components/PlanDesc.ts) */
+  planDesc: {
+    empty: '요금제를 누르면 설명이 나와요.',
+    pending: '자세한 내용은 아직 확인 중이에요.',
   },
   /** 상단 '내 AI' 시트(docs/design/comp-account-sheet-d.png) */
   sheet: {
@@ -105,11 +105,18 @@ export const UI_TEXT = {
     planPending: '(요금제 이름 확인 중이에요)',
     freeAltTitle: '내 요금제로는 그대로 하기 어려워요',
     freeAltLead: '대신 이렇게 해 봐요.',
-    noAiTitle: '아직 내 AI를 안 골랐어요',
+    /** 실습 칸 위 한 줄(AI를 안 골랐을 때)·미선택 안내 굵은 글자. 버튼 '고르기'가 '내 AI' 시트를 열어요. */
+    noAiTitle: '아직 쓰는 AI를 안 골랐어요',
     noAiBody: '아래는 AI를 처음 쓰는 경우의 순서예요. 쓰는 AI와 요금제를 고르면 그 AI에 맞춘 순서로 바꿔 보여 드려요.',
     /** 고른 AI가 둘 이상일 때 실습 칸 맨 위 AI 고르기 탭의 이름(스크린 리더) */
     practicePick: '어느 AI로 해 볼지 고르기',
     noAiLink: '내 AI 고르기',
+    /** 실습 칸 위 한 줄 '지금 ○○ 기준이에요'의 틀({ai} 자리에 AI·요금제 이름) — practiceBasisText */
+    basis: '지금 {ai} 기준이에요',
+    /** '안 써봄' 칸의 기준 이름 */
+    basisNoneAi: "'AI를 아직 안 써 봤어요'",
+    basisChange: '바꾸기',
+    basisPick: '고르기',
     copy: '복사',
     copied: '복사했어요',
     copyFail: '길게 눌러 선택해 복사해요',
@@ -203,6 +210,8 @@ export const UI_TEXT = {
     lede: '코딩을 몰라도 괜찮아요. 내가 쓰는 AI와 요금제에 맞춰, AI를 쓰는 법을 원리부터 차근차근 배워요.',
     start: '시작하기',
     startNote: '내 수준과 쓰는 AI·요금제를 고르면, 거기에 맞춰 설명과 실습을 보여 드려요.',
+    /** 아직 AI를 안 골랐을 때 '시작하기' 아래 둘째 줄 */
+    startAiNote: '쓰는 AI는 시작하기를 누른 뒤 나오는 질문에서 골라요. 나중에 레슨의 실습 칸에서 바꿀 수 있어요.',
     aboutLink: '이 사이트가 어떤 곳인지 알아봐요',
     continue: '이어서 하기',
     seenSuffix: '봤어요',
@@ -413,6 +422,11 @@ export function quizScoreText(correct: number, total: number): string {
 /** 홈 '이어서 하기' 옆 안내. 본 적이 있으면 이어서, 없으면 처음부터. 예: '레슨 1.2 브라우저와 인터넷부터 이어서 봐요.' */
 export function continueNote(number: string, title: string, seenBefore: boolean): string {
   return seenBefore ? `레슨 ${number} ${title}부터 이어서 봐요.` : `레슨 ${number} ${title}부터 차근차근 시작해요.`;
+}
+
+/** 레슨 실습 칸 위 한 줄. 예: 'ChatGPT Plus' → '지금 ChatGPT Plus 기준이에요' */
+export function practiceBasisText(ai: string): string {
+  return UI_TEXT.lesson.basis.replace('{ai}', ai);
 }
 
 /** 모듈 진도를 읽어 주는 글. 예: '1장 레슨 4개 중 2개를 봤어요' */

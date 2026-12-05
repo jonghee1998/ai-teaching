@@ -40,6 +40,21 @@ export function aiHasUnverifiedPlan(providers: Providers, ai: AiId): boolean {
 }
 
 /**
+ * 지금 고른 요금제의 한 줄 설명(providers.json의 desc). 아직 안 골랐거나 목록에 없으면 null.
+ * desc의 'TODO(확인 필요)' 표시는 지우고, 있었으면 unverified가 true예요(화면이 '확인 중' 안내를 붙여요).
+ */
+export function planDescription(
+  providers: Providers,
+  ai: AiId,
+  planId: string | undefined,
+): { text: string; unverified: boolean } | null {
+  if (!planId) return null;
+  const plan = plansFor(providers, ai).find((pl) => pl.id === planId);
+  if (!plan || typeof plan.desc !== 'string') return null;
+  return planDisplayLabel(plan.desc);
+}
+
+/**
  * 고른 AI와 요금제로 Profile을 만들어요. AI가 없거나, 요금제를 안 고른 AI가 있거나,
  * validateProfile을 통과하지 못하면 null.
  */

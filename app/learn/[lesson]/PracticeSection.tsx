@@ -1,9 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { AiSheetButton } from '../../../components/AiSheetButton';
 import { CopyBlock } from '../../../components/CopyBlock';
+import { PracticeBasis, practiceBasisLine } from '../../../components/PracticeBasis';
 import type { Practice, RealAiId } from '../../../lib/curriculum';
+import { practiceChoice } from '../../../lib/lesson-view';
 import { STORAGE_KEYS, browserStorage } from '../../../lib/learner-store';
 import type { Profile, Providers } from '../../../lib/providers';
 import { UI_TEXT } from '../../../lib/ui-text';
@@ -33,6 +35,12 @@ function savePicked(ai: RealAiId): void {
 export function PracticeSection({ practice, profile, providers }: { practice: Practice; profile: Profile | null; providers: Providers }) {
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => setPicked(readPicked()), []);
+  // 탭이 없을 때 실습 칸 위에 한 줄을 둬요: 고른 AI가 하나면 '지금 ○○ 기준이에요 · 바꾸기', 미선택이면 '아직 쓰는 AI를 안 골랐어요 · 고르기'.
+  // 고른 AI가 둘 이상이면 PracticeSectionView가 탭을 그리고 이 한 줄은 쓰지 않아요.
+  const choice = practiceChoice(practice, profile, providers, picked);
+  const basis = (
+    <PracticeBasis line={profile && !choice.noAi ? practiceBasisLine(profile, providers, choice.item.ai) : practiceBasisLine(null, providers, null)} />
+  );
   return (
     <PracticeSectionView
       practice={practice}
@@ -44,10 +52,11 @@ export function PracticeSection({ practice, profile, providers }: { practice: Pr
         savePicked(ai);
       }}
       copy={(text, label, kind) => <CopyBlock text={text} label={label} kind={kind} />}
+      basis={basis}
       noAiLink={
-        <Link className="textlink" href="/start">
+        <AiSheetButton className="textlink" entry="practice">
           {UI_TEXT.lesson.noAiLink}
-        </Link>
+        </AiSheetButton>
       }
     />
   );

@@ -124,7 +124,8 @@ export function PracticeSectionView({ practice, profile, providers, copy, noAiLi
       ...practiceTags(practice.minPlan, practice.load).map((tag) => h('span', { key: tag.text, className: tag.tone }, tag.text)),
     ),
     choice.tabs.length > 0 ? PickTabs(choice.tabs, choice.item.ai, onPick) : (basis ?? null),
-    choice.noAi ? h('div', { className: 'pr-empty' }, h('b', null, t.noAiTitle), h('p', null, t.noAiBody), noAiLink) : null,
+    // basis 한 줄('아직 쓰는 AI를 안 골랐어요 · 고르기')이 있으면 제목·링크를 겹쳐 그리지 않아요.
+    choice.noAi ? h('div', { className: 'pr-empty' }, basis ? null : h('b', null, t.noAiTitle), h('p', null, t.noAiBody), basis ? null : noAiLink) : null,
     practice.common ? h('p', null, u(practice.common)) : null,
     practice.material
       ? h(

@@ -352,12 +352,14 @@ test('위쪽 바 넘침 판정: scrollWidth ≤ clientWidth, 항목은 화면 �
   assert.deepEqual(headerOverflowProblems(fit, inside, 390), []);
   assert.equal(headerOverflowProblems([{ sel: '.me', scrollWidth: 301, clientWidth: 300 }], inside, 390).length, 1);
   assert.equal(headerOverflowProblems(fit, [...inside, { cls: 'admin-link', left: 380, right: 424 }], 390).length, 1);
-  assert.equal(headerOverflowProblems(fit, [{ cls: 'pill', left: -2, right: 100 }], 390).length, 1);
+  assert.equal(headerOverflowProblems(fit, [{ cls: 'brand', left: -2, right: 100 }], 390).length, 1);
   assert.ok(headerOverflowProblems([], inside, 390).length > 0);
   assert.ok(headerOverflowProblems(fit, [], 390).length > 0);
   assert.ok(headerOverflowProblems([{ sel: '.me', scrollWidth: NaN, clientWidth: NaN }], inside, 390).length > 0);
   assert.deepEqual(HEADER_BOXES, ['header.mast', 'header.mast .mast-in', 'header.mast .me']);
-  for (const sel of ['.pill', 'a.who-icon', 'a.admin-link', '[data-feedback-entry]', '.brand']) assert.ok(HEADER_ITEMS.includes(sel));
+  for (const sel of ['a.who-icon', 'a.admin-link', '[data-feedback-entry]', '.brand']) assert.ok(HEADER_ITEMS.includes(sel));
+  // 위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요.
+  for (const sel of ['.pill', '.change']) assert.ok(!HEADER_ITEMS.includes(sel));
 });
 
 test('run.mjs: 위쪽 바 상태 검사 연결, 장수가 8장이 아니거나 넘치면 실패로 센다', () => {
