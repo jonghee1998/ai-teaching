@@ -99,8 +99,8 @@ test('run.mjs: 넘침은 window.innerWidth가 아니라 viewportSize 폭과 비�
   assert.match(OVERFLOW_PROBE.fit, /width:100%/);
 });
 
-test('expectedLedes·levelSignals: 옛 형식(3-1)은 수준별 explain[0]을 lede로 고른다', () => {
-  const lesson = JSON.parse(read('content/lessons/3/3-1.json'));
+test('expectedLedes·levelSignals: 옛 형식(4-1)은 수준별 explain[0]을 lede로 고른다', () => {
+  const lesson = JSON.parse(read('content/lessons/4/4-1.json'));
   const ledes = expectedLedes(lesson);
   const sig = levelSignals(lesson);
   for (const lv of LEVEL_KEYS) {
@@ -110,9 +110,10 @@ test('expectedLedes·levelSignals: 옛 형식(3-1)은 수준별 explain[0]을 le
   assert.equal(new Set(Object.values(ledes)).size, 4, '네 수준 문구가 서로 달라야 수준 전환을 확인할 수 있어요');
 });
 
-for (const id of ['1-1', '1-2', '1-3', '1-4']) {
+// 3-1은 화면 검사 PAGES(lesson-3-1, advanced)가 여는 레슨이라 함께 봐요(3장 형식 3 개편).
+for (const id of ['1-1', '1-2', '1-3', '1-4', '3-1']) {
   test(`levelSignals: 형식 3(레슨 ${id} 실제 파일)은 lede 없이 본문 소제목·본문 용어 풀이로 수준 전환을 확인한다`, () => {
-    const lesson = JSON.parse(read(`content/lessons/1/${id}.json`));
+    const lesson = JSON.parse(read(`content/lessons/${id.split('-')[0]}/${id}.json`));
     assert.equal(lesson.format, 3);
     const sig = levelSignals(lesson);
     const more = lesson.sections.find((x) => Array.isArray(x.levels));
