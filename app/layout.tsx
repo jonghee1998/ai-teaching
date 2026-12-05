@@ -42,6 +42,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  // iOS에서 env(safe-area-inset-*)가 실제 값을 갖게 해요 — 하단 탭·시트 버튼 줄이 홈 표시줄·Safari 막대 위로 올라와요(globals.css --safe-b).
+  viewportFit: 'cover',
   themeColor: '#f3f4f6',
 };
 

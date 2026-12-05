@@ -38,6 +38,8 @@
   --mast-h: 64px;
   --sticky-top: 88px;
   --tabs-h: 62px;
+  /* iOS 홈 표시줄·Safari 떠 있는 막대 자리(viewport-fit=cover일 때만 0보다 커요) */
+  --safe-b: env(safe-area-inset-bottom, 0px);
 
   /* 모양·깊이 */
   --r-sheet: 10px;
@@ -795,7 +797,7 @@ button.feedback {
   .sheet {
     border-radius: 0;
     box-shadow: none;
-    padding: 26px 20px calc(var(--tabs-h) + 38px);
+    padding: 26px 20px calc(var(--tabs-h) + var(--safe-b) + 38px);
   }
   .sheet h1 {
     font-size: 31px;
@@ -827,7 +829,7 @@ button.feedback {
     grid-column: 2;
   }
   .page {
-    padding: 24px 16px 90px;
+    padding: 24px 16px calc(var(--tabs-h) + var(--safe-b) + 28px);
   }
   .page h1 {
     font-size: 28px;
@@ -862,8 +864,9 @@ button.feedback {
     right: 0;
     bottom: 0;
     z-index: 5;
-    height: calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px));
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    /* 탭 줄(--tabs-h)은 그대로 두고, 아래에 안전 영역만큼 더 띄워 홈 표시줄·Safari 막대에 붙지 않게 해요. */
+    height: calc(var(--tabs-h) + var(--safe-b));
+    padding-bottom: var(--safe-b);
     background: var(--sheet);
     border-top: 1px solid var(--rule);
   }
@@ -877,23 +880,24 @@ button.feedback {
   .tabs [aria-current] {
     color: var(--ink);
   }
+  /* 다른 탭은 글자만 있어서, 아이콘을 글자 옆에 두어 글자 높이를 다른 탭과 맞춰요. */
   .tabs .tab-feedback {
-    display: grid;
-    grid-auto-flow: row;
-    place-items: center;
-    align-content: center;
-    gap: 4px;
-    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 14px;
     background: none;
     border: 0;
     border-left: 1px solid var(--rule);
-    font: 600 12px/1 var(--hf);
+    font: 600 13px/1 var(--hf);
     color: var(--sub);
     cursor: pointer;
   }
   .tabs .tab-feedback svg {
-    width: 20px;
-    height: 20px;
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
     color: var(--spot);
   }
   .fb-mobile {
@@ -2368,7 +2372,7 @@ button.feedback {
 
 @media (max-width: 1023px) {
   .acct-page {
-    padding: 24px 16px 90px;
+    padding: 24px 16px calc(var(--tabs-h) + var(--safe-b) + 28px);
   }
   .acct-page h1 {
     font-size: 28px;
@@ -2899,7 +2903,8 @@ button.feedback {
   overscroll-behavior: contain;
   background: var(--sheet);
   box-shadow: -12px 0 40px rgba(23, 32, 44, 0.12);
-  padding: 28px 30px 32px;
+  /* 아래 여백은 버튼 줄(.aisheet-foot)이 가져요(그 줄이 시트 맨 아래에 붙어 있어야 해서). */
+  padding: 28px 30px 0;
   font-size: 15px;
   line-height: 1.6;
   animation: aisheet-in-side 0.2s ease-out;
@@ -3053,9 +3058,15 @@ button.feedback {
   margin: 0;
 }
 .aisheet-foot {
+  /* 저장·보내기 버튼 줄은 시트를 스크롤해도 시트 맨 아래에 붙어 있어요. */
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   gap: 10px;
-  margin-top: 20px;
+  margin: 20px -30px 0;
+  padding: 12px 30px 32px;
+  background: var(--sheet);
 }
 .aisheet-foot .btn {
   flex: 1;
@@ -3165,14 +3176,22 @@ button.feedback {
     top: auto;
     left: 0;
     width: auto;
+    /* 주소창이 줄었다 늘었다 해도 보이는 화면(dvh) 안에 들어오게 해요. dvh를 모르는 브라우저는 vh로. */
     max-height: 86vh;
+    max-height: 86dvh;
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -12px 40px rgba(23, 32, 44, 0.12);
-    padding: 22px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+    padding: 22px 20px 0;
     animation-name: aisheet-in-up;
   }
   .aisheet-close {
     top: 16px;
     right: 16px;
+  }
+  .aisheet-foot {
+    margin: 16px -20px 0;
+    /* 버튼 줄 아래에 안전 영역을 더해 홈 표시줄·Safari 막대에 가리지 않게 해요. */
+    padding: 12px 20px calc(16px + var(--safe-b));
+    border-top: 1px solid var(--rule);
   }
 }

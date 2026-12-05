@@ -121,6 +121,18 @@ export function sheetPlacement(box, viewport, sizeName) {
   return near(box.left, 0) && near(box.right, viewport.width) && near(box.bottom, viewport.height) && box.top > 0;
 }
 
+/**
+ * 상자(버튼 등)가 화면(폭·높이) 안에 다 보이는지. 시트 아래 저장·보내기 버튼 줄이
+ * 화면 아래로 밀려 잘리지 않았는지 볼 때 써요. 크기가 0인 상자(숨김)는 보이지 않는 것으로 봐요.
+ */
+export function boxInViewport(box, viewport) {
+  if (!box || !viewport) return false;
+  const vals = [box.left, box.top, box.right, box.bottom, viewport.width, viewport.height];
+  if (!vals.every(Number.isFinite)) return false;
+  if (box.right - box.left <= 0 || box.bottom - box.top <= 0) return false;
+  return box.left >= 0 && box.top >= 0 && box.right <= viewport.width && box.bottom <= viewport.height;
+}
+
 /** 상단 바 항목 상자가 화면 폭 안에 들어오는지 */
 export function boxInside(box, viewportWidth) {
   return !!box && Number.isFinite(box.left) && Number.isFinite(box.right) && box.left >= 0 && box.right <= viewportWidth;
