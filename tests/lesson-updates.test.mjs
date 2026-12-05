@@ -281,7 +281,10 @@ test('실제 콘텐츠: 1-1에 minor·major, added는 git 기록상 마지막에
     assert.ok(v3[0].summary.some((s) => s.includes('진도는 그대로')), `${id}: 진도 유지 안내`);
   }
   assert.ok(l11.filter((u) => u.level === 'major').every((u) => u.summary.length >= 1));
-  for (const id of ['3-3', '3-4', '3-5']) assert.deepEqual(read(id).updates.map((u) => [u.date, u.level]), [['2026-12-04', 'added']]);
+  // 3-3·3-4·3-5: 추가(2026-12-04 added) 뒤 3장 형식 3 개편(2026-12-05 major). 3-1·3-2는 개편 major만 있어요.
+  for (const id of ['3-3', '3-4', '3-5'])
+    assert.deepEqual(read(id).updates.map((u) => [u.date, u.level]), [['2026-12-04', 'added'], ['2026-12-05', 'major']]);
+  for (const id of ['3-1', '3-2']) assert.deepEqual(read(id).updates.map((u) => [u.date, u.level]), [['2026-12-05', 'major']]);
   // 화면 검사(npm run screens)가 쓰는 값: 그 날짜보다 이른 seenAt·startedAt이면 보여요.
   assert.equal(lessonNotice(l11, '2026-12-01T03:00:00.000Z', true).kind, 'review');
 });
