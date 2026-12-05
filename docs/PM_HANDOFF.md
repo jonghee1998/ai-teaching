@@ -31,6 +31,7 @@ _마지막 갱신: 2026-12-04 (#58 Step 6: 내용 변경 표시)_
 - 2026-12-04: 내용·퀴즈 성의 기준 docs/CONTENT_GUIDE.md(정의 암기 퀴즈 금지 등), Codex 검수 차단 항목.
 - 2026-12-04: 레슨 전부 비로그인 공개, 회원가입 누구나(시도 제한·약관·개인정보 처리방침·탈퇴), 관리자 화면(진도 보기·비밀번호 초기화·피드백 모아보기, ADMIN_LOGIN_IDS), 피드백은 모든 화면에서 언제나(비로그인 가능) + 레슨 '이해 안 돼요', 무료 Vercel 주소. 그림은 아이콘 기반 도식(Phosphor duotone)으로 확정 — 사진·이미지 생성 안 씀.
 - 레슨은 파일. 유료 AI API 없음, 채점은 복붙 프롬프트.
+- 2026-12-04(run #121 Step 2, 사용자 결정): 위쪽 바에서 '내 AI' 알약·'바꾸기'를 뺌(데스크톱·모바일 모두). 대신 레슨 실습 칸 위 한 줄('지금 ChatGPT Plus 기준이에요 · 바꾸기', 미선택은 '아직 쓰는 AI를 안 골랐어요 · 고르기')과 /me '내 AI 구성' 칸 '바꾸기'가 같은 '내 AI' 시트를 열어요. 홈 '시작하기' 아래에는 AI를 설문에서 고른다는 한 줄을 더함. ?ai·?level 우선순위·저장 동작은 그대로.
 - 2026-12-04(#45 Step 2): 계정 보안 정책 — scrypt N=16384·r=8·p=5(OWASP 권장 중 메모리 최소), 세션 토큰은 SHA-256 해시만 DB에, 시도 제한 10분 10회(아이디 키·주소 키, advisory lock으로 원자 처리). 주소는 x-forwarded-for 첫 값이고 **지원 배포는 Vercel뿐**(다른 프록시 뒤 직접 운영은 지원 안 함). 헤더가 위조돼도 아이디 키 제한은 남음. 요약은 docs/architecture.json '계정 보안'.
   - x-forwarded-for 확인 상태(run #110 Step 2):
     - (가) 공식 문서에 적힌 것: 출처: Vercel 공식 문서 Request headers의 x-forwarded-for 항목(https://vercel.com/docs/headers/request-headers#x-forwarded-for). 문서는 이 값을 요청한 클라이언트의 공인 주소라고 설명하고, Vercel 앞에 다른 프록시를 둔 경우 Vercel이 이 헤더를 덮어써 바깥 주소를 넘기지 않는다고(주소 위조 방지) 적음. 예외: Enterprise 요금제의 Trusted Proxy를 켜면 사용자 지정 값을 허용함.

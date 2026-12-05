@@ -6,6 +6,8 @@
 // 본문 '의견 보내기'(inline) 검사는 서버 세 개로 해요: 기본 서버(/about·404), DATABASE_URL을 빈 값으로 띄운 두 번째 서버
 // (/login = 저장 준비 중), 별도 프로젝트 scripts/screens/error-fixture를 빌드해 띄운 세 번째 서버(/boom = app/error,
 // /layout-boom = app/global-error). 두·세 번째 서버는 spawn env로 최소 값만 넘기고(isolatedServerEnv), 끝나면 셋 다 꺼요.
+//       + 위쪽 바 8장(header-<크기>-<상태>.png: 비로그인·로그인 일반·로그인 관리자·'내 AI' 두 개 × 두 크기, 넘침 검사 포함).
+//       위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요 — 고른 AI는 레슨 실습 칸 위 한 줄('지금 ○○ 기준이에요 · 바꾸기')로 확인해요.
 // 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
@@ -25,11 +27,18 @@ import {
   SHEET_FLOW,
   SIZES,
   boxInside,
+  boxInViewport,
   FEEDBACK_ENTRY_PAGES,
   FEEDBACK_FLOW,
   INLINE_FEEDBACK_PAGES,
   errorBoundaryOk,
   isolatedServerEnv,
+  HEADER_BOXES,
+  HEADER_ITEMS,
+  HEADER_PATHS,
+  HEADER_STATES,
+  headerOverflowProblems,
+  headerShotName,
   expectedFeedbackEntry,
   feedbackEntryOk,
   feedbackShots,
@@ -369,12 +378,13 @@ async function checkStartFlow(page, base, label) {
   check(!!gpt && gpt.count === 1 && gr.includes('plan') && gr.includes('content'), `${label}: ChatGPT 안내 한 번, data-unverified에 plan·content (${gpt?.count}, '${gpt?.reasons}')`);
   const gem = await info('Gemini');
   check(!!gem && gem.count === 1 && !(gem.reasons ?? '').split(' ').includes('plan'), `${label}: Gemini 무료 블록 안내 한 번, plan 없음 (${gem?.count}, '${gem?.reasons}')`);
-  const pill = page.locator('button.pill').first();
-  const title = (await pill.getAttribute('title')) ?? '';
-  const aria = (await pill.getAttribute('aria-label')) ?? '';
-  const pillText = await pill.innerText();
-  check(title.includes(PENDING) && aria.includes(PENDING), `${label}: 알약 title·aria-label에 확인 중 문구`);
-  check(!pillText.includes('TODO') && !title.includes('TODO') && !aria.includes('TODO'), `${label}: 알약에 TODO 없음`);
+  // 실습 칸 위 '지금 ○○ 기준이에요' 한 줄: 칸마다 그 칸의 AI, TODO 표시 없음(위쪽 바에는 '내 AI' 알약이 없어요)
+  const bases = await page.locator('section.practice .pr-basis').evaluateAll((els) =>
+    els.map((el) => ({ id: el.getAttribute('data-practice-basis'), text: (el.textContent || '').replace(/\s+/g, ' ').trim() })),
+  );
+  const gptBasis = bases.find((b) => b.id === 'chatgpt');
+  check(!!gptBasis && gptBasis.text.includes('ChatGPT Go') && bases.every((b) => !b.text.includes('TODO')), `${label}: 실습 칸 위 기준 한 줄(ChatGPT Go), TODO 없음 (${bases.map((b) => b.text).join(' / ')})`);
+  check((await page.locator('header.mast button.pill, header.mast button.change').count()) === 0, `${label}: 위쪽 바에 '내 AI' 알약·'바꾸기' 없음`);
 }
 
 // 로그인 전(profile GET 401)이면 설문 결과가 이 브라우저('ait:profile')에 저장되는지 확인해요.
@@ -559,7 +569,8 @@ async function checkLongName(context, base, size) {
     const label = `${size.name} ${path} (긴 이름 로그인)`;
     console.log(`\n${label}`);
     await page.goto(base + path, { waitUntil: 'networkidle' });
-    const who = page.locator('header.mast a.who[href="/me"]').first();
+    // 데스크톱은 이름 글자(a.who), 모바일은 사람 아이콘(a.who-icon, 접근 이름 '내 정보 (이름)')이 보여요.
+    const who = page.locator('header.mast a.who[href="/me"]:visible, header.mast a.who-icon[href="/me"]:visible').first();
     let shown = false;
     try {
       await who.waitFor({ state: 'visible', timeout: WAIT_MS });
@@ -567,26 +578,38 @@ async function checkLongName(context, base, size) {
     } catch {
       /* 없음 */
     }
-    check(shown, `${label}: 상단 바 '${name} 님' 링크 보임`);
+    check(shown, `${label}: 상단 바 '${name} 님'(모바일은 내 정보 아이콘) 링크 보임`);
     await noHorizontalScroll(page, size, label);
     const viewport = Math.min(page.viewportSize()?.width ?? NaN, size.width);
-    const boxes = await page.locator('header.mast .brand, header.mast .me .pill, header.mast a.who').evaluateAll((els) =>
-      els.map((el) => {
-        const r = el.getBoundingClientRect();
-        return { cls: el.className, left: r.left, right: r.right };
-      }),
+    const boxes = await page.locator('header.mast .brand, header.mast a.who, header.mast a.who-icon').evaluateAll((els) =>
+      els
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { cls: el.className, left: r.left, right: r.right, w: r.width };
+        })
+        .filter((b) => b.w > 0),
     );
     const outside = boxes.filter((b) => !boxInside(b, viewport));
-    check(boxes.length === 3 && outside.length === 0, `${label}: 상단 바 항목이 화면 안 (${boxes.length}개, 넘침 ${outside.map((b) => `${b.cls}→${Math.round(b.right)}px`).join(', ') || '없음'})`);
+    check(boxes.length === 2 && outside.length === 0, `${label}: 상단 바 항목이 화면 안 (${boxes.length}개, 넘침 ${outside.map((b) => `${b.cls}→${Math.round(b.right)}px`).join(', ') || '없음'})`);
   }
   check(errors.length === 0, `${size.name} 긴 이름 로그인: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
   await page.close();
 }
 
-// '내 AI' 시트: 공유 쿼리가 있는 레슨 주소에서 '바꾸기'로 열고 Esc·포커스 복귀·Tab 가두기를 본 뒤,
-// AI 빼기·더하기·요금제·수준을 바꿔 저장 → 주소에서 level·ai가 빠지고 본문·알약에 바로 반영, 새로 고쳐도 유지,
+// '내 AI' 시트: 공유 쿼리가 있는 레슨 주소에서 실습 칸 위 '바꾸기'로 열고(위쪽 바에는 '내 AI' 버튼이 없어요)
+// Esc·포커스 복귀·Tab 가두기를 본 뒤,
+// AI 빼기·더하기·요금제·수준을 바꿔 저장 → 주소에서 level·ai가 빠지고 본문·실습 칸 기준 한 줄에 바로 반영, 새로 고쳐도 유지,
 // 다음 레슨 링크에 옛 쿼리 없음. 로그인 전(브라우저 저장)과 로그인 상태(세션 티켓 PUT, 가짜 응답) 둘 다 확인해요.
 // 로그인 전 저장은 profile GET 401(로그인 전이라는 정상 신호)이 콘솔에 찍혀서 이 페이지의 콘솔은 검사하지 않아요.
+// 시트를 열자마자(스크롤 없이) 아래 버튼 줄의 첫 버튼(저장·보내기)이 화면 안에 다 보이는지 봐요.
+// 버튼 줄은 시트 안에 붙어 있고(sticky), 아래에 안전 영역 여백이 있어요(app/globals.css .aisheet-foot).
+async function footInViewport(dialog, vp, label) {
+  const r = await dialog.locator('.aisheet-foot button.btn').first().boundingBox();
+  const b = r ? { left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height } : null;
+  const shown = b ? `${Math.round(b.top)}~${Math.round(b.bottom)}px / 화면 높이 ${vp.height}px` : '없음';
+  check(boxInViewport(b, vp), `${label}: 아래 버튼 줄 첫 버튼이 스크롤 없이 화면 안 (${shown})`);
+}
+
 // 시트를 연 모습을 크기마다 한 장(sheet) 찍어요(PAGES 장수와 따로).
 async function checkSheetFlow(context, base, size, sheetShots) {
   const f = SHEET_FLOW;
@@ -596,7 +619,9 @@ async function checkSheetFlow(context, base, size, sheetShots) {
   const ledes = expectedLedes(readLesson(f.lesson));
   const active = () => page.evaluate(() => {
     const el = document.activeElement;
-    return el ? { cls: el.className || '', id: el.id || '', text: (el.textContent || '').trim(), inSheet: !!el.closest('[role="dialog"]') } : null;
+    return el
+      ? { cls: el.className || '', id: el.id || '', text: (el.textContent || '').trim(), inSheet: !!el.closest('[role="dialog"]'), entry: el.getAttribute('data-ai-sheet-entry') }
+      : null;
   });
   const dialog = page.locator('[role="dialog"]#my-ai-sheet');
   try {
@@ -605,9 +630,14 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await page.reload({ waitUntil: 'networkidle' });
     check(await ledeShows(page, ledes[f.startLevel]), `${label}: 공유 쿼리(${f.startLevel}) 본문 보임`);
 
-    const change = page.locator('header.mast button.textbtn.change');
-    check(await change.isVisible(), `${label}: 상단 '바꾸기' 버튼이 보임`);
-    await change.click();
+    // 위쪽 바에는 알약·'바꾸기'가 없고, 실습 칸 위 '지금 Claude Pro 기준이에요 · 바꾸기'로 열어요(두 크기 같음).
+    check((await page.locator('header.mast button.pill, header.mast button.change').count()) === 0, `${label}: 위쪽 바에 '내 AI' 알약·'바꾸기' 없음`);
+    const basis = page.locator(`section.practice .pr-basis[data-practice-basis="${f.remove}"]`);
+    const basisText = ((await basis.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+    check(basisText.includes('Claude Pro 기준이에요') && basisText.includes('바꾸기'), `${label}: 실습 칸 위 기준 한 줄 (${basisText})`);
+    const opener = basis.locator('button[data-ai-sheet-entry="practice"]');
+    await opener.scrollIntoViewIfNeeded();
+    await opener.click();
     await dialog.waitFor({ state: 'visible', timeout: WAIT_MS });
     const first = await active();
     check(!!first?.inSheet, `${label}: 열면 포커스가 시트 안 (${first?.id || first?.cls})`);
@@ -617,6 +647,7 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     const box = r ? { left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height, width: r.width } : null;
     const vp = { width: Math.min(page.viewportSize()?.width ?? NaN, size.width), height: size.height };
     check(sheetPlacement(box, vp, size.name), `${label}: ${size.name === 'desktop' ? '오른쪽' : '아래'} 시트 자리 (${JSON.stringify(box)})`);
+    await footInViewport(dialog, vp, label);
     const file = join(OUT, shotName(size.name, f.slug));
     await page.screenshot({ path: file });
     sheetShots.push(file);
@@ -632,10 +663,10 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached', timeout: WAIT_MS });
     const back = await active();
-    check(back?.cls.includes('change'), `${label}: Esc로 닫으면 '바꾸기'로 포커스 복귀 (${back?.cls})`);
+    check(back?.entry === 'practice' && back.text === '바꾸기', `${label}: Esc로 닫으면 연 버튼으로 포커스 복귀 (${back?.entry} ${back?.text})`);
 
-    // 알약으로 다시 열어 바꾸고 저장
-    await page.locator('header.mast button.pill').click();
+    // 같은 버튼으로 다시 열어 바꾸고 저장
+    await opener.click();
     await dialog.waitFor({ state: 'visible', timeout: WAIT_MS });
     await dialog.locator(`[data-ai="${f.remove}"] button.aisheet-x`).click();
     await dialog.locator('button.sheet-add').click();
@@ -647,10 +678,13 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await page.waitForURL((u) => !u.searchParams.has('level') && !u.searchParams.has('ai'), { timeout: WAIT_MS });
     check(true, `${label}: 저장 뒤 주소에서 level·ai가 빠짐 (${page.url().replace(base, '')})`);
     check(await ledeShows(page, ledes[f.saveLevel]), `${label}: 저장한 수준(${f.saveLevel}) 본문이 바로 보임`);
-    const pillText = await page.locator('header.mast button.pill').innerText();
-    check(pillText.includes('ChatGPT') && !pillText.includes('Claude'), `${label}: 알약에 저장한 AI (${pillText.trim()})`);
+    const basisIds = () => page.locator('section.practice .pr-basis').evaluateAll((els) => els.map((el) => el.getAttribute('data-practice-basis')));
+    const ids = await basisIds();
+    check(ids.includes(f.add) && !ids.includes(f.remove), `${label}: 실습 칸 기준 한 줄에 저장한 AI (${ids.join(', ')})`);
+    // 연 버튼(뺀 AI의 칸)이 사라졌으니 남은 진입점(실습 칸 위 버튼)으로 포커스가 가요.
+    await page.waitForFunction(() => document.activeElement?.hasAttribute('data-ai-sheet-entry'), null, { timeout: WAIT_MS }).catch(() => {});
     const focused = await active();
-    check(focused?.cls.includes('pill'), `${label}: 저장해 닫으면 연 알약으로 포커스 복귀 (${focused?.cls})`);
+    check(focused?.entry === 'practice', `${label}: 저장해 닫으면 실습 칸 위 버튼으로 포커스 (${focused?.entry ?? focused?.cls})`);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ait:profile') || 'null'));
     check(saved?.level === f.saveLevel && saved?.ais?.[0]?.ai === f.add, `${label}: 로그인 전이면 브라우저(ait:profile)에 저장`);
     const nextHref = await page.locator('nav.next a.go').getAttribute('href');
@@ -658,8 +692,8 @@ async function checkSheetFlow(context, base, size, sheetShots) {
 
     await page.reload({ waitUntil: 'networkidle' });
     check(await ledeShows(page, ledes[f.saveLevel]), `${label}: 새로 고쳐도 저장한 수준 유지`);
-    const pillAfter = await page.locator('header.mast button.pill').innerText();
-    check(pillAfter.includes('ChatGPT'), `${label}: 새로 고쳐도 알약 유지 (${pillAfter.trim()})`);
+    const idsAfter = await basisIds();
+    check(idsAfter.includes(f.add) && !idsAfter.includes(f.remove), `${label}: 새로 고쳐도 기준 한 줄 유지 (${idsAfter.join(', ')})`);
 
     // 공유 링크가 저장값보다 먼저: 쿼리로 열면 쿼리 값
     await page.goto(base + f.from, { waitUntil: 'networkidle' });
@@ -685,7 +719,7 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     await fakeAccountProgress(page2);
     await page2.goto(base + f.from, { waitUntil: 'networkidle' });
     await page2.evaluate(() => localStorage.removeItem('ait:profile'));
-    await page2.locator('header.mast button.textbtn.change').click();
+    await page2.locator('section.practice button[data-ai-sheet-entry="practice"]').first().click();
     const d2 = page2.locator('[role="dialog"]#my-ai-sheet');
     await d2.waitFor({ state: 'visible', timeout: WAIT_MS });
     await d2.locator('input[name="sheet-level"][value="intermediate"]').evaluate((el) => el.closest('label').click());
@@ -917,7 +951,7 @@ async function checkFeedbackEntries(browser, base, size, shots) {
       await page.goto(base + p.path, { waitUntil: 'networkidle' });
       const visible = await visibleFeedbackEntries(page);
       check(feedbackEntryOk(visible, want), `${label}: 보이는 진입점 하나(${want}) (${JSON.stringify(visible)})`);
-      const boxes = await page.locator('header.mast .brand, header.mast .me .pill, header.mast .me .change, header.mast [data-feedback-entry], header.mast a.who').evaluateAll((els) =>
+      const boxes = await page.locator(HEADER_ITEMS).evaluateAll((els) =>
         els
           .map((el) => {
             const r = el.getBoundingClientRect();
@@ -934,6 +968,7 @@ async function checkFeedbackEntries(browser, base, size, shots) {
       const r = await dialog.boundingBox();
       const box = r ? { left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height, width: r.width } : null;
       check(sheetPlacement(box, vp, size.name), `${label}: ${size.name === 'desktop' ? '오른쪽' : '아래'} 시트 자리`);
+      await footInViewport(dialog, vp, label);
       const radios = await dialog.locator('input[name="feedback-kind"]').count();
       check(radios === 5, `${label}: 종류 5개 (${radios}개)`);
       await noHorizontalScroll(page, size, `${label}(열림)`);
@@ -1147,6 +1182,128 @@ async function checkInlineFeedback(browser, size, bases, shots) {
   }
 }
 
+// 위쪽 바 네 상태(비로그인·로그인 일반·로그인 관리자·'내 AI' 두 개): 상태마다 새 컨텍스트를 열고,
+// HEADER_PATHS 첫 경로에서 화면 한 장(header-<크기>-<slug>.png)을 찍고, 경로마다 보여야 할 것과 넘침을 확인해요.
+// 넘침: 머리 묶음(HEADER_BOXES) scrollWidth ≤ clientWidth, 보이는 항목(HEADER_ITEMS)이 모두 화면 폭 안(headerOverflowProblems).
+// 로그인 상태는 /api/auth/me·/api/me/profile·/api/me/progress를 가짜 응답(지어낸 이름·아이디)으로 돌려줘요 — DB 없음.
+async function checkHeaderStates(browser, base, size, shots) {
+  const desktop = size.name === 'desktop';
+  for (const state of HEADER_STATES) {
+    const context = await browser.newContext({
+      viewport: { width: size.width, height: size.height },
+      isMobile: !desktop,
+      hasTouch: !desktop,
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+    page.on('pageerror', (err) => errors.push(`pageerror: ${err?.message ?? err}`));
+    try {
+      if (Object.keys(state.storage).length > 0) {
+        await page.addInitScript((items) => {
+          for (const [k, v] of Object.entries(items)) window.localStorage.setItem(k, JSON.stringify(v));
+        }, state.storage);
+      }
+      if (state.me) {
+        const me = state.me;
+        await page.route((url) => url.pathname === ME_PATH, (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(me) }),
+        );
+        await page.route((url) => url.pathname === '/api/me/profile', (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ profile: null, progressEpoch: 0, startedAt: null, loginId: me.user.loginId, sessionTicket: FAKE_TICKET }),
+          }),
+        );
+        await fakeAccountProgress(page);
+      }
+      for (const [i, path] of HEADER_PATHS.entries()) {
+        const label = `${size.name} 위쪽 바 · ${state.label} (${path})`;
+        console.log(`\n${label}`);
+        await page.goto(base + path, { waitUntil: 'networkidle' });
+        const e = state.expect;
+        // 계정 표시: 로그인 전은 '로그인' 글자, 로그인은 데스크톱 이름 글자·모바일 사람 아이콘
+        const account =
+          e.account === 'login'
+            ? page.locator('header.mast a.who', { hasText: '로그인' })
+            : page.locator(desktop ? 'header.mast a.who-name' : 'header.mast a.who-icon');
+        let shown = false;
+        try {
+          await account.first().waitFor({ state: 'visible', timeout: WAIT_MS });
+          shown = true;
+        } catch {
+          /* 아래에서 실패로 잡혀요 */
+        }
+        const name = state.me?.user.displayName;
+        const accountText = shown
+          ? e.account === 'login'
+            ? await account.first().innerText()
+            : desktop
+              ? await account.first().getAttribute('title')
+              : await account.first().getAttribute('aria-label')
+          : '';
+        check(shown && (e.account === 'login' || (accountText ?? '').includes(name)), `${label}: 계정 표시 ${e.account === 'login' ? "'로그인'" : `'${name}'`} 보임 (${accountText})`);
+        const admins = await page.locator('header.mast a.admin-link:visible').count();
+        check(admins === (e.admin ? 1 : 0), `${label}: '관리' 링크 ${e.admin ? '보임' : '없음'} (${admins}개)`);
+        // 위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요(모든 상태·두 크기).
+        check((await page.locator('header.mast button.pill, header.mast button.change').count()) === 0, `${label}: 위쪽 바에 '내 AI' 알약·'바꾸기' 없음`);
+        // 고른 AI는 레슨 실습 칸 위 한 줄로 보여요(칸마다 그 칸의 AI).
+        if (path.startsWith('/learn/')) {
+          const want = e.ais.length > 0 ? e.ais : ['아직 쓰는 AI를 안 골랐어요'];
+          try {
+            await page.waitForFunction(
+              (names) => {
+                const t = [...document.querySelectorAll('section.practice .pr-basis')].map((el) => el.textContent ?? '').join(' / ');
+                return names.every((n) => t.includes(n));
+              },
+              want,
+              { timeout: WAIT_MS },
+            );
+          } catch {
+            /* 아래 비교에서 실패로 잡혀요 */
+          }
+          const basisText = (await page.locator('section.practice .pr-basis').allTextContents()).map((x) => x.replace(/\s+/g, ' ').trim()).join(' / ');
+          check(want.every((n) => basisText.includes(n)), `${label}: 실습 칸 위 기준 한 줄 ${want.join('·')} (${basisText})`);
+        }
+        const containers = await page.evaluate((sels) =>
+          sels.map((sel) => {
+            const el = document.querySelector(sel);
+            return el ? { sel, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth } : { sel, scrollWidth: NaN, clientWidth: NaN };
+          }),
+        HEADER_BOXES);
+        const items = await page.locator(HEADER_ITEMS).evaluateAll((els) =>
+          els
+            .filter((el) => getComputedStyle(el).visibility !== 'hidden')
+            .map((el) => {
+              const r = el.getBoundingClientRect();
+              return { cls: String(el.className), left: r.left, right: r.right, w: r.width };
+            })
+            .filter((b) => b.w > 0),
+        );
+        const problems = headerOverflowProblems(containers, items, size.width);
+        check(
+          problems.length === 0,
+          `${label}: 위쪽 바 넘침 없음 (항목 ${items.length}개, ${containers.map((c) => `${c.sel} ${c.scrollWidth}/${c.clientWidth}`).join(', ')})${problems.length ? ' — ' + problems.join(', ') : ''}`,
+        );
+        await noHorizontalScroll(page, size, label);
+        if (i === 0) {
+          const file = join(OUT, headerShotName(size.name, state.slug));
+          await page.screenshot({ path: file });
+          shots.push(file);
+        }
+      }
+      check(errors.length === 0, `${size.name} 위쪽 바 · ${state.label}: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
+    } catch (err) {
+      fail(`${size.name} 위쪽 바 · ${state.label}: 확인 실패 (${err?.message ?? err})`);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 // 로그인이 필요한 화면(/me)에 비로그인으로 가면 로그인 화면으로 옮겨지는지 확인해요.
 // 캡처는 하지 않아요(스크린샷 장수 SIZES.length × PAGES.length에 들어가지 않음).
 async function checkLoginRedirects(context, base, size) {
@@ -1350,6 +1507,7 @@ async function main() {
   const updateShots = [];
   const feedbackShotFiles = [];
   const inlineShots = [];
+  const headerShots = [];
   try {
     await waitReady(base, server);
     browser = await chromium.launch();
@@ -1414,6 +1572,7 @@ async function main() {
       await checkUpdateFlows(browser, base, size, updateShots);
       await checkLoginRedirects(context, base, size);
       await checkFeedbackEntries(browser, base, size, feedbackShotFiles);
+      await checkHeaderStates(browser, base, size, headerShots);
       console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
       await checkAllLessons(page, base, size.name);
       await context.close();
@@ -1482,6 +1641,9 @@ async function main() {
   const inlineWant = SIZES.length * Object.values(INLINE_FEEDBACK_PAGES).flat().filter((p) => p.shot).length;
   console.log(`404·오류 화면 스크린샷 ${inlineShots.length}장`);
   if (inlineShots.length !== inlineWant) fail(`404·오류 화면 스크린샷 ${inlineWant}장이어야 해요(${inlineShots.length}장)`);
+  const headerWant = SIZES.length * HEADER_STATES.length;
+  console.log(`위쪽 바 스크린샷 ${headerShots.length}장`);
+  if (headerShots.length !== headerWant) fail(`위쪽 바 스크린샷 ${headerWant}장이어야 해요(${headerShots.length}장)`);
   if (failures.length > 0) {
     console.log(`\n실패 ${failures.length}개:`);
     for (const f of failures) console.log(`  - ${f}`);

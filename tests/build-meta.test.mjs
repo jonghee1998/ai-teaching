@@ -88,3 +88,17 @@ test('공유 그림: 1200×630 PNG로 미리 만들어져 있어요', { skip }, 
   assert.equal(png.readUInt32BE(16), 1200);
   assert.equal(png.readUInt32BE(20), 630);
 });
+
+test("위쪽 바 HTML: '내 AI' 알약·'바꾸기'가 없고, 레슨 정적 HTML의 실습 칸 위에 '고르기' 한 줄", { skip }, () => {
+  for (const p of ['index.html', 'learn/1-1.html', 'privacy.html']) {
+    const html = readApp(p);
+    const header = html.match(/<header class="mast">[\s\S]*?<\/header>/)?.[0] ?? '';
+    assert.ok(header, `${p}에 위쪽 바`);
+    assert.doesNotMatch(header, /class="pill"|textbtn change|>바꾸기<|>내 AI</, `${p} 위쪽 바에 알약·'바꾸기' 없음`);
+    assert.match(header, /class="brand"/);
+  }
+  // 정적 HTML(Suspense fallback)은 AI 미선택 — 실습 칸 위 '아직 쓰는 AI를 안 골랐어요 · 고르기'
+  const lesson = readApp('learn/1-1.html');
+  assert.match(lesson, /<p class="pr-basis" data-practice-basis="empty"><span id="pr-basis-empty">아직 쓰는 AI를 안 골랐어요<\/span>/);
+  assert.match(lesson, /aria-haspopup="dialog"[^>]*data-ai-sheet-entry="practice">고르기<\/button>/);
+});

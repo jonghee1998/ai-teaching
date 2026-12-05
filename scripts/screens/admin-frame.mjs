@@ -210,7 +210,7 @@ async function main() {
         const widths = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
         check(widths <= size.width, `${label}: 가로 스크롤 없음 (문서 ${widths}px, 화면 ${size.width}px)`);
         const boxes = await page
-          .locator('header.mast .brand, header.mast .me .pill, header.mast a.admin-link, header.mast a.who')
+          .locator('header.mast .brand, header.mast a.admin-link, header.mast a.who, header.mast a.who-icon')
           .evaluateAll((els) => els.map((el) => ({ cls: String(el.className), ...el.getBoundingClientRect().toJSON() })).filter((b) => b.width > 0));
         const outside = boxes.filter((b) => !boxInside(b, size.width));
         check(outside.length === 0, `${label}: 상단 바 항목이 화면 안 (${boxes.length}개, 넘침 ${outside.map((b) => b.cls).join(', ') || '없음'})`);

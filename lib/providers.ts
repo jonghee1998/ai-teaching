@@ -4,7 +4,8 @@
 
 import { AI_IDS, type AiId, type Practice, type RealAiId } from './curriculum.ts';
 
-export type ProviderPlan = { id: string; label: string; paid: boolean };
+/** desc: 초보용 한 줄 설명(해요체, 가격 숫자 없음). 확실하지 않으면 'TODO(확인 필요)'를 붙여요. */
+export type ProviderPlan = { id: string; label: string; paid: boolean; desc: string };
 export type Provider = { ai: AiId; plans: ProviderPlan[] };
 export type Providers = Provider[];
 
@@ -54,6 +55,7 @@ export function validateProviders(x: unknown): string[] {
         ids.add(pl.id);
       }
       if (!isFilled(pl.label)) errs.push(`${pp}.label이 비어 있습니다`);
+      if (!isFilled(pl.desc)) errs.push(`${pp}.desc(한 줄 설명)가 비어 있습니다`);
       if (typeof pl.paid !== 'boolean') errs.push(`${pp}.paid는 true/false여야 합니다(지금 ${show(pl.paid)})`);
       else if (oneOf(REQUIRED_FREE_PLANS, pl.id) && pl.paid !== false)
         errs.push(`${pp}: '${pl.id}'는 paid:false여야 합니다`);

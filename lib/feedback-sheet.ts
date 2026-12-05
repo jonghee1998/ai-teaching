@@ -15,6 +15,7 @@ import {
   normalizeFeedbackPage,
   type FeedbackKind,
 } from './feedback.ts';
+import { returnFocus } from './focus-return.ts';
 import { lessonNumber } from './lesson-page.ts';
 import type { Profile } from './providers.ts';
 import { UI_TEXT } from './ui-text.ts';
@@ -261,11 +262,8 @@ export function createFeedbackSheetStore(): FeedbackSheetStore {
       const back = opener;
       opener = null;
       set({ ...snap, open: false, kind: null, context: null });
-      try {
-        back?.focus();
-      } catch {
-        /* 버튼이 사라졌으면 그대로 둬요 */
-      }
+      // 연 버튼으로만 돌려줘요(사라졌거나 건너뛰기 링크면 아무 데도 보내지 않아요).
+      returnFocus([back]);
     },
     setPage(ctx) {
       set({ ...snap, page: ctx });

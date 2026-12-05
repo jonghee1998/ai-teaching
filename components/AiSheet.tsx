@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { AI_SHEET_ID } from '../lib/ai-sheet';
 import type { AiId, Level, RealAiId } from '../lib/curriculum';
 import type { SurveySaveResult } from '../lib/learner-actions';
 import {
@@ -20,13 +21,14 @@ import { AI_OPTIONS, LEVEL_OPTIONS } from '../lib/lesson-view';
 import type { Providers } from '../lib/providers';
 import { aiHasUnverifiedPlan, planDisplayLabel, plansFor } from '../lib/survey';
 import { UI_TEXT } from '../lib/ui-text';
+import { PlanDesc, planDescId } from './PlanDesc';
 
 // '내 AI' 시트(docs/design/comp-account-sheet-d.png): 데스크톱은 오른쪽, 모바일은 아래에서 올라와요.
 // AI 더하기·빼기·요금제 고르기와 내 수준 바꾸기를 한 번에 저장해요.
 // 열리면 시트 안으로 포커스를 옮기고, Tab은 시트 안에서만 돌아요. Esc·닫기·취소·바깥 누르기로 닫혀요
-// (닫힌 뒤 원래 버튼으로 포커스를 돌려주는 일은 MyAiControl이 해요).
+// (닫힌 뒤 원래 버튼으로 포커스를 돌려주는 일은 AiSheetHost·lib/ai-sheet.ts가 해요).
 
-export const SHEET_ID = 'my-ai-sheet';
+export const SHEET_ID = AI_SHEET_ID;
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 const t = UI_TEXT.sheet;
@@ -197,7 +199,12 @@ export function AiSheet({
                     {t.remove}
                   </button>
                 </div>
-                <div className="seg" role="radiogroup" aria-labelledby={`aisheet-ai-${ai}`}>
+                <div
+                  className="seg"
+                  role="radiogroup"
+                  aria-labelledby={`aisheet-ai-${ai}`}
+                  aria-describedby={planDescId('aisheet', ai)}
+                >
                   {plansFor(providers, ai).map((pl) => (
                     <label key={pl.id}>
                       <input
@@ -214,6 +221,13 @@ export function AiSheet({
                     </label>
                   ))}
                 </div>
+                <PlanDesc
+                  providers={providers}
+                  ai={ai}
+                  planId={draft.plans[real]}
+                  id={planDescId('aisheet', ai)}
+                  className="aisheet-hint"
+                />
                 {aiHasUnverifiedPlan(providers, ai) ? (
                   <p className="aisheet-hint" data-plan-pending={ai}>
                     {t.planPending}
