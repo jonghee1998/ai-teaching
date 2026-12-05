@@ -44,8 +44,10 @@ test('잘못된 아이콘 이름은 경로로 바꾸지 않는다', () => {
 });
 
 /** 도식이 있는 레슨. 옛 형식은 도식이 필수, 새 형식(format 2)은 선택이에요(있으면 형식과 관계없이 아래 검사를 받아요). */
-// 도식을 둔 새 형식 픽스처도 같은 검사 경로에 넣어요(도식은 실제 compare 레슨 것을 빌려요).
-const V2_WITH_DIAGRAM = { ...goodV2(), id: '1-8', diagram: LESSONS.find((l) => l.diagram?.kind === 'compare')?.diagram };
+// 도식을 둔 새 형식 픽스처도 같은 검사 경로에 넣어요(도식은 실제 레슨 것을 빌려요 — compare가 있으면 compare, 없으면 남은 옛 형식 도식).
+// 5·6·7장을 형식 3으로 옮기면서 실제 compare 도식 레슨이 없어졌어요.
+const BORROWED_DIAGRAM = (LESSONS.find((l) => l.diagram?.kind === 'compare') ?? LESSONS.find((l) => l.diagram))?.diagram;
+const V2_WITH_DIAGRAM = { ...goodV2(), id: '1-8', diagram: BORROWED_DIAGRAM };
 const WITH_DIAGRAM = [...LESSONS, V2_WITH_DIAGRAM].filter((l) => l.diagram);
 
 test('옛 형식 레슨에는 도식이 있고, 새 형식은 도식을 생략할 수 있다', () => {
