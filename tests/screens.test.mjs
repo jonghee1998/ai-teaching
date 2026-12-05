@@ -99,8 +99,8 @@ test('run.mjs: 넘침은 window.innerWidth가 아니라 viewportSize 폭과 비�
   assert.match(OVERFLOW_PROBE.fit, /width:100%/);
 });
 
-test('expectedLedes·levelSignals: 옛 형식(4-1)은 수준별 explain[0]을 lede로 고른다', () => {
-  const lesson = JSON.parse(read('content/lessons/4/4-1.json'));
+test('expectedLedes·levelSignals: 옛 형식(6-1)은 수준별 explain[0]을 lede로 고른다', () => {
+  const lesson = JSON.parse(read('content/lessons/6/6-1.json'));
   const ledes = expectedLedes(lesson);
   const sig = levelSignals(lesson);
   for (const lv of LEVEL_KEYS) {
