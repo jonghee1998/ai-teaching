@@ -55,10 +55,21 @@ test('두 크기 × 아홉 페이지 = 스크린샷 18장, 이름은 desktop-*/m
   );
   assert.deepEqual(
     PAGES.map((p) => p.path),
-    ['/', '/start', '/learn/1-3?level=beginner&ai=chatgpt:free', '/learn/3-1?level=advanced&ai=claude:pro', '/signup', '/login', '/about', '/glossary', '/progress'],
+    [
+      '/',
+      '/start',
+      '/learn/1-3?level=beginner&ai=chatgpt:free',
+      '/learn/3-1?level=advanced&ai=claude:pro',
+      '/learn/1-3?level=beginner&ai=chatgpt:free,claude:free',
+      '/signup',
+      '/login',
+      '/about',
+      '/glossary',
+      '/progress',
+    ],
   );
   const names = SIZES.flatMap((s) => PAGES.map((p) => shotName(s.name, p.slug)));
-  assert.equal(new Set(names).size, 18);
+  assert.equal(new Set(names).size, 20);
   assert.ok(names.every((n) => /^(desktop|mobile)-[a-z0-9-]+\.png$/.test(n)));
 });
 
@@ -184,7 +195,7 @@ test('상단 바 이름 링크는 폭을 묶고 말줄임한다(모바일에서 
 test('/me 비로그인 이동 검사: 캡처 목록(PAGES)에는 없고 run.mjs에 별도 검사로 있다', () => {
   assert.deepEqual(LOGIN_REDIRECTS, [{ from: '/me', to: '/login?next=/me' }]);
   assert.ok(!PAGES.some((p) => p.path.startsWith('/me')), '/me는 캡처 장수에 넣지 않아요');
-  assert.equal(SIZES.length * PAGES.length, 18, '스크린샷 장수: 5단계 12장 + 소개 페이지 2장 + 용어·내 진도 4장');
+  assert.equal(SIZES.length * PAGES.length, 20, '스크린샷 장수: 5단계 12장 + 소개 페이지 2장 + AI 둘 고른 레슨 2장 + 용어·내 진도 4장');
   const src = read('scripts/screens/run.mjs');
   assert.match(src, /await checkLoginRedirects\(context, base, size\)/);
   assert.match(src, /isLoginRedirect\(url, to\)/);

@@ -28,7 +28,7 @@ export type QuizResult = {
   at: string;
 };
 
-/** lessonId → 수준별 퀴즈 수 */
+/** lessonId → 수준별 퀴즈 수 상한(지금 문제 수, 문제를 줄인 레슨은 예전 수 — lib/lesson-catalog.ts PAST_QUIZ_COUNTS) */
 export type LessonCatalog = ReadonlyMap<string, Readonly<Record<Level, number>>>;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

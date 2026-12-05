@@ -1,28 +1,33 @@
 // 화면 테스트(run.mjs)가 쓰는 순수 함수. 브라우저·서버 없이 tests/screens.test.mjs에서 검사해요.
 import { aiName, aiPlanUnverified, aiWithPlan } from '../../lib/lesson-page.ts';
-import { parseAiQuery, practiceView } from '../../lib/lesson-view.ts';
+import { parseAiQuery, practiceChoice } from '../../lib/lesson-view.ts';
 import { practiceNoteReasons } from '../../lib/practice-note.ts';
 import { UI_TEXT } from '../../lib/ui-text.ts';
 import { displayUnverified } from '../../lib/unverified.ts';
 
 /**
- * 레슨 데이터·수준·ai 쿼리로 실습 블록 기대 목록을 계산해요(practiceView와 같은 규칙).
- * 각 항목: ai, title(aiWithPlan 글자), via(글자 또는 null), noteCount(0 또는 1), reasons(안내 이유 또는 null)
+ * 레슨 데이터·수준·ai 쿼리로 실습 블록 기대 목록을 계산해요(practiceChoice와 같은 규칙 — 고른 AI 하나만).
+ * picked는 실습 칸 탭에서 고른 AI(브라우저에 기억한 값, 없으면 처음 고른 AI).
+ * 각 항목: ai, title(aiWithPlan 글자), via(글자 또는 null), noteCount(0 또는 1), reasons(안내 이유 또는 null),
+ * tabs(AI 고르기 탭 글자 — 고른 실제 AI가 둘 이상일 때만). ai 쿼리가 틀리면 빈 목록(화면은 저장값을 따라가요).
  */
-export function expectedPracticeBlocks(lesson, level, aiQuery, providers) {
+export function expectedPracticeBlocks(lesson, level, aiQuery, providers, picked = null) {
   const profile = parseAiQuery(aiQuery, providers);
   if (!profile) return [];
   const practice = lesson.byLevel[level].practice;
-  return practiceView(practice, profile, providers).map((item) => {
-    const reasons = practiceNoteReasons(item, aiPlanUnverified(profile, providers, item.ai));
-    return {
+  const choice = practiceChoice(practice, profile, providers, picked);
+  const item = choice.item;
+  const reasons = practiceNoteReasons(item, aiPlanUnverified(choice.profile, providers, item.ai));
+  return [
+    {
       ai: item.ai,
-      title: displayUnverified(aiWithPlan(profile, providers, item.ai)).text,
+      title: displayUnverified(aiWithPlan(choice.profile, providers, item.ai)).text,
       via: item.ai === 'none' && item.block.via ? `${aiName(item.block.via)} ${UI_TEXT.lesson.via}` : null,
       noteCount: reasons.length > 0 ? 1 : 0,
       reasons: reasons.length > 0 ? reasons.join(' ') : null,
-    };
-  });
+      tabs: choice.tabs.map(aiName),
+    },
+  ];
 }
 
 /** 찍을 두 크기 */
@@ -37,6 +42,8 @@ export const PAGES = [
   { slug: 'start', path: '/start' },
   { slug: 'lesson-1-3', path: '/learn/1-3?level=beginner&ai=chatgpt:free', lesson: '1-3' },
   { slug: 'lesson-3-1', path: '/learn/3-1?level=advanced&ai=claude:pro', lesson: '3-1' },
+  // AI를 둘 고르면 실습 칸 맨 위에 AI 고르기 탭이 생기고 실습은 하나만 보여요(처음엔 처음 고른 AI).
+  { slug: 'lesson-1-3-two-ai', path: '/learn/1-3?level=beginner&ai=chatgpt:free,claude:free', practiceTabs: ['ChatGPT', 'Claude'] },
   // 계정 화면은 DB 없이 보이는 '입력 폼 상태'만 찍어요(복구 코드 표시 상태는 API·DB가 필요).
   { slug: 'signup', path: '/signup', account: 'signup' },
   { slug: 'login', path: '/login', account: 'login' },
@@ -385,6 +392,43 @@ export const FEEDBACK_ENTRY_PAGES = [
   { path: '/privacy', frame: 'LegalDocView', mobile: 'header-mobile' },
   { path: '/start', frame: 'start', mobile: 'header-mobile' },
 ];
+
+/**
+ * 본문 글자 버튼(entry 'inline') 검사 — 상단 바·하단 탭 진입점 수에는 세지 않아요.
+ * - main: 기본 서버(빌드 결과)의 소개·404(AccountShell). 상단 바 진입점도 크기별로 정확히 하나여야 해요.
+ * - saveUnavailable: DATABASE_URL을 빈 값으로 띄운 두 번째 서버의 /login(저장 준비 중 안내, AccountShell).
+ * - error: 오류 화면 fixture 서버(scripts/screens/error-fixture). 같은 제목이라 body 표시로 경계를 구분해요 —
+ *   /boom은 그룹 layout 안의 app/error.tsx(body[data-fixture-root="main"] 남음),
+ *   /layout-boom은 app/global-error.tsx(직접 그린 html·body라 data-fixture-root 없음). StatusShell 머리에는 진입점이 없어요.
+ * shot: 크기별로 404 한 장, 오류 화면 한 장만 찍어요.
+ */
+export const INLINE_FEEDBACK_PAGES = {
+  main: [
+    { path: '/about', frame: 'about', mobile: 'header-mobile' },
+    { path: '/no-such-page', frame: 'not-found', mobile: 'header-mobile', shot: 'not-found' },
+  ],
+  saveUnavailable: [{ path: '/login', frame: 'save-unavailable', mobile: 'header-mobile' }],
+  error: [
+    { path: '/boom', frame: 'app/error', fixtureRoot: 'main', shot: 'error' },
+    { path: '/layout-boom', frame: 'app/global-error', fixtureRoot: null },
+  ],
+};
+
+/** 오류 화면 fixture 결과가 기대한 경계인지: 제목이 같고, body 표시가 기대(main 남음 / 없음)와 같아야 해요. */
+export function errorBoundaryOk(seen, page, title) {
+  return !!seen && seen.title === title && seen.fixtureRoot === page.fixtureRoot;
+}
+
+/**
+ * 두 번째(저장 준비 중)·세 번째(오류 fixture) next 서버의 env. process.env를 펼치지 않고 꼭 필요한 값만 담아요 —
+ * 자리 표시 DB 주소·다른 비밀 값은 넘기지 않아요. DATABASE_URL은 빈 문자열로 '정의'해서,
+ * Next가 프로젝트 폴더의 .env* 파일 값으로 채우지 못하게 해요(이미 정의된 값은 덮어쓰지 않아요).
+ */
+export function isolatedServerEnv(env) {
+  const out = { NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1', DATABASE_URL: '' };
+  for (const k of ['PATH', 'HOME', 'TMPDIR']) if (typeof env?.[k] === 'string' && env[k]) out[k] = env[k];
+  return out;
+}
 
 /** 크기별로 보여야 할 진입점 종류(data-feedback-entry 값) */
 export function expectedFeedbackEntry(sizeName, page) {

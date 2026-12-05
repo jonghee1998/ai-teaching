@@ -112,11 +112,13 @@ test("안 고른 경우: '아직 쓰는 AI를 안 골랐어요 · 고르기'", (
   }
 });
 
-test('레슨 본문: 실습 칸(.pr-ai) 머리(h3 바로 위)와 안 골랐을 때 칸(.pr-empty)에 기준 한 줄을 그려요', () => {
-  const body = read('app/learn/[lesson]/LessonBody.tsx');
-  assert.match(body, /<div className="pr-ai">\s*<PracticeBasis line=\{practiceBasisLine\(profile, providers, ai\)\} \/>\s*<h3>/);
-  assert.match(body, /<div className="pr-empty">\s*<PracticeBasis line=\{practiceBasisLine\(null, providers, null\)\} \/>/);
-  assert.doesNotMatch(body, /noAiLink|href="\/start"/, "'고르기'가 시트를 열어요(설문 링크 중복 없음)");
+test('레슨 실습 칸: 탭이 없을 때 기준 한 줄(PracticeBasis)을 basis로 넘기고, 미선택 \'고르기\'는 시트를 열어요', () => {
+  const sec = read('app/learn/[lesson]/PracticeSection.tsx');
+  assert.match(sec, /practiceBasisLine\(profile, providers, choice\.item\.ai\)/);
+  assert.match(sec, /practiceBasisLine\(null, providers, null\)/);
+  assert.match(sec, /basis=\{basis\}/);
+  assert.match(sec, /<AiSheetButton className="textlink" entry="practice">/);
+  assert.doesNotMatch(sec, /href="\/start"/, "'고르기'가 시트를 열어요(설문 링크 중복 없음)");
 });
 
 // ---------- /me 내 AI 구성 ----------

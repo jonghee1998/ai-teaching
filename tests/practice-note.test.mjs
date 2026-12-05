@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { practiceNeedsNote, practiceNoteReasons } from '../lib/practice-note.ts';
+import { practiceNeedsNote, practiceNoteReasons, sharedPracticeUnverified } from '../lib/practice-note.ts';
 import { aiPlanUnverified } from '../lib/lesson-page.ts';
 import { parseAiQuery } from '../lib/lesson-view.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
@@ -70,11 +70,15 @@ test('ai=none: via 글자 포함, 블록은 하나', () => {
   assert.ok(!blocks[0].title.includes('TODO'));
 });
 
-test('여러 AI는 practiceAis 순서이고 via 없음, ai가 틀리면 빈 목록', () => {
+test('여러 AI는 탭(practiceAis 순서) + 고른 블록 하나이고 via 없음, ai가 틀리면 빈 목록', () => {
   const lesson = read('lessons/1/1-3.json');
-  const blocks = expectedPracticeBlocks(lesson, 'beginner', 'chatgpt:free,claude:free,gemini:free', providers);
-  assert.deepEqual(blocks.map((b) => b.ai), ['chatgpt', 'claude', 'gemini']);
+  const q = 'chatgpt:free,claude:free,gemini:free';
+  const blocks = expectedPracticeBlocks(lesson, 'beginner', q, providers);
+  assert.deepEqual(blocks.map((b) => b.ai), ['chatgpt']);
+  assert.deepEqual(blocks[0].tabs, ['ChatGPT', 'Claude', 'Gemini']);
+  assert.deepEqual(expectedPracticeBlocks(lesson, 'beginner', q, providers, 'gemini').map((b) => b.ai), ['gemini']);
   assert.ok(blocks.every((b) => b.via === null && (b.noteCount === 0 || b.noteCount === 1)));
+  assert.deepEqual(expectedPracticeBlocks(lesson, 'beginner', 'chatgpt:free', providers)[0].tabs, []);
   assert.deepEqual(expectedPracticeBlocks(lesson, 'beginner', 'zzz', providers), []);
 });
 
@@ -82,4 +86,14 @@ test('안내 문구에 화면 이름·위치, 기능, 한도가 모두 있고 �
   const n = UI_TEXT.lesson.unverifiedNote;
   assert.ok(n.includes('화면 이름·위치') && n.includes('기능') && n.includes('한도'));
   assert.match(n, /요\.$/);
+});
+
+test('새 형식 공통 단계·프롬프트의 TODO는 지우기 전에 잡아 공통 칸에 안내를 한 번 붙인다', () => {
+  assert.equal(sharedPracticeUnverified(['열어요.'], '세 줄로 줄여 줘.'), false);
+  assert.equal(sharedPracticeUnverified([], undefined), false);
+  assert.equal(sharedPracticeUnverified(['파일 올리기 (' + T + ')'], undefined), true);
+  assert.equal(sharedPracticeUnverified(['열어요.'], '줄여 줘 ' + T), true);
+  // AI별 차이 블록이 비면 AI 블록 안내는 붙지 않아요 → 공통 칸이 따로 확인해야 해요
+  assert.deepEqual(practiceNoteReasons({ block: { steps: [] } }, false), []);
+  // 실제 렌더 순서·표시 횟수는 tests/practice-section.test.mjs가 PracticeSectionView를 그려 확인해요.
 });

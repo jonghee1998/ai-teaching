@@ -61,6 +61,25 @@ test('퀴즈: 없는 레슨·점수 범위 밖은 거부', () => {
   ]) assert.equal(checkQuizResult(bad, catalog, NOW).ok, false, JSON.stringify(bad));
 });
 
+test('퀴즈: 문제 수를 줄인 레슨의 예전 결과(1-1 total 3)는 결과 하나·이관 묶음 모두 통과', async () => {
+  const { readFileSync } = await import('node:fs');
+  const lesson = JSON.parse(readFileSync(new URL('../content/lessons/1/1-1.json', import.meta.url), 'utf8'));
+  for (const level of ['beginner0', 'beginner', 'intermediate', 'advanced']) {
+    assert.ok(lesson.byLevel[level].quiz.length < 3, `${level}: 지금은 3문제보다 적음`);
+    assert.equal(catalog.get('1-1')[level], 3, `${level}: 상한은 예전 수 3`);
+    const old = { clientId: uuid(2), lessonId: '1-1', level, correct: 2, total: 3, at: '2026-01-01T00:00:00Z' };
+    assert.equal(checkQuizResult(old, catalog, NOW).ok, true, level);
+    assert.equal(checkQuizResult({ ...old, total: 4 }, catalog, NOW).ok, false, `${level}: 예전 수보다 크면 거부`);
+  }
+  const batch = {
+    batchId: uuid(8),
+    epoch: 0,
+    progress: [{ lessonId: '1-1', seenAt: '2026-01-01T00:00:00Z', doneAt: '2026-01-01T00:10:00Z' }],
+    quiz: [{ clientId: uuid(3), lessonId: '1-1', level: 'beginner', correct: 2, total: 3, at: '2026-01-01T00:10:00Z' }],
+  };
+  assert.equal(checkImportBatch(batch, catalog, providers, NOW).ok, true);
+});
+
 test('이관 묶음: 항목 수 초과는 tooMany, 같은 레슨 두 번은 거부, 미래 시각은 자름', () => {
   const base = { batchId: uuid(9), epoch: 0, progress: [], quiz: [] };
   const many = { ...base, progress: Array.from({ length: IMPORT_MAX_PROGRESS + 1 }, () => ({ lessonId: '1-1', seenAt: '2026-01-01T00:00:00Z' })) };

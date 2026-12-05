@@ -149,6 +149,41 @@ test('가입 핸들러 → profile GET → import: 브라우저에 남긴 설문
   assert.equal(st.receipts.length, 1);
 });
 
+test('문제 수를 줄이기 전 1-1 퀴즈(2/3)를 진도·설정과 함께 이관하면 셋 다 그대로 저장되고 조회됨', async () => {
+  const b = browser();
+  const loginId = uid();
+  await b.signup(loginId);
+  const g = await b.getProfile();
+  assert.equal(g.status, 200);
+  const { readFileSync } = await import('node:fs');
+  const lesson = JSON.parse(readFileSync(new URL('../../content/lessons/1/1-1.json', import.meta.url), 'utf8'));
+  assert.ok(lesson.byLevel.beginner.quiz.length < 3, '지금 1-1은 3문제보다 적음');
+
+  const survey = surveyProfile();
+  const old = { clientId: randomUUID(), lessonId: L1, level: 'beginner', correct: 2, total: 3, at: ago(2) };
+  const imp = await b.postImport({
+    ticket: g.data.sessionTicket,
+    epoch: g.data.progressEpoch,
+    batchId: randomUUID(),
+    profile: survey,
+    startedAt: ago(3),
+    progress: [{ lessonId: L1, seenAt: ago(3), doneAt: ago(2) }],
+    quiz: [old],
+  });
+  assert.equal(imp.status, 200, imp.text);
+
+  const after_ = await b.getProfile();
+  assert.deepEqual(after_.data.profile, survey, '설정(설문 값)이 계정 profile에');
+  const st = await dbState(await userId(loginId));
+  assert.deepEqual(st.progress.map((p) => p.lesson_id), [L1], '진도 저장');
+  assert.ok(st.progress[0].done_at, '완료 표시 저장');
+  assert.equal(st.quiz.length, 1, '예전 퀴즈 결과 저장');
+  assert.equal(st.quiz[0].client_id, old.clientId);
+  assert.equal(st.quiz[0].lesson_id, L1);
+  assert.equal(Number(st.quiz[0].correct), 2, '점수 그대로');
+  assert.equal(Number(st.quiz[0].total), 3, '분모도 예전 그대로');
+});
+
 test('두 탭 겹침: A의 ticket을 받은 뒤 B로 로그인(쿠키 B) → A ticket의 import·PUT·progress·quiz 모두 409, A·B 계정 변화 없음', async () => {
   const shared = browser();
   const aId = uid();

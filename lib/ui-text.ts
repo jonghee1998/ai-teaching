@@ -128,9 +128,12 @@ export const UI_TEXT = {
     planPending: '(요금제 이름 확인 중이에요)',
     freeAltTitle: '내 요금제로는 그대로 하기 어려워요',
     freeAltLead: '대신 이렇게 해 봐요.',
-    /** 실습 칸 위 한 줄(AI를 안 골랐을 때). 버튼 '고르기'가 '내 AI' 시트를 열어요. */
+    /** 실습 칸 위 한 줄(AI를 안 골랐을 때)·미선택 안내 굵은 글자. 버튼 '고르기'가 '내 AI' 시트를 열어요. */
     noAiTitle: '아직 쓰는 AI를 안 골랐어요',
-    noAiBody: '쓰는 AI와 요금제를 고르면, 그 AI에 맞춘 순서와 복사할 프롬프트를 여기에 보여 드려요.',
+    noAiBody: '아래는 AI를 처음 쓰는 경우의 순서예요. 쓰는 AI와 요금제를 고르면 그 AI에 맞춘 순서로 바꿔 보여 드려요.',
+    /** 고른 AI가 둘 이상일 때 실습 칸 맨 위 AI 고르기 탭의 이름(스크린 리더) */
+    practicePick: '어느 AI로 해 볼지 고르기',
+    noAiLink: '내 AI 고르기',
     /** 실습 칸 위 한 줄 '지금 ○○ 기준이에요'의 틀({ai} 자리에 AI·요금제 이름) — practiceBasisText */
     basis: '지금 {ai} 기준이에요',
     /** '안 써봄' 칸의 기준 이름 */
@@ -142,7 +145,6 @@ export const UI_TEXT = {
     copyFail: '길게 눌러 선택해 복사해요',
     promptLabel: '복사해서 붙여 넣을 프롬프트',
     quiz: '확인 문제',
-    quizCount: '3문제',
     quizAnswer: '정답',
     quizHint: '보기를 고르면 바로 정답과 해설이 나와요. 한 번 고르면 바꿀 수 없어요.',
     quizRight: '맞았어요.',
@@ -428,6 +430,11 @@ export const UI_TEXT = {
 /** 장 번호를 화면 문구로 바꿔요. 예: 1 → '1장' */
 export function chapterLabel(n: number): string {
   return `${n}장`;
+}
+
+/** 확인 문제 제목 옆 문제 수. 예: 2 → '2문제' */
+export function quizCountText(count: number): string {
+  return `${count}문제`;
 }
 
 /** 확인 문제 점수 문구. 예: (2, 3) → '3문제 중 2문제를 맞혔어요.' */

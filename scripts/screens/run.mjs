@@ -1,9 +1,13 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 18장(용어·내 진도 포함) + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 20장(용어·내 진도·AI 둘 고른 레슨 포함) + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
 //       + 의견 시트 5장(feedback-*: 데스크톱 상단 바·레슨 버튼, 모바일 하단 메뉴·상단 바 모바일 버튼·레슨 버튼)
+//       + 404·오류 화면 4장(*-not-found·*-error: 본문 '의견 보내기' 검사 뒤).
+// 본문 '의견 보내기'(inline) 검사는 서버 세 개로 해요: 기본 서버(/about·404), DATABASE_URL을 빈 값으로 띄운 두 번째 서버
+// (/login = 저장 준비 중), 별도 프로젝트 scripts/screens/error-fixture를 빌드해 띄운 세 번째 서버(/boom = app/error,
+// /layout-boom = app/global-error). 두·세 번째 서버는 spawn env로 최소 값만 넘기고(isolatedServerEnv), 끝나면 셋 다 꺼요.
 //       + 위쪽 바 8장(header-<크기>-<상태>.png: 비로그인·로그인 일반·로그인 관리자·'내 AI' 두 개 × 두 크기, 넘침 검사 포함).
-//       위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요 — 고른 AI는 레슨 실습 칸 위 한 줄('지금 ○○ 기준이에요 · 바꾸기')로 확인해요.
+//       위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요 — 고른 AI는 레슨 실습 칸 위 한 줄('지금 ○○ 기준이에요 · 바꾸기'), 둘 이상이면 AI 고르기 탭으로 확인해요.
 // 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
@@ -27,6 +31,9 @@ import {
   FEEDBACK_ENTRY_PAGES,
   bottomTabsProblems,
   FEEDBACK_FLOW,
+  INLINE_FEEDBACK_PAGES,
+  errorBoundaryOk,
+  isolatedServerEnv,
   HEADER_BOXES,
   HEADER_ITEMS,
   HEADER_PATHS,
@@ -66,6 +73,7 @@ import {
   kb,
 } from './a11y.mjs';
 import { gzipSync } from 'node:zlib';
+import { STATUS_TEXT } from '../../lib/status-text.ts';
 
 const ROOT = process.cwd();
 // --quality: 접근성·성능 점검만 돌려요(개발 중 빠르게 보기). CI는 플래그 없이 전부 돌려요.
@@ -128,12 +136,72 @@ function stopServer(child) {
   }
 }
 
-async function waitReady(base, child, timeoutMs = 60000) {
+const NEXT_BIN = join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next');
+// 오류 화면 검사용 별도 Next 프로젝트(배포 안 함). 루트 app/ 아래에는 테스트용 경로를 만들지 않아요.
+const ERROR_FIXTURE = join('scripts', 'screens', 'error-fixture');
+const PRERENDER_ERROR = /Error occurred prerendering|Export encountered errors|Build error occurred/;
+
+/**
+ * 두 번째(저장 준비 중)·세 번째(오류 fixture) 서버. 셸에서 환경변수를 붙이지 않고 spawn의 env로 최소 값만 넘겨요
+ * (isolatedServerEnv — process.env를 펼치지 않음, DATABASE_URL은 빈 문자열).
+ */
+function startIsolatedServer(port, dir, tag) {
+  const args = [NEXT_BIN, 'start', ...(dir ? [dir] : []), '-p', String(port), '-H', '127.0.0.1'];
+  const child = spawn(process.execPath, args, {
+    cwd: ROOT,
+    env: isolatedServerEnv(process.env),
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: process.platform !== 'win32',
+  });
+  child.stdout.on('data', (d) => process.stdout.write(`[${tag}] ${d}`));
+  child.stderr.on('data', (d) => process.stderr.write(`[${tag}] ${d}`));
+  return child;
+}
+
+/** 오류 fixture를 빌드해요(최소 env). 끝난 코드와 출력(사전 렌더링 오류 확인용)을 돌려줘요. */
+function buildErrorFixture() {
+  return new Promise((res) => {
+    const child = spawn(process.execPath, [NEXT_BIN, 'build', ERROR_FIXTURE], {
+      cwd: ROOT,
+      env: isolatedServerEnv(process.env),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let out = '';
+    const log = (d) => {
+      out += d;
+      process.stdout.write(`[fixture build] ${d}`);
+    };
+    child.stdout.on('data', log);
+    child.stderr.on('data', log);
+    child.on('error', (err) => res({ code: -1, out: out + String(err) }));
+    child.on('exit', (code) => res({ code, out }));
+  });
+}
+
+/** 서버를 끄고 정말 끝났는지 기다려요(안 끝나면 SIGKILL). 끝났으면 true. */
+async function stopServerAndWait(child, timeoutMs = 10000) {
+  if (!child) return true;
+  const done = () => child.exitCode !== null || child.signalCode !== null;
+  if (done()) return true;
+  const exited = new Promise((r) => child.once('exit', () => r(true)));
+  const timeout = (ms) => new Promise((r) => setTimeout(() => r(false), ms));
+  stopServer(child);
+  if (await Promise.race([exited, timeout(timeoutMs)])) return true;
+  try {
+    if (process.platform !== 'win32') process.kill(-child.pid, 'SIGKILL');
+    else child.kill('SIGKILL');
+  } catch {
+    /* 이미 끝남 */
+  }
+  return Promise.race([exited, timeout(3000)]);
+}
+
+async function waitReady(base, child, timeoutMs = 60000, path = '/') {
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
     if (child.exitCode !== null) throw new Error(`next start가 종료됐어요(코드 ${child.exitCode})`);
     try {
-      const r = await fetch(base + '/');
+      const r = await fetch(base + path);
       if (r.ok) return;
     } catch {
       /* 아직 준비 안 됨 */
@@ -381,15 +449,19 @@ async function checkStartFlow(page, base, label) {
   const gpt = await info('ChatGPT');
   check(!!gpt && gpt.title.includes('Go') && !gpt.title.includes('TODO'), `${label}: ChatGPT 블록 제목에 Go, TODO 없음 (${gpt?.title})`);
   const gr = (gpt?.reasons ?? '').split(' ');
-  check(!!gpt && gpt.count === 1 && gr.includes('plan') && gr.includes('content'), `${label}: ChatGPT 안내 한 번, data-unverified에 plan·content (${gpt?.count}, '${gpt?.reasons}')`);
+  // 개정한 1-1 실습 본문에는 TODO가 없어 'content'는 붙지 않고, Go 요금제 미확인('plan')만 한 번 붙어요.
+  // 'content' 안내와 plan·content 중복 방지는 tests/practice-note.test.mjs가 입력을 명시해 확인해요.
+  check(!!gpt && gpt.count === 1 && gr.length === 1 && gr[0] === 'plan', `${label}: ChatGPT 안내 한 번, data-unverified는 plan만 (${gpt?.count}, '${gpt?.reasons}')`);
+  // AI 둘(ChatGPT·Gemini): 실습은 하나만, 처음엔 처음 고른 ChatGPT. Gemini는 탭을 눌러 봐요.
+  const tabs = await page.locator('section.practice .pr-pick input[type="radio"]').count();
+  const shown = await page.locator('section.practice .pr-ai').count();
+  check(tabs === 2 && shown === 1, `${label}: 실습 칸 탭 2개 + 실습 1개 (${tabs}, ${shown})`);
+  await page.locator('section.practice .pr-pick label', { hasText: 'Gemini' }).click();
   const gem = await info('Gemini');
-  check(!!gem && gem.count === 1 && !(gem.reasons ?? '').split(' ').includes('plan'), `${label}: Gemini 무료 블록 안내 한 번, plan 없음 (${gem?.count}, '${gem?.reasons}')`);
-  // 실습 칸 위 '지금 ○○ 기준이에요' 한 줄: 칸마다 그 칸의 AI, TODO 표시 없음(위쪽 바에는 '내 AI' 알약이 없어요)
-  const bases = await page.locator('section.practice .pr-basis').evaluateAll((els) =>
-    els.map((el) => ({ id: el.getAttribute('data-practice-basis'), text: (el.textContent || '').replace(/\s+/g, ' ').trim() })),
-  );
-  const gptBasis = bases.find((b) => b.id === 'chatgpt');
-  check(!!gptBasis && gptBasis.text.includes('ChatGPT Go') && bases.every((b) => !b.text.includes('TODO')), `${label}: 실습 칸 위 기준 한 줄(ChatGPT Go), TODO 없음 (${bases.map((b) => b.text).join(' / ')})`);
+  // Gemini 무료는 요금제가 확인됐고 1-1 실습 본문에 TODO가 없어 안내가 붙지 않아요.
+  check(!!gem && gem.count === 0, `${label}: Gemini 무료 블록 안내 없음 (${gem?.count}, '${gem?.reasons}')`);
+  await page.evaluate(() => localStorage.removeItem('ait:practice-ai'));
+  // 위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요(실습 칸 위 한 줄·탭이 그 역할).
   check((await page.locator('header.mast button.pill, header.mast button.change').count()) === 0, `${label}: 위쪽 바에 '내 AI' 알약·'바꾸기' 없음`);
 }
 
@@ -483,6 +555,38 @@ async function checkDiagram(page, label, sizeName) {
   const dir = layoutDirection(boxes);
   const want = expectedDirection(sizeName);
   check(dir === want, `${label}: 도식 ${want === 'horizontal' ? '가로' : '세로'} 배치 (판정 ${dir}, 칸 ${boxes.length}개)`);
+}
+
+// AI 둘을 고른 레슨: 실습 칸 맨 위 탭(고른 AI 순서) + 실습 하나, 탭을 바꾸면 그 AI로, 새로고침해도 기억해요.
+// 끝나면 기억한 값을 지워 다음 검사(처음 고른 AI 기대)에 영향을 주지 않아요.
+async function checkPracticeTabs(page, label, names) {
+  const tabLabels = page.locator('section.practice .pr-pick label');
+  const blocks = page.locator('section.practice .pr-ai');
+  const head = async () => normalizeText(await blocks.first().locator('h3').innerText());
+  const got = (await tabLabels.allInnerTexts()).map(normalizeText);
+  check(JSON.stringify(got) === JSON.stringify(names), `${label}: 실습 탭 ${names.join('·')} (${got.join('·')})`);
+  check((await blocks.count()) === 1 && (await head()).startsWith(names[0]), `${label}: 실습 하나, 처음엔 ${names[0]} (${await head()})`);
+  const prompts = await page.locator('section.practice .copy.prompt').count();
+  check(prompts === 1, `${label}: 프롬프트 복사 상자 하나 (${prompts})`);
+  const last = names[names.length - 1];
+  await tabLabels.filter({ hasText: last }).click();
+  let switched = true;
+  try {
+    await page.waitForFunction((n) => document.querySelector('section.practice .pr-ai h3')?.textContent?.startsWith(n), last, { timeout: WAIT_MS });
+  } catch {
+    switched = false;
+  }
+  check(switched && (await blocks.count()) === 1, `${label}: 탭 ${last}를 누르면 ${last} 실습 하나로 바뀜`);
+  await page.reload({ waitUntil: 'networkidle' });
+  let kept = true;
+  try {
+    await page.waitForFunction((n) => document.querySelector('section.practice .pr-ai h3')?.textContent?.startsWith(n), last, { timeout: WAIT_MS });
+  } catch {
+    kept = false;
+  }
+  const checked = await page.locator(`section.practice .pr-pick input:checked`).getAttribute('value').catch(() => null);
+  check(kept && checked === last.toLowerCase(), `${label}: 새로고침해도 고른 탭(${last}) 기억 (${checked})`);
+  await page.evaluate(() => localStorage.removeItem('ait:practice-ai'));
 }
 
 async function checkLesson13(page, base, label, sizeName) {
@@ -913,7 +1017,8 @@ async function checkUpdateFlows(browser, base, size, updateShots) {
 const visibleFeedbackEntries = (page) =>
   page.evaluate(() =>
     [...document.querySelectorAll('[data-feedback-entry]')]
-      .filter((el) => el.getAttribute('data-feedback-entry') !== 'lesson')
+      // 레슨 '이해 안 돼요'와 본문 글자 버튼(inline — 빈·오류·저장 준비 중·소개)은 상단 바·하단 탭 진입점이 아니라 빼요.
+      .filter((el) => !['lesson', 'inline'].includes(el.getAttribute('data-feedback-entry')))
       .filter((el) => {
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -1056,6 +1161,137 @@ async function checkFeedbackEntries(browser, base, size, shots) {
   }
 }
 
+// 본문 글자 버튼(entry 'inline' — 빈·오류·저장 준비 중·소개): 보이는 버튼이 하나이고, 눌러 대화상자가 정확히 하나 열리며,
+// Esc로 닫히면 그 버튼으로 포커스가 돌아오고, 열림·닫힘 모두 가로 넘침이 없는지 봐요. 실제 전송은 누르지 않아요.
+// headerWant: 상단 바·하단 탭 진입점 기대값('header'·'header-mobile'), 오류 화면(StatusShell 머리)은 null(진입점 없음).
+async function checkInlineOn(page, size, label, headerWant) {
+  const visible = await visibleFeedbackEntries(page);
+  if (headerWant) check(feedbackEntryOk(visible, headerWant), `${label}: 상단 바·하단 탭 진입점 하나(${headerWant}) (${JSON.stringify(visible)})`);
+  else check(visible.length === 0, `${label}: StatusShell 머리에는 진입점 없음 (${JSON.stringify(visible)})`);
+  const inline = page.locator('main [data-feedback-entry="inline"]:visible');
+  const n = await inline.count();
+  check(n === 1, `${label}: 본문 '의견 보내기' 버튼 하나 (${n}개)`);
+  if (n < 1) return;
+  const info = await inline.first().evaluate((el) => {
+    el.setAttribute('data-screens-opener', '1');
+    return { tag: el.tagName, popup: el.getAttribute('aria-haspopup'), cls: String(el.className), href: el.getAttribute('href') };
+  });
+  check(info.tag === 'BUTTON' && info.popup === 'dialog' && /\blinkbtn\b/.test(info.cls) && info.href === null, `${label}: 링크가 아닌 시트 버튼 (${JSON.stringify(info)})`);
+  await noHorizontalScroll(page, size, label);
+  const dialog = await openFeedback(page, 'inline');
+  await page.waitForTimeout(300); // 여는 움직임(0.2초)이 끝난 뒤 재요
+  const dialogs = await page.locator('[role="dialog"]').count();
+  const sheets = await page.locator('#feedback-sheet').count();
+  check(dialogs === 1 && sheets === 1, `${label}: 대화상자 정확히 하나 열림 (role=dialog ${dialogs}개, #feedback-sheet ${sheets}개)`);
+  await noHorizontalScroll(page, size, `${label}(열림)`);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached', timeout: WAIT_MS });
+  const left = await page.locator('[role="dialog"]').count();
+  check(left === 0, `${label}: Esc로 닫힘 (남은 대화상자 ${left}개)`);
+  const back = await page.evaluate(() => {
+    const a = document.activeElement;
+    return a ? { entry: a.getAttribute('data-feedback-entry'), same: a.getAttribute('data-screens-opener') === '1' } : null;
+  });
+  check(!!back && back.same && back.entry === 'inline', `${label}: 닫으면 같은 본문 버튼으로 포커스 (${JSON.stringify(back)})`);
+  await noHorizontalScroll(page, size, `${label}(닫힘)`);
+}
+
+// 서버 세 개(기본·저장 준비 중·오류 fixture)의 본문 '의견 보내기' 검사. bases[그룹]이 없으면(서버를 못 띄움) 그 화면은 실패로 남겨요.
+async function checkInlineFeedback(browser, size, bases, shots) {
+  const context = await browser.newContext({
+    viewport: { width: size.width, height: size.height },
+    isMobile: size.name === 'mobile',
+    hasTouch: size.name === 'mobile',
+  });
+  const page = await context.newPage();
+  try {
+    for (const [group, list] of Object.entries(INLINE_FEEDBACK_PAGES)) {
+      for (const p of list) {
+        const label = `${size.name} 본문 의견 버튼 ${p.path} (${p.frame})`;
+        console.log(`\n${label}`);
+        const base = bases[group];
+        if (!base) {
+          fail(`${label}: 서버를 띄우지 못해 확인하지 못했어요`);
+          continue;
+        }
+        const browserErrors = [];
+        const onPageError = (err) => browserErrors.push(`pageerror: ${err?.message ?? err}`);
+        const onConsole = (msg) => {
+          if (msg.type() === 'error') browserErrors.push(`console: ${msg.text()}`);
+        };
+        const onRequestFailed = (req) => browserErrors.push(`requestfailed: ${new URL(req.url()).pathname} ${req.failure()?.errorText ?? ''}`);
+        page.on('pageerror', onPageError);
+        page.on('console', onConsole);
+        page.on('requestfailed', onRequestFailed);
+        // 어느 단계에서 실패했는지 메시지에 남겨요(탐색 → 오류 경계 표시 → 시트 조작).
+        let stage = '탐색';
+        try {
+          if (group === 'error') {
+            // 오류 fixture는 마운트 뒤에 일부러 깨져요 — networkidle을 기다리지 않고 문서가 읽히면 바로 다음 단계로 가요.
+            await page.goto(base + p.path, { waitUntil: 'domcontentloaded', timeout: WAIT_MS * 2 });
+          } else {
+            await page.goto(base + p.path, { waitUntil: 'networkidle' });
+          }
+          if (group === 'saveUnavailable') {
+            // 먼저 저장 준비 중 분기인지 봐요 — 아니면 .env* 등에서 DATABASE_URL이 들어간 것이라 검사 실패예요.
+            const want = STATUS_TEXT.saveUnavailable.title;
+            const h1 = ((await page.locator('h1').first().textContent()) ?? '').trim();
+            check(h1 === want, `${label}: 제목 '${want}' (${h1})`);
+            if (h1 !== want) continue;
+          }
+          if (group === 'error') {
+            // 마운트 뒤에 깨지므로 오류 화면이 뜰 때까지 기다려요. 두 경계 제목이 같아 body 표시로 구분해요 —
+            // 제목과 body 표시(/boom은 main 남음, /layout-boom은 속성 없음)가 '함께' 맞을 때까지 제한 시간 안에서 기다려요.
+            stage = '오류 경계 표시';
+            const title = STATUS_TEXT.error.title;
+            const readSeen = () =>
+              page.evaluate(() => ({
+                title: document.querySelector('h1')?.textContent.trim() ?? null,
+                fixtureRoot: document.body ? document.body.getAttribute('data-fixture-root') : null,
+              }));
+            try {
+              await page.waitForFunction(
+                ({ t, root }) => {
+                  const h1 = document.querySelector('h1');
+                  if (!h1 || h1.textContent.trim() !== t || !document.body) return false;
+                  return document.body.getAttribute('data-fixture-root') === root;
+                },
+                { t: title, root: p.fixtureRoot },
+                { timeout: WAIT_MS },
+              );
+            } catch {
+              /* 아래에서 본 값으로 실패를 남겨요 */
+            }
+            const seen = await readSeen();
+            const where = p.fixtureRoot ? `body[data-fixture-root="${p.fixtureRoot}"] 남음` : 'body에 data-fixture-root 없음';
+            const okBoundary = errorBoundaryOk(seen, p, title);
+            check(okBoundary, `${label}: 제목 '${title}' · ${where} (${JSON.stringify(seen)})`);
+            if (!okBoundary) {
+              fail(`${label}: 오류 경계 표시 단계 실패 — 브라우저 오류 ${JSON.stringify(browserErrors.slice(0, 5))}`);
+              continue;
+            }
+          }
+          stage = '시트 조작';
+          await checkInlineOn(page, size, label, group === 'error' ? null : expectedFeedbackEntry(size.name, p));
+          if (p.shot) {
+            const file = join(OUT, shotName(size.name, p.shot));
+            await page.screenshot({ path: file, fullPage: true });
+            shots.push(file);
+          }
+        } catch (err) {
+          fail(`${label}: ${stage} 단계에서 확인 실패 (${err?.message ?? err}) — 브라우저 오류 ${JSON.stringify(browserErrors.slice(0, 5))}`);
+        } finally {
+          page.off('pageerror', onPageError);
+          page.off('console', onConsole);
+          page.off('requestfailed', onRequestFailed);
+        }
+      }
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 // 위쪽 바 네 상태(비로그인·로그인 일반·로그인 관리자·'내 AI' 두 개): 상태마다 새 컨텍스트를 열고,
 // HEADER_PATHS 첫 경로에서 화면 한 장(header-<크기>-<slug>.png)을 찍고, 경로마다 보여야 할 것과 넘침을 확인해요.
 // 넘침: 머리 묶음(HEADER_BOXES) scrollWidth ≤ clientWidth, 보이는 항목(HEADER_ITEMS)이 모두 화면 폭 안(headerOverflowProblems).
@@ -1124,23 +1360,26 @@ async function checkHeaderStates(browser, base, size, shots) {
         check(admins === (e.admin ? 1 : 0), `${label}: '관리' 링크 ${e.admin ? '보임' : '없음'} (${admins}개)`);
         // 위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요(모든 상태·두 크기).
         check((await page.locator('header.mast button.pill, header.mast button.change').count()) === 0, `${label}: 위쪽 바에 '내 AI' 알약·'바꾸기' 없음`);
-        // 고른 AI는 레슨 실습 칸 위 한 줄로 보여요(칸마다 그 칸의 AI).
+        // 고른 AI는 레슨 실습 칸 위에 보여요: AI가 하나(또는 미선택)면 기준 한 줄(.pr-basis),
+        // 둘 이상이면 실습은 하나만 하므로 그 자리에 'AI 고르기' 탭(.pr-pick)이 나와요(run #123, PracticeSectionView).
         if (path.startsWith('/learn/')) {
           const want = e.ais.length > 0 ? e.ais : ['아직 쓰는 AI를 안 골랐어요'];
+          const sel = e.ais.length > 1 ? 'section.practice .pr-pick' : 'section.practice .pr-basis';
+          const what = e.ais.length > 1 ? '실습 칸 위 AI 고르기 탭' : '실습 칸 위 기준 한 줄';
           try {
             await page.waitForFunction(
-              (names) => {
-                const t = [...document.querySelectorAll('section.practice .pr-basis')].map((el) => el.textContent ?? '').join(' / ');
+              ([names, s]) => {
+                const t = [...document.querySelectorAll(s)].map((el) => el.textContent ?? '').join(' / ');
                 return names.every((n) => t.includes(n));
               },
-              want,
+              [want, sel],
               { timeout: WAIT_MS },
             );
           } catch {
             /* 아래 비교에서 실패로 잡혀요 */
           }
-          const basisText = (await page.locator('section.practice .pr-basis').allTextContents()).map((x) => x.replace(/\s+/g, ' ').trim()).join(' / ');
-          check(want.every((n) => basisText.includes(n)), `${label}: 실습 칸 위 기준 한 줄 ${want.join('·')} (${basisText})`);
+          const basisText = (await page.locator(sel).allTextContents()).map((x) => x.replace(/\s+/g, ' ').trim()).join(' / ');
+          check(want.every((n) => basisText.includes(n)), `${label}: ${what} ${want.join('·')} (${basisText})`);
         }
         const containers = await page.evaluate((sels) =>
           sels.map((sel) => {
@@ -1315,7 +1554,14 @@ async function checkAllLessons(page, base, sizeName) {
           report(`${label}: explain[0]이 안 보여요`);
           continue;
         }
-        const want = expectedPracticeBlocks(lesson, lv, q, providers);
+        const picked = await page.evaluate(() => {
+          try {
+            return localStorage.getItem('ait:practice-ai');
+          } catch {
+            return null;
+          }
+        });
+        const want = expectedPracticeBlocks(lesson, lv, q, providers, picked);
         const blocks = page.locator('section.practice .pr-ai');
         if (want.length > 0) {
           try {
@@ -1342,6 +1588,11 @@ async function checkAllLessons(page, base, sizeName) {
           report(`${label}: 블록 ${got.length}개, 기대 ${want.length}개`);
           continue;
         }
+        const tabs = (await page.locator('section.practice .pr-pick label').allInnerTexts()).map(normalizeText);
+        const wantTabs = want[0]?.tabs ?? [];
+        if (JSON.stringify(tabs) !== JSON.stringify(wantTabs)) report(`${label}: 탭 '${tabs.join('·')}' ≠ '${wantTabs.join('·')}'`);
+        const prompts = await page.locator('section.practice .copy.prompt').count();
+        if (prompts > 1) report(`${label}: 프롬프트 복사 상자가 ${prompts}개예요(하나여야 해요)`);
         want.forEach((w, i) => {
           const g = got[i];
           if (g.title !== normalizeText(w.title)) report(`${label} #${i}: 제목 '${g.title}' ≠ '${w.title}'`);
@@ -1367,7 +1618,9 @@ async function main() {
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const server = startServer(port);
-  const cleanup = () => stopServer(server);
+  // 기본 서버 + (전체 검사 때) 저장 준비 중 서버·오류 fixture 서버. 끝나면(실패해도) 모두 꺼요.
+  const servers = [server];
+  const cleanup = () => servers.forEach(stopServer);
   process.on('exit', cleanup);
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => (cleanup(), process.exit(1)));
 
@@ -1378,6 +1631,7 @@ async function main() {
   const diagShots = [];
   const updateShots = [];
   const feedbackShotFiles = [];
+  const inlineShots = [];
   const headerShots = [];
   try {
     await waitReady(base, server);
@@ -1426,6 +1680,7 @@ async function main() {
         if (p.slug === 'progress') await checkProgress(page, label, size.name);
         if (p.account) await checkAccountForm(page, label, p.account);
         if (p.lesson === '3-1') await checkLesson31(page, label, size.name);
+        if (p.practiceTabs) await page.locator('section.practice .pr-pick').first().waitFor({ state: 'visible', timeout: WAIT_MS }).catch(() => {});
         if (p.lesson === '1-3') {
           // 스크린샷은 지시한 주소(beginner) 상태로 먼저 찍고, 그다음 네 수준을 바꿔 가며 확인해요.
           await ledeShows(page, expectedLedes(readLesson('1-3')).beginner);
@@ -1435,6 +1690,7 @@ async function main() {
         saved.push(file);
         if (p.lesson === '1-3') await checkLesson13(page, base, label, size.name);
         if (p.slug === 'glossary') await checkGlossary(page, label, size.name);
+        if (p.practiceTabs) await checkPracticeTabs(page, label, p.practiceTabs);
         if (p.slug === 'start') await checkStartFlow(page, base, label);
         if (p.slug === 'start') await checkStartSavesToBrowser(context, base, label);
         if (p.slug === 'start') await checkStartDiagnosis(context, base, size, diagShots);
@@ -1451,11 +1707,44 @@ async function main() {
       await checkAllLessons(page, base, size.name);
       await context.close();
     }
+    if (!QUALITY_ONLY) {
+      const bases = { main: base, saveUnavailable: null, error: null };
+      // (b) 저장 준비 중: 같은 빌드를 DATABASE_URL 빈 값(최소 env)으로 다른 포트에 띄워요.
+      console.log('\n저장 준비 중 서버(DATABASE_URL 빈 값) 시작');
+      try {
+        const port2 = await freePort();
+        const saveServer = startIsolatedServer(port2, null, 'next:save');
+        servers.push(saveServer);
+        await waitReady(`http://127.0.0.1:${port2}`, saveServer);
+        bases.saveUnavailable = `http://127.0.0.1:${port2}`;
+      } catch (err) {
+        fail(`저장 준비 중 서버: 시작 실패 (${err?.message ?? err})`);
+      }
+      // (c) 오류 화면: 별도 프로젝트 scripts/screens/error-fixture를 빌드해 띄워요(루트 app/ 아래에 경로를 만들지 않아요).
+      console.log('\n오류 화면 fixture 빌드');
+      const built = await buildErrorFixture();
+      const builtOk = built.code === 0 && !PRERENDER_ERROR.test(built.out);
+      check(builtOk, `오류 화면 fixture: next build가 사전 렌더링 오류 없이 끝남 (종료 코드 ${built.code})`);
+      if (builtOk) {
+        try {
+          const port3 = await freePort();
+          const fixtureServer = startIsolatedServer(port3, ERROR_FIXTURE, 'next:fixture');
+          servers.push(fixtureServer);
+          // fixture에는 '/' 페이지가 없어요 — 정상으로 사전 렌더링되는 /boom으로 준비를 확인해요.
+          await waitReady(`http://127.0.0.1:${port3}`, fixtureServer, 60000, '/boom');
+          bases.error = `http://127.0.0.1:${port3}`;
+        } catch (err) {
+          fail(`오류 화면 fixture 서버: 시작 실패 (${err?.message ?? err})`);
+        }
+      }
+      for (const size of SIZES) await checkInlineFeedback(browser, size, bases, inlineShots);
+    }
   } catch (err) {
     fail(`실행 오류: ${err?.message ?? err}`);
   } finally {
     if (browser) await browser.close();
-    cleanup();
+    const stopped = await Promise.all(servers.map((s) => stopServerAndWait(s)));
+    check(stopped.every(Boolean), `next 서버 ${servers.length}개 모두 꺼짐 (${stopped.filter(Boolean).length}개 꺼짐)`);
   }
 
   if (QUALITY_ONLY) {
@@ -1479,6 +1768,9 @@ async function main() {
   const feedbackWant = SIZES.reduce((n, s) => n + feedbackShots(s.name).length, 0);
   console.log(`의견 시트 스크린샷 ${feedbackShotFiles.length}장`);
   if (feedbackShotFiles.length !== feedbackWant) fail(`의견 시트 스크린샷 ${feedbackWant}장이어야 해요(${feedbackShotFiles.length}장)`);
+  const inlineWant = SIZES.length * Object.values(INLINE_FEEDBACK_PAGES).flat().filter((p) => p.shot).length;
+  console.log(`404·오류 화면 스크린샷 ${inlineShots.length}장`);
+  if (inlineShots.length !== inlineWant) fail(`404·오류 화면 스크린샷 ${inlineWant}장이어야 해요(${inlineShots.length}장)`);
   const headerWant = SIZES.length * HEADER_STATES.length;
   console.log(`위쪽 바 스크린샷 ${headerShots.length}장`);
   if (headerShots.length !== headerWant) fail(`위쪽 바 스크린샷 ${headerWant}장이어야 해요(${headerShots.length}장)`);

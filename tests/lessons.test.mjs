@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { AI_IDS, LEVELS, validateLesson } from '../lib/curriculum.ts';
 import { glossaryIds } from '../lib/glossary.ts';
 import { loadIconNames } from './helpers/icons.mjs';
+import { bareV2, goodV2 } from './helpers/lesson-v2.mjs';
 
 /** 이번까지 꼭 있어야 하는 레슨 id */
 const REQUIRED_LESSON_IDS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2', '3-3', '3-4', '3-5', '4-1', '4-2', '4-3', '4-4', '4-5', '4-6', '5-1', '5-2', '5-3', '5-4', '5-5', '5-6', '6-1', '6-2', '6-3', '6-4', '6-5', '6-6'];
@@ -65,8 +66,11 @@ test('필수 레슨이 모두 있다', () => {
   for (const id of REQUIRED_LESSON_IDS) assert.ok(ids.has(id), `필수 레슨 '${id}'가 없습니다`);
 });
 
-test('모든 레슨에 도식(diagram)이 있고 노드가 2개 이상이다', () => {
-  for (const l of LESSONS) {
+/** 옛 형식 레슨(format 없음). 새 형식(format 2)은 도식·AI별 블록이 선택이라 아래 두 검사에서 빠지고 tests/lesson-v2.test.mjs가 봐요. */
+const LEGACY = LESSONS.filter((l) => l.data.format === undefined);
+
+test('옛 형식 레슨에는 도식(diagram)이 있고 노드가 2개 이상이다', () => {
+  for (const l of LEGACY) {
     const d = l.data.diagram;
     assert.ok(d && typeof d === 'object', `${l.rel}: diagram이 없습니다`);
     assert.ok(Array.isArray(d.nodes) && d.nodes.length >= 2, `${l.rel}: diagram.nodes가 2개 미만입니다`);
@@ -96,12 +100,39 @@ function practiceProblems(data, label) {
   return problems;
 }
 
-test('모든 레슨의 네 수준 × 네 AI에 steps(1개 이상, 공백 아님)와 prompt(공백 아님)가 있다', () => {
-  assert.deepEqual(LESSONS.flatMap((l) => practiceProblems(l.data, l.rel)), []);
+test('옛 형식 레슨의 네 수준 × 네 AI에 steps(1개 이상, 공백 아님)와 prompt(공백 아님)가 있다', () => {
+  assert.deepEqual(LEGACY.flatMap((l) => practiceProblems(l.data, l.rel)), []);
+});
+
+/** 새 형식 실습 계약: 공통 steps(1개 이상)·check는 한 번, prompt는 있으면 공백 아님, AI별 블록은 차이만(prompt·check·공통 단계 복사 없음) */
+function practiceV2Problems(data, label) {
+  const problems = [];
+  for (const lv of LEVELS) {
+    const p = data.byLevel?.[lv]?.practice ?? {};
+    const where = `${data.id ?? label} · ${lv}`;
+    if (!Array.isArray(p.steps) || p.steps.length === 0 || !p.steps.every(isFilled)) problems.push(`${where}: 공통 steps가 비어 있음`);
+    if (p.prompt !== undefined && !isFilled(p.prompt)) problems.push(`${where}: prompt가 비어 있음`);
+    if (!isFilled(p.check)) problems.push(`${where}: check가 비어 있음`);
+    for (const [ai, b] of Object.entries(p.byAi ?? {})) {
+      if ('prompt' in b || 'check' in b) problems.push(`${where} · ${ai}: 공통 prompt·check를 AI 블록에 다시 씀`);
+      for (const st of b.steps ?? []) if ((p.steps ?? []).includes(st)) problems.push(`${where} · ${ai}: 공통 단계를 복사함`);
+    }
+  }
+  return problems;
+}
+
+test('새 형식 레슨(실제 + 도식·AI별 블록 없는 픽스처)은 공통 실습을 한 번만 쓰고 AI 블록에는 차이만 둔다', () => {
+  const v2 = [...LESSONS.filter((l) => l.data.format === 2).map((l) => l.data), goodV2(), bareV2()];
+  assert.deepEqual(v2.flatMap((d) => practiceV2Problems(d, d.id)), []);
+  for (const d of [goodV2(), bareV2()]) assert.deepEqual(validateLesson(d, new Set(['server']), ICONS), [], d.id);
+  // 가짜 변형: 공통 단계를 AI 블록에 복사하면 잡아요
+  const dup = goodV2();
+  dup.byLevel.beginner.practice.byAi.claude = { steps: [dup.byLevel.beginner.practice.steps[0]] };
+  assert.deepEqual(practiceV2Problems(dup, 'x'), [`${dup.id} · beginner · claude: 공통 단계를 복사함`]);
 });
 
 test('빈 steps·prompt가 있으면 어느 레슨·수준·AI인지 알려 준다(가짜 변형)', () => {
-  const l = structuredClone(LESSONS[0].data);
+  const l = structuredClone(LEGACY[0].data);
   l.byLevel.beginner.practice.byAi.gemini.steps = ['  '];
   l.byLevel.intermediate.practice.byAi.claude.steps = [];
   l.byLevel.advanced.practice.byAi.none.prompt = '';

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { AI_IDS, LEVELS } from '../lib/curriculum.ts';
+import { AI_IDS, LEVELS, isPracticeV2 } from '../lib/curriculum.ts';
+import { bareV2, goodV2 } from './helpers/lesson-v2.mjs';
 import { canDo, practiceAis } from '../lib/providers.ts';
 import {
   parseLevel,
@@ -9,6 +10,8 @@ import {
   formatAiQuery,
   levelView,
   practiceView,
+  practiceChoice,
+  NO_AI_PROFILE,
   lessonNeighbors,
   LEVEL_OPTIONS,
   UNSURE_LEVEL,
@@ -109,9 +112,18 @@ test('practiceView: profile이 null이면 빈 목록', () => {
   }
 });
 
-test('practiceView: practiceAis 순서·canDo 결과와 일치(실제 레슨)', () => {
+/** 새 형식 실습의 AI별 블록 기대값: 그 AI의 차이 필드만, 차이가 없으면 { steps: [] } (공통 단계·프롬프트·확인은 넣지 않음) */
+function expectedV2Block(practice, ai) {
+  const d = practice.byAi?.[ai] ?? {};
+  const out = { steps: d.steps ?? [] };
+  for (const k of ['note', 'paidOnly', 'via']) if (d[k] !== undefined) out[k] = d[k];
+  return out;
+}
+
+test('practiceView: practiceAis 순서·canDo 결과와 일치(실제 레슨 + 새 형식 픽스처)', () => {
   const queries = ['chatgpt:free,claude:pro', 'claude:free,gemini:ai-pro,chatgpt:unknown', 'none', 'gemini:free'];
-  for (const lesson of LESSONS) {
+  // 실제 레슨이 새 형식으로 옮겨 가도 같은 경로로 검사해요. 픽스처는 도식·AI별 블록이 없는 새 형식도 포함해요.
+  for (const lesson of [...LESSONS, goodV2(), bareV2()]) {
     for (const lv of LEVELS) {
       const practice = lesson.byLevel[lv].practice;
       for (const q of queries) {
@@ -124,7 +136,14 @@ test('practiceView: practiceAis 순서·canDo 결과와 일치(실제 레슨)', 
         for (const it of items) {
           const ok = canDo(profile, practice, it.ai, PROVIDERS);
           assert.equal(it.canDo, ok);
-          assert.equal(it.block, practice.byAi[it.ai]);
+          if (isPracticeV2(practice)) {
+            // 새 형식: 차이 블록만(공통 prompt·check는 블록에 없음)
+            assert.deepEqual(it.block, expectedV2Block(practice, it.ai), `${lesson.id} ${lv} ${it.ai}`);
+            assert.ok(!('prompt' in it.block) && !('check' in it.block));
+          } else {
+            // 옛 형식: AI 블록 그대로(참조 동일)
+            assert.equal(it.block, practice.byAi[it.ai]);
+          }
           if (ok) assert.ok(!('freeAlt' in it), `${lesson.id} ${lv} ${it.ai}: 되는 실습에 freeAlt`);
           else assert.equal(it.freeAlt, practice.freeAlt);
         }
@@ -150,6 +169,37 @@ test('practiceView: 무료 요금제 + minPlan paid면 freeAlt 포함, 유료면
     none.map((x) => [x.ai, x.canDo, x.freeAlt]),
     [['none', false, '가짜 무료 대안']],
   );
+});
+
+test('practiceChoice: 실제 AI 하나 → 그 AI, 탭 없음', () => {
+  const p = LESSONS[0].byLevel.beginner.practice;
+  const c = practiceChoice(p, parseAiQuery('claude:free', PROVIDERS), PROVIDERS, 'chatgpt');
+  assert.deepEqual([c.tabs, c.item.ai, c.noAi], [[], 'claude', false]);
+});
+
+test('practiceChoice: 실제 AI 둘 이상 → 탭(고른 순서), picked가 목록에 있으면 그것, 없으면 처음 고른 AI', () => {
+  const p = LESSONS[0].byLevel.beginner.practice;
+  const profile = parseAiQuery('gemini:free,chatgpt:free', PROVIDERS);
+  assert.deepEqual(practiceChoice(p, profile, PROVIDERS).tabs, ['gemini', 'chatgpt']);
+  assert.equal(practiceChoice(p, profile, PROVIDERS, null).item.ai, 'gemini');
+  assert.equal(practiceChoice(p, profile, PROVIDERS, 'chatgpt').item.ai, 'chatgpt');
+  assert.equal(practiceChoice(p, profile, PROVIDERS, 'claude').item.ai, 'gemini');
+  assert.equal(practiceChoice(p, profile, PROVIDERS, 'none').item.ai, 'gemini');
+});
+
+test('practiceChoice: 미선택·안 써봄 → 안 써봄 블록 하나(via), 요금제 판정은 고른 AI 기준', () => {
+  const base = LESSONS[0].byLevel.beginner0.practice;
+  for (const [profile, noAi] of [[null, true], [parseAiQuery('none', PROVIDERS), false]]) {
+    const c = practiceChoice(base, profile, PROVIDERS, 'chatgpt');
+    assert.deepEqual([c.tabs, c.item.ai, c.noAi], [[], 'none', noAi]);
+  }
+  assert.equal(practiceChoice(base, null, PROVIDERS).profile, NO_AI_PROFILE);
+  const paid = { ...JSON.parse(JSON.stringify(base)), minPlan: 'paid', freeAlt: '가짜 무료 대안' };
+  const profile = parseAiQuery('claude:pro,chatgpt:free', PROVIDERS);
+  const pro = practiceChoice(paid, profile, PROVIDERS).item;
+  assert.deepEqual([pro.ai, pro.canDo, pro.freeAlt], ['claude', true, undefined]);
+  const free = practiceChoice(paid, profile, PROVIDERS, 'chatgpt').item;
+  assert.deepEqual([free.ai, free.canDo, free.freeAlt], ['chatgpt', false, '가짜 무료 대안']);
 });
 
 test('lessonNeighbors: 이전·다음 id', () => {
