@@ -7,7 +7,7 @@
 // (/login = 저장 준비 중), 별도 프로젝트 scripts/screens/error-fixture를 빌드해 띄운 세 번째 서버(/boom = app/error,
 // /layout-boom = app/global-error). 두·세 번째 서버는 spawn env로 최소 값만 넘기고(isolatedServerEnv), 끝나면 셋 다 꺼요.
 //       + 위쪽 바 8장(header-<크기>-<상태>.png: 비로그인·로그인 일반·로그인 관리자·'내 AI' 두 개 × 두 크기, 넘침 검사 포함).
-//       위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요 — 고른 AI는 레슨 실습 칸 위 한 줄('지금 ○○ 기준이에요 · 바꾸기')로 확인해요.
+//       위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요 — 고른 AI는 레슨 실습 칸 위 한 줄('지금 ○○ 기준이에요 · 바꾸기'), 둘 이상이면 AI 고르기 탭으로 확인해요.
 // 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
@@ -1286,23 +1286,26 @@ async function checkHeaderStates(browser, base, size, shots) {
         check(admins === (e.admin ? 1 : 0), `${label}: '관리' 링크 ${e.admin ? '보임' : '없음'} (${admins}개)`);
         // 위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요(모든 상태·두 크기).
         check((await page.locator('header.mast button.pill, header.mast button.change').count()) === 0, `${label}: 위쪽 바에 '내 AI' 알약·'바꾸기' 없음`);
-        // 고른 AI는 레슨 실습 칸 위 한 줄로 보여요(칸마다 그 칸의 AI).
+        // 고른 AI는 레슨 실습 칸 위에 보여요: AI가 하나(또는 미선택)면 기준 한 줄(.pr-basis),
+        // 둘 이상이면 실습은 하나만 하므로 그 자리에 'AI 고르기' 탭(.pr-pick)이 나와요(run #123, PracticeSectionView).
         if (path.startsWith('/learn/')) {
           const want = e.ais.length > 0 ? e.ais : ['아직 쓰는 AI를 안 골랐어요'];
+          const sel = e.ais.length > 1 ? 'section.practice .pr-pick' : 'section.practice .pr-basis';
+          const what = e.ais.length > 1 ? '실습 칸 위 AI 고르기 탭' : '실습 칸 위 기준 한 줄';
           try {
             await page.waitForFunction(
-              (names) => {
-                const t = [...document.querySelectorAll('section.practice .pr-basis')].map((el) => el.textContent ?? '').join(' / ');
+              ([names, s]) => {
+                const t = [...document.querySelectorAll(s)].map((el) => el.textContent ?? '').join(' / ');
                 return names.every((n) => t.includes(n));
               },
-              want,
+              [want, sel],
               { timeout: WAIT_MS },
             );
           } catch {
             /* 아래 비교에서 실패로 잡혀요 */
           }
-          const basisText = (await page.locator('section.practice .pr-basis').allTextContents()).map((x) => x.replace(/\s+/g, ' ').trim()).join(' / ');
-          check(want.every((n) => basisText.includes(n)), `${label}: 실습 칸 위 기준 한 줄 ${want.join('·')} (${basisText})`);
+          const basisText = (await page.locator(sel).allTextContents()).map((x) => x.replace(/\s+/g, ' ').trim()).join(' / ');
+          check(want.every((n) => basisText.includes(n)), `${label}: ${what} ${want.join('·')} (${basisText})`);
         }
         const containers = await page.evaluate((sels) =>
           sels.map((sel) => {
