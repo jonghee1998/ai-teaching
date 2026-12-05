@@ -4,6 +4,12 @@
 export const UI_TEXT = {
   header: {
     homeLabel: '처음 화면으로 가요',
+    /** 데스크톱 위쪽 바 '내 AI' 알약·'바꾸기'(1023px 이하에서는 숨겨요) */
+    myAi: '내 AI',
+    myAiEmpty: '아직 안 골랐어요',
+    myAiOpen: '내 AI 바꾸기',
+    change: '바꾸기',
+    changeLabel: '내 AI 구성과 수준을 바꿔요',
     feedback: '의견 보내기',
     /** 모바일 사람 아이콘 링크(→ /me) 접근 이름 앞부분: '내 정보 (이름)' */
     meInfo: '내 정보',
