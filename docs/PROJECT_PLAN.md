@@ -72,7 +72,8 @@
 - 모듈 목록: `content/curriculum.json` (위 커리큘럼 표와 같은 10개 모듈, `id`·`title`·`summary`). 표와 파일이 같은지는 `tests/curriculum.test.mjs`가 확인한다.
 - 레슨: `content/lessons/<모듈>/<id>.json` (JSON, 예 `content/lessons/1/1-1.json`). 필드 설명·규칙은 [docs/LESSON_FORMAT.md](LESSON_FORMAT.md).
 - 검사: `lib/curriculum.ts`의 `validateLesson`(레슨)·`validateCurriculum`(모듈 목록). 도식 아이콘 이름이 실제 Phosphor 아이콘인지는 `npm test`(CI)에서 확인한다.
-- 실제 레슨은 도식(`diagram`)과 네 AI(ChatGPT·Claude·Gemini·안 써봄)의 실습 안내(`steps`)·복붙 프롬프트(`prompt`)를 모두 가진다.
+- 옛 형식 레슨(2~10장)은 도식(`diagram`)과 네 AI(ChatGPT·Claude·Gemini·안 써봄)의 실습 안내(`steps`)·복붙 프롬프트(`prompt`)를 모두 가진다.
+- 새 형식 레슨(`format: 2`, 2026-12-04 작성 기준 개정 — 1장부터 옮김): 독자는 성인 초보, 짧게(문단 ≤4·문단당 ≤2문장), 유치한 비유·감탄·이모지 금지. 실습은 공통 단계·프롬프트·확인할 것을 한 번만 쓰고 AI별 블록에는 차이만 둔다. 도식·예시 자료는 필요할 때만. 기준은 [docs/CONTENT_GUIDE.md](CONTENT_GUIDE.md), 형식·검사는 LESSON_FORMAT.md '새 형식 실습'(`lib/curriculum.ts`·`lib/lesson-style.ts`). 옛 형식은 2~10장 개편 때 없앤다.
 
 ## 기능 (MVP)
 회원가입·로그인·로그아웃 · 내 정보(설정) · 설문(내 수준 4단계 + 내 AI 구성: AI 여러 개 + AI별 요금제, 설정과 상단 알약에서 수정) · 수준 진단(헷갈릴 때 5문제)(5문항 → 시작 모듈 추천) · 레슨 · 퀴즈 · 용어사전(본문 용어 누르면 설명) · 진도 저장(브라우저).

@@ -4,6 +4,7 @@
 
 import {
   AI_IDS,
+  isPracticeV2,
   LEVELS,
   type AiBlock,
   type AiId,
@@ -72,12 +73,23 @@ export type PracticeItem = {
   freeAlt?: string;
 };
 
+/** AI별 안내 블록. 새 형식은 차이 블록(없으면 빈 블록)을 AiBlock 모양으로 — 공통 단계·프롬프트는 화면이 따로 한 번 그려요. */
+export function aiBlockOf(practice: Practice, ai: AiId): AiBlock {
+  if (!isPracticeV2(practice)) return practice.byAi[ai];
+  const d = practice.byAi?.[ai];
+  const block: AiBlock = { steps: d?.steps ?? [] };
+  if (d?.note !== undefined) block.note = d.note;
+  if (d?.paidOnly !== undefined) block.paidOnly = d.paidOnly;
+  if (d?.via !== undefined) block.via = d.via;
+  return block;
+}
+
 /** practiceAis 순서대로 AI별 안내 블록과 판정. profile이 null(AI 미선택)이면 빈 목록 */
 export function practiceView(practice: Practice, profile: Profile | null, providers: unknown): PracticeItem[] {
   if (!profile) return [];
   return practiceAis(profile, providers).map((ai) => {
     const ok = canDo(profile, practice, ai, providers);
-    const item: PracticeItem = { ai, block: practice.byAi[ai], canDo: ok };
+    const item: PracticeItem = { ai, block: aiBlockOf(practice, ai), canDo: ok };
     if (!ok) item.freeAlt = practice.freeAlt;
     return item;
   });

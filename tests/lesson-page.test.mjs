@@ -137,6 +137,8 @@ test('practiceView로 고른 블록: AI 미선택이면 비고(/start 안내), �
 // ---------- 소스 검사(정적 생성·판정 경로) ----------
 const PAGE = read('app/learn/[lesson]/page.tsx');
 const BODY = read('app/learn/[lesson]/LessonBody.tsx');
+/** 실습 칸 그림(LessonBody가 PracticeSectionView로 그려요) */
+const PRACTICE = read('app/learn/[lesson]/PracticeSectionView.ts');
 const FROM_QUERY = read('app/learn/[lesson]/LessonFromQuery.tsx');
 const CONTROL = read('components/MyAiControl.tsx');
 const HOOK = read('components/useLearnerSettings.ts');
@@ -176,8 +178,9 @@ test('?level·?ai는 Suspense 안 클라이언트 코드만 읽고, 헤더와 �
 });
 
 test('실습 블록은 practiceView(→ practiceAis·canDo)로만 고른다', () => {
-  assert.match(BODY, /practiceView\(practice, profile, providers\)/);
-  for (const src of [BODY, FROM_QUERY, PAGE]) {
+  assert.match(BODY, /<PracticeSectionView\b/);
+  assert.match(PRACTICE, /practiceView\(practice, profile, providers\)/);
+  for (const src of [BODY, PRACTICE, FROM_QUERY, PAGE]) {
     assert.ok(!/\bpracticeAis\(|\bcanDo\(/.test(src), 'practiceAis·canDo를 직접 부르지 않음');
     assert.ok(!/byAi\[/.test(src), 'byAi를 직접 고르지 않음');
   }

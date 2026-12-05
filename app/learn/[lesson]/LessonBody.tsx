@@ -3,12 +3,11 @@ import type { ReactNode } from 'react';
 import { CopyBlock } from '../../../components/CopyBlock';
 import { FeedbackButton } from '../../../components/FeedbackButton';
 import type { Lesson, Level, Practice } from '../../../lib/curriculum';
-import { aiName, aiPlanUnverified, aiWithPlan, practiceTags } from '../../../lib/lesson-page';
-import { levelView, practiceView, type PracticeItem } from '../../../lib/lesson-view';
+import { levelView } from '../../../lib/lesson-view';
 import type { Profile, Providers } from '../../../lib/providers';
-import { practiceNoteReasons } from '../../../lib/practice-note';
 import { UI_TEXT } from '../../../lib/ui-text';
 import { displayUnverified } from '../../../lib/unverified';
+import { PracticeSectionView } from './PracticeSectionView';
 import { QuizSection } from './QuizSection';
 
 // 레슨 본문 중 수준·내 AI에 따라 바뀌는 부분(훅 없음).
@@ -32,91 +31,20 @@ const t = UI_TEXT.lesson;
 /** 그릴 때만 TODO 표시를 지워요(원본은 그대로). */
 const u = (s: string) => displayUnverified(s).text;
 
-function AiPractice({ item, profile, providers }: { item: PracticeItem; profile: Profile; providers: Providers }) {
-  const { ai, block } = item;
-  const title = u(aiWithPlan(profile, providers, ai));
-  const reasons = practiceNoteReasons(item, aiPlanUnverified(profile, providers, ai));
-  const freeAlt = !item.canDo && item.freeAlt ? u(item.freeAlt) : '';
-  const steps = block.steps.map(u).filter((x) => x !== '');
-  const prompt = block.prompt ? u(block.prompt) : '';
-  return (
-    <div className="pr-ai">
-      <h3>
-        {title}
-        {ai === 'none' && block.via ? <small>{`${aiName(block.via)} ${t.via}`}</small> : null}
-      </h3>
-      {freeAlt ? (
-        <div className="note alt">
-          <b>{t.freeAltTitle}</b>
-          {`${t.freeAltLead} ${freeAlt}`}
-        </div>
-      ) : null}
-      {steps.length > 0 ? (
-        <ol className="steps">
-          {steps.map((s, i) => (
-            <li key={i}>{s}</li>
-          ))}
-        </ol>
-      ) : null}
-      {prompt ? <CopyBlock text={prompt} label={`${title} ${t.promptLabel}`} /> : null}
-      {reasons.length > 0 ? (
-        <p className="pr-hint pr-unverified" data-unverified={reasons.join(' ')}>
-          {t.unverifiedNote}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
 function PracticeSection({ practice, profile, providers }: { practice: Practice; profile: Profile | null; providers: Providers }) {
-  // 실습 블록 선택은 practiceView(→ practiceAis 순서 · canDo 판정)만 거쳐요.
-  const items = practiceView(practice, profile, providers);
+  // 순서·표시 횟수는 PracticeSectionView(npm test가 렌더해 확인)가 정해요. 여기서는 복사 상자와 링크만 넘겨요.
   return (
-    <section className="practice" aria-labelledby="practice-title">
-      <div className="sec">
-        <h2 id="practice-title">{t.practice}</h2>
-      </div>
-      <div className="tags">
-        {practiceTags(practice.minPlan, practice.load).map((tag) => (
-          <span key={tag.text} className={tag.tone}>
-            {tag.text}
-          </span>
-        ))}
-      </div>
-      <p>{u(practice.common)}</p>
-      {practice.material ? (
-        <div className="pr-material">
-          <h3>{t.material}</h3>
-          <p className="pr-hint">{t.materialNote}</p>
-          <CopyBlock text={u(practice.material)}label={t.material} kind="material" />
-        </div>
-      ) : null}
-      {profile && items.length > 0 ? (
-        items.map((item) => <AiPractice key={item.ai} item={item} profile={profile} providers={providers} />)
-      ) : (
-        <div className="pr-empty">
-          <b>{t.noAiTitle}</b>
-          <p>{t.noAiBody}</p>
-          <Link className="textlink" href="/start">
-            {t.noAiLink}
-          </Link>
-        </div>
-      )}
-      <div className="pr-check">
-        <h3>{t.check}</h3>
-        <p>{u(practice.check)}</p>
-        {practice.selfCheck && practice.selfCheck.length > 0 ? (
-          <>
-            <h3>{t.selfCheck}</h3>
-            <ul>
-              {practice.selfCheck.map((s, i) => (
-                <li key={i}>{u(s)}</li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-      </div>
-    </section>
+    <PracticeSectionView
+      practice={practice}
+      profile={profile}
+      providers={providers}
+      copy={(text, label, kind) => <CopyBlock text={text} label={label} kind={kind} />}
+      noAiLink={
+        <Link className="textlink" href="/start">
+          {t.noAiLink}
+        </Link>
+      }
+    />
   );
 }
 

@@ -14,6 +14,7 @@ import {
   trackTemplate,
 } from '../lib/diagram-layout.ts';
 import { loadIconNames } from './helpers/icons.mjs';
+import { bareV2, goodV2 } from './helpers/lesson-v2.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PKG = join(ROOT, 'node_modules', ICON_PACKAGE);
@@ -42,12 +43,26 @@ test('잘못된 아이콘 이름은 경로로 바꾸지 않는다', () => {
   assert.equal(isIconName('paper-plane-tilt'), true);
 });
 
+/** 도식이 있는 레슨. 옛 형식은 도식이 필수, 새 형식(format 2)은 선택이에요(있으면 형식과 관계없이 아래 검사를 받아요). */
+// 도식을 둔 새 형식 픽스처도 같은 검사 경로에 넣어요(도식은 실제 compare 레슨 것을 빌려요).
+const V2_WITH_DIAGRAM = { ...goodV2(), id: '1-8', diagram: LESSONS.find((l) => l.diagram?.kind === 'compare')?.diagram };
+const WITH_DIAGRAM = [...LESSONS, V2_WITH_DIAGRAM].filter((l) => l.diagram);
+
+test('옛 형식 레슨에는 도식이 있고, 새 형식은 도식을 생략할 수 있다', () => {
+  for (const lesson of LESSONS) if (lesson.format === undefined) assert.ok(lesson.diagram, `${lesson.id}: diagram 없음`);
+  // 도식 없는 새 형식 픽스처는 아래 도식 검사 대상에서 빠지기만 하고 오류가 나지 않아요.
+  assert.ok(V2_WITH_DIAGRAM.diagram && WITH_DIAGRAM.includes(V2_WITH_DIAGRAM), '도식 있는 새 형식도 검사 대상');
+  for (const fx of [goodV2(), bareV2()]) {
+    assert.equal(fx.diagram, undefined);
+    assert.ok(![...LESSONS, fx].filter((l) => l.diagram).includes(fx));
+  }
+});
+
 test('13개 레슨의 모든 도식 아이콘이 설치된 duotone 파일로 바뀌고 그 파일이 있다', () => {
   assert.ok(LESSONS.length >= 13, `레슨 ${LESSONS.length}개`);
   const names = loadIconNames();
   let count = 0;
-  for (const lesson of LESSONS) {
-    assert.ok(lesson.diagram, `${lesson.id}: diagram 없음`);
+  for (const lesson of WITH_DIAGRAM) {
     for (const node of lesson.diagram.nodes) {
       const rel = iconAssetPath(node.icon);
       assert.match(rel, /^assets\/duotone\/[a-z0-9-]+-duotone\.svg$/);
@@ -113,7 +128,7 @@ test('compareLayout: rows가 없으면 node.row로 행 수를 정하고 빈 이�
 });
 
 test('실제 compare 레슨은 모두 행 이름이 있고 열마다 칸이 찬다', () => {
-  for (const lesson of LESSONS.filter((l) => l.diagram.kind === 'compare')) {
+  for (const lesson of WITH_DIAGRAM.filter((l) => l.diagram.kind === 'compare')) {
     const out = compareLayout(lesson.diagram);
     assert.ok(out.rowLabels.every(Boolean), lesson.id);
     const placed = out.columns.flatMap((c) => c.cells).filter(Boolean).length;
