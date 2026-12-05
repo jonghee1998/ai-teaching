@@ -19,7 +19,6 @@
 | 이름 | 종류 · 설정 위치 | 쓰는 곳 | 없거나 틀리면 |
 | --- | --- | --- | --- |
 | `CLAUDE_CODE_OAUTH_TOKEN`·`BOT_PAT`·`CODEX_AUTH_KEY` | Secret · 이 저장소 | 엔진 | 허브 8장 |
-| `NTFY_TOPIC` | Secret · 선택(쓰지 않음) | 엔진 알림 | 알림 생략 |
 | `ORCH_SONNET`·`ORCH_OPUS`·`ORCH_FABLE`·`ORCH_CODEX`·`ORCH_PAUSED`·`ORCH_CODEX_DEV`·`ORCH_AUTO`·`ORCH_WINDOW`·`ORCH_DAILY_PLANS` | Variable · 이 저장소(상황판 스위치가 씀) | 엔진 | 허브 4장 기본값 |
 
 | `DATABASE_URL` | Vercel(Neon Marketplace 연결 시 자동) · 서버 비밀 — 미확인(진행 단계 5에서 연결) | 계정·세션·진도 저장, `lib/save-availability.ts`(로그인·가입·복구·내 정보 화면의 연결 여부 판정), `scripts/content-check.mjs`(`npm run content:check` 레슨별 피드백 수 — 실행하는 곳에 있을 때만 읽기) | 없으면 로그인·가입·복구·내 정보 화면이 '지금은 저장 기능을 준비 중이에요' 안내로 바뀜(레슨 열람·브라우저 저장은 그대로). 틀리면 로그인·진도 저장 실패 |
