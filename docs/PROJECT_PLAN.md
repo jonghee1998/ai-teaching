@@ -77,7 +77,7 @@
 - 모듈 목록: `content/curriculum.json` (위 커리큘럼 표와 같은 10개 모듈, `id`·`title`·`summary`). 표와 파일이 같은지는 `tests/curriculum.test.mjs`가 확인한다.
 - 레슨: `content/lessons/<모듈>/<id>.json` (JSON, 예 `content/lessons/1/1-1.json`). 필드 설명·규칙은 [docs/LESSON_FORMAT.md](LESSON_FORMAT.md).
 - 검사: `lib/curriculum.ts`의 `validateLesson`(레슨)·`validateCurriculum`(모듈 목록). 도식 아이콘 이름이 실제 Phosphor 아이콘인지는 `npm test`(CI)에서 확인한다.
-- 옛 형식 레슨(7~10장, 1~6장은 형식 3으로 옮김)은 도식(`diagram`)과 네 AI(ChatGPT·Claude·Gemini·안 써봄)의 실습 안내(`steps`)·복붙 프롬프트(`prompt`)를 모두 가진다.
+- 옛 형식 레슨(7·8·10장, 1~6장·9장은 형식 3으로 옮김)은 도식(`diagram`)과 네 AI(ChatGPT·Claude·Gemini·안 써봄)의 실습 안내(`steps`)·복붙 프롬프트(`prompt`)를 모두 가진다.
 - 새 형식 레슨(`format: 2`, 2026-12-04 작성 기준 개정 — 1장부터 옮김): 독자는 성인 초보, 짧게(문단 ≤4·문단당 ≤2문장), 유치한 비유·감탄·이모지 금지. 실습은 공통 단계·프롬프트·확인할 것을 한 번만 쓰고 AI별 블록에는 차이만 둔다. 도식·예시 자료는 필요할 때만. 기준은 [docs/CONTENT_GUIDE.md](CONTENT_GUIDE.md), 형식·검사는 LESSON_FORMAT.md '새 형식 실습'(`lib/curriculum.ts`·`lib/lesson-style.ts`). 옛 형식은 2~10장 개편 때 없앤다.
 - 형식 3 레슨(`format: 3`, 2026-12-05 사용자 확정): 위 '레슨 한 개 구성'. `byLevel` 없이 `learn`·`why`·`sections`·`mistakes`·`practice`(선택)·`quiz`를 한 번만 쓴다. 소제목 본문은 블록 목록(문단·점 목록·번호 단계·표·강조 한 줄·도식 자리). 형식·검사는 LESSON_FORMAT.md '형식 3'(`lib/curriculum.ts`·`lib/lesson-style.ts`), 화면은 `app/learn/[lesson]/LessonV3View.ts`.
 
