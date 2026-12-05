@@ -16,7 +16,7 @@ import {
   withQuery,
 } from '../lib/lesson-page.ts';
 import { parseAiQuery, practiceView } from '../lib/lesson-view.ts';
-import { UI_TEXT } from '../lib/ui-text.ts';
+import { UI_TEXT, quizCountText, quizScoreText } from '../lib/ui-text.ts';
 
 const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
@@ -35,6 +35,15 @@ test('lessonKey·sortLessonIds: 숫자 순서(1-10은 1-9 뒤), 형식이 틀린
   assert.ok(sorted.length >= 13, `레슨 ${sorted.length}개`);
   assert.equal(sorted[0], '1-1');
   assert.equal(sorted.at(-1), [...sorted].sort((a, b) => lessonKey(a)[0] - lessonKey(b)[0] || lessonKey(a)[1] - lessonKey(b)[1]).at(-1));
+});
+
+test('확인 문제 수 문구는 실제 문제 수를 따른다(1-1은 2문제)', () => {
+  assert.equal(quizCountText(2), '2문제');
+  assert.equal(quizCountText(3), '3문제');
+  assert.equal(quizScoreText(1, 2), '2문제 중 1문제를 맞혔어요.');
+  const quiz = read('app/learn/[lesson]/QuizSection.tsx');
+  assert.match(quiz, /quizCountText\(quiz\.length\)/, '제목 옆 문제 수는 quiz.length로');
+  assert.ok(!('quizCount' in UI_TEXT.lesson), "고정 문구 '3문제'는 없어요");
 });
 
 test('lessonNumber·choiceLetter', () => {

@@ -15,12 +15,12 @@ import { newUuid } from '../../../lib/learner-store';
 import { choiceLetter } from '../../../lib/lesson-page';
 import type { RecordResult } from '../../../lib/progress-store';
 import { sharedProgressStore } from '../../../lib/progress-store';
-import { UI_TEXT, quizScoreText } from '../../../lib/ui-text';
+import { UI_TEXT, quizCountText, quizScoreText } from '../../../lib/ui-text';
 import { displayUnverified } from '../../../lib/unverified';
 
 // 확인 문제(채점). 보기를 고르면 바로 맞았는지·정답·해설(why)을 보여 줘요(한 번 고르면 바꾸지 않아요).
 // 답 상태는 레슨·수준(quizKey)이 바뀌면 처음부터예요.
-// record가 켜져 있을 때(실제 레슨 = LessonFromQuery)만, 세 문제를 모두 답한 순간 결과를 한 번 저장해요.
+// record가 켜져 있을 때(실제 레슨 = LessonFromQuery)만, 모든 문제에 답한 순간 결과를 한 번 저장해요.
 // 그 시도의 clientId·시각은 ref에 고정해서 재렌더·'다시 저장하기'에도 같은 값으로 보내요(서버는 같은 clientId를 한 번만 넣어요).
 
 const t = UI_TEXT.lesson;
@@ -60,7 +60,7 @@ export function QuizSection({ lessonId, level, quiz, record = false }: { lessonI
     setSave({ key, state: r === 'saved' ? 'saved' : 'failed' });
   }
 
-  // 세 문제를 다 답했을 때만, 그 시도에서 한 번
+  // 모든 문제에 답했을 때만, 그 시도에서 한 번
   const sentFor = useRef<string | null>(null);
   useEffect(() => {
     if (!record || !complete || sentFor.current === key) return;
@@ -75,7 +75,7 @@ export function QuizSection({ lessonId, level, quiz, record = false }: { lessonI
     <section className="quiz" aria-labelledby="quiz-title">
       <div className="sec">
         <h2 id="quiz-title">{t.quiz}</h2>
-        <small>{t.quizCount}</small>
+        <small>{quizCountText(quiz.length)}</small>
       </div>
       <p className="pr-hint">{t.quizHint}</p>
       {quiz.map((q, qi) => {

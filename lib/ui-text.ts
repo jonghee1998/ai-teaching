@@ -115,7 +115,6 @@ export const UI_TEXT = {
     copyFail: '길게 눌러 선택해 복사해요',
     promptLabel: '복사해서 붙여 넣을 프롬프트',
     quiz: '확인 문제',
-    quizCount: '3문제',
     quizAnswer: '정답',
     quizHint: '보기를 고르면 바로 정답과 해설이 나와요. 한 번 고르면 바꿀 수 없어요.',
     quizRight: '맞았어요.',
@@ -399,6 +398,11 @@ export const UI_TEXT = {
 /** 장 번호를 화면 문구로 바꿔요. 예: 1 → '1장' */
 export function chapterLabel(n: number): string {
   return `${n}장`;
+}
+
+/** 확인 문제 제목 옆 문제 수. 예: 2 → '2문제' */
+export function quizCountText(count: number): string {
+  return `${count}문제`;
 }
 
 /** 확인 문제 점수 문구. 예: (2, 3) → '3문제 중 2문제를 맞혔어요.' */

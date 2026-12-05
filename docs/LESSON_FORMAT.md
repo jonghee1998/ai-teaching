@@ -8,7 +8,7 @@
 
 ## 새 형식과 옛 형식
 - **새 형식**: 레슨에 `"format": 2`. [CONTENT_GUIDE.md](CONTENT_GUIDE.md) 새 기준(성인 초보·짧게·실습 중복 금지)으로 쓴 레슨. 실습은 공통 `steps`·`prompt`·`check`를 한 번만 쓰고 `byAi`에는 AI별 차이만 둔다(아래 '새 형식 실습'). 도식·예시 자료·실습 소개는 선택.
-- **옛 형식**: `format` 없음. 2~10장 레슨이 아직 이 형식이다. 당분간 그대로 읽고 검사하며, **2~10장 개편 때 새 형식으로 옮기고 옛 형식은 없앤다**.
+- **옛 형식**: `format` 없음. 2~10장 레슨이 아직 이 형식이다(1장 1-1~1-4는 2026-12-05에 새 형식으로 옮김). 당분간 그대로 읽고 검사하며, **2~10장 개편 때 새 형식으로 옮기고 옛 형식은 없앤다**.
 - 한 레슨 안에서 섞지 않는다: `format: 2`면 네 수준 모두 새 형식 실습, 없으면 모두 옛 형식 실습(옛 형식 실습에 공통 `steps`가 있으면 오류).
 
 ## 필드
@@ -61,7 +61,9 @@
 - '볼까요?' 수준당 ≤ 1(`SUGGESTION_MAX`).
 
 ### 확인 문제
-- `quiz`: **정확히 3개**, `kind`가 `situation`(상황 판단)·`misconception`(오해 잡기)·`apply`(적용) 각 1개.
+- `quiz`: 옛 형식은 **정확히 3개**, `kind`가 `situation`(상황 판단)·`misconception`(오해 잡기)·`apply`(적용) 각 1개.
+  - 새 형식(`format: 2`)은 **1~3개**(`QUIZ_V2_MIN`·`QUIZ_V2_MAX`). 종류마다 많아야 1개이고 **`situation`은 꼭 1개**. 쉬운 레슨(예 1-1)은 상황 판단 + 오해 잡기 2문제로 줄인다. 화면 제목 옆 문제 수·점수 문구는 실제 문제 수를 따른다(`quizCountText`·`quizScoreText`).
+  - 이미 있는 레슨의 문제 수를 줄이면 `lib/lesson-catalog.ts`의 `PAST_QUIZ_COUNTS`에 예전 수를 더한다. 서버 검사는 `total ≤ max(지금 수, 예전 수)`라서, 그 전에 남은 결과(예: 1-1의 `total: 3`)도 저장·이관(`/api/me/import`)에서 거부되지 않는다.
   - `choices`: 3~4개, 중복 금지, '모두 정답'·'정답 없음' 금지.
   - `answer`: **0부터 시작하는** `choices` 인덱스(첫 보기 = 0). 0 이상 `choices.length` 미만 정수.
   - `why`: 40자 이상. 정답 이유 + 가장 매력적인 오답이 틀린 이유.
@@ -87,11 +89,11 @@
   - 그 밖(minor·added, 끝내지 않은 레슨의 major) → 작은 **'업데이트됨'** 표시.
 - **홈 '새 소식'**: 기준은 학습 시작 시각 `startedAt`(처음 seen 때 한 번 정함, 재방문으로 밀리지 않음). `startedAt`이 있고, added 날짜가 그 한국 날짜보다 늦고, 그 레슨을 아직 안 본 경우에만 카드로 보인다(최신순). 이미 본 레슨은 레슨 화면 규칙만 따른다.
 - **쓰는 법**: added는 실제로 나중에 추가된 레슨에 git 기록상 추가 날짜로만 넣는다. 사실이 확실하지 않으면 지어내지 말고 `note`·`summary`에 `TODO(확인 필요)`를 남긴다(화면에서는 표시가 지워짐).
-- **지금 들어 있는 값(2026-12-04)**: 1-1 minor(1모듈 말투 통일, 실제 변경)·major(화면 확인용 예시 — 실제 내용 변경 없음을 문구에 밝히고 `TODO(확인 필요)`; 날짜가 레슨 공개일이라 실제 학습자에게는 보이지 않음 — 실제 중요 변경이 생기면 바꿈), 3-3·3-4·3-5 added(git 기록상 마지막에 추가된 레슨, 2026-12-04).
+- **지금 들어 있는 값(2026-12-05)**: 1-1~1-4 minor(2026-12-05 새 작성 기준으로 다시 쓰기, 내용은 그대로), 1-1 minor(1모듈 말투 통일, 실제 변경)·major(화면 확인용 예시 — 실제 내용 변경 없음을 문구에 밝히고 `TODO(확인 필요)`; 날짜가 레슨 공개일이라 실제 학습자에게는 보이지 않음 — 실제 중요 변경이 생기면 바꿈), 3-3·3-4·3-5 added(git 기록상 마지막에 추가된 레슨, 2026-12-04).
 
 ## 검사가 보장하는 것
 `validateLesson(x, glossaryIds, iconNames?)`는 어떤 입력에도 예외 없이 오류 문장 배열을 돌려준다(빈 배열 = 통과).
-- 보장: 위 필드의 존재·타입, summary 3줄, 네 수준, byAi 네 키, quiz 3개·kind 하나씩·answer 범위·보기 수·중복·금지 보기·why 길이, `misconception`·`practice.check` 공백 금지, 숙련자 `selfCheck` 2개 이상, 유료 실습의 `freeAlt`, `none.via` 값과 via AI가 `paidOnly`일 때 `none.paidOnly`, `terms`가 용어사전에 있음, id와 module 일치, diagram 형식, updates의 date 형식·level·note, major의 summary 1~3줄(없음·빈 배열·4줄 이상·빈 줄이면 오류)과 major가 아닌 항목의 summary 금지.
+- 보장: 위 필드의 존재·타입, summary 3줄, 네 수준, byAi 네 키(옛 형식), quiz 개수(옛 3개, 새 1~3개)·kind 규칙·answer 범위·보기 수·중복·금지 보기·why 길이, `misconception`·`practice.check` 공백 금지, 숙련자 `selfCheck` 2개 이상, 유료 실습의 `freeAlt`, `none.via` 값과 via AI가 `paidOnly`일 때 `none.paidOnly`, `terms`가 용어사전에 있음, id와 module 일치, diagram 형식, updates의 date 형식·level·note, major의 summary 1~3줄(없음·빈 배열·4줄 이상·빈 줄이면 오류)과 major가 아닌 항목의 summary 금지.
 - **아이콘 존재 검사는 `iconNames`를 넘겼을 때만** 한다. `lib/`는 `node_modules`를 읽지 않으므로, `npm test`(CI)에서 `tests/helpers/icons.mjs`가 설치된 `@phosphor-icons/core`로 이름 집합을 만들어 넘긴다.
 - 보장하지 않음: 내용의 정확성·퀴즈 품질(정의 암기 금지, 그럴듯한 오답) — 사람 검토와 CONTENT_GUIDE로 본다.
 

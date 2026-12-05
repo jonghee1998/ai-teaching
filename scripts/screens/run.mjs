@@ -305,14 +305,17 @@ async function checkStartFlow(page, base, label) {
   const gpt = await info('ChatGPT');
   check(!!gpt && gpt.title.includes('Go') && !gpt.title.includes('TODO'), `${label}: ChatGPT 블록 제목에 Go, TODO 없음 (${gpt?.title})`);
   const gr = (gpt?.reasons ?? '').split(' ');
-  check(!!gpt && gpt.count === 1 && gr.includes('plan') && gr.includes('content'), `${label}: ChatGPT 안내 한 번, data-unverified에 plan·content (${gpt?.count}, '${gpt?.reasons}')`);
+  // 개정한 1-1 실습 본문에는 TODO가 없어 'content'는 붙지 않고, Go 요금제 미확인('plan')만 한 번 붙어요.
+  // 'content' 안내와 plan·content 중복 방지는 tests/practice-note.test.mjs가 입력을 명시해 확인해요.
+  check(!!gpt && gpt.count === 1 && gr.length === 1 && gr[0] === 'plan', `${label}: ChatGPT 안내 한 번, data-unverified는 plan만 (${gpt?.count}, '${gpt?.reasons}')`);
   // AI 둘(ChatGPT·Gemini): 실습은 하나만, 처음엔 처음 고른 ChatGPT. Gemini는 탭을 눌러 봐요.
   const tabs = await page.locator('section.practice .pr-pick input[type="radio"]').count();
   const shown = await page.locator('section.practice .pr-ai').count();
   check(tabs === 2 && shown === 1, `${label}: 실습 칸 탭 2개 + 실습 1개 (${tabs}, ${shown})`);
   await page.locator('section.practice .pr-pick label', { hasText: 'Gemini' }).click();
   const gem = await info('Gemini');
-  check(!!gem && gem.count === 1 && !(gem.reasons ?? '').split(' ').includes('plan'), `${label}: Gemini 무료 블록 안내 한 번, plan 없음 (${gem?.count}, '${gem?.reasons}')`);
+  // Gemini 무료는 요금제가 확인됐고 1-1 실습 본문에 TODO가 없어 안내가 붙지 않아요.
+  check(!!gem && gem.count === 0, `${label}: Gemini 무료 블록 안내 없음 (${gem?.count}, '${gem?.reasons}')`);
   await page.evaluate(() => localStorage.removeItem('ait:practice-ai'));
   const pill = page.locator('button.pill').first();
   const title = (await pill.getAttribute('title')) ?? '';

@@ -256,7 +256,7 @@ function checkLevel(c: unknown, lv: Level, v2: boolean, errs: string[]): void {
   if (!isFilled(c.misconception)) errs.push(`${p}.misconception이 비어 있습니다`);
   if (v2) checkPracticeV2(c.practice, lv, errs);
   else checkPractice(c.practice, lv, errs);
-  checkQuiz(c.quiz, p, errs);
+  checkQuiz(c.quiz, p, v2, errs);
 }
 
 /** 옛·새 형식 공통: check·selfCheck·material·minPlan·load·freeAlt 형식 */
@@ -363,10 +363,16 @@ function checkPracticeV2(pr: unknown, lv: Level, errs: string[]): void {
     errs.push(`${p}.freeAlt: 유료 실습(minPlan 'paid' 또는 paidOnly)에는 무료 대안이 필요합니다`);
 }
 
-function checkQuiz(quiz: unknown, lp: string, errs: string[]): void {
+/** 새 형식(format 2) 확인 문제 수 범위. 쉬운 레슨은 줄일 수 있지만 상황 판단(situation)은 꼭 둬요. */
+export const QUIZ_V2_MIN = 1;
+export const QUIZ_V2_MAX = 3;
+
+function checkQuiz(quiz: unknown, lp: string, v2: boolean, errs: string[]): void {
   const p = `${lp}.quiz`;
-  if (!Array.isArray(quiz)) return void errs.push(`${p}는 배열이어야 합니다(정확히 3개)`);
-  if (quiz.length !== 3) errs.push(`${p}는 정확히 3개여야 합니다(지금 ${quiz.length}개)`);
+  const range = v2 ? `${QUIZ_V2_MIN}~${QUIZ_V2_MAX}개` : '정확히 3개';
+  if (!Array.isArray(quiz)) return void errs.push(`${p}는 배열이어야 합니다(${range})`);
+  if (v2 ? quiz.length < QUIZ_V2_MIN || quiz.length > QUIZ_V2_MAX : quiz.length !== 3)
+    errs.push(`${p}는 ${range}여야 합니다(지금 ${quiz.length}개)`);
   const kinds: unknown[] = [];
   quiz.forEach((q, i) => {
     const qp = `${p}[${i}]`;
@@ -392,6 +398,8 @@ function checkQuiz(quiz: unknown, lp: string, errs: string[]): void {
   });
   for (const k of QUIZ_KINDS) {
     const n = kinds.filter((x) => x === k).length;
-    if (n !== 1) errs.push(`${p}: kind '${k}'는 정확히 1개여야 합니다(지금 ${n}개)`);
+    // 옛 형식: 세 종류 하나씩. 새 형식: 종류마다 많아야 1개, 상황 판단은 꼭 1개.
+    if (v2 ? n > 1 || (k === 'situation' && n !== 1) : n !== 1)
+      errs.push(`${p}: kind '${k}'는 ${v2 && k !== 'situation' ? '많아야 1개' : '정확히 1개'}여야 합니다(지금 ${n}개)`);
   }
 }
