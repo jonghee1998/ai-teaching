@@ -497,21 +497,78 @@ button.feedback {
   line-height: 1.65;
   color: var(--sub);
 }
-.modules .go {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font: 650 14px/1.5 var(--hf);
-  color: var(--spot);
-  white-space: nowrap;
+/* 홈 '배울 순서'(시안 A): 장 제목 아래 레슨 제목 목록. 카드·아이콘 상자·색 띠 없이 아주 옅은 선(ground)으로만 줄을 나눠요. */
+.home-modules > ol > li {
+  grid-template-columns: 52px minmax(0, 1fr);
+  padding: 20px 0;
 }
-.modules .go:hover {
+.home-modules h3 {
+  font: 700 19px/1.45 var(--hf);
+}
+.modules .ml-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.modules .ml-list li {
+  display: block;
+  padding: 0;
+  border-top: 1px solid var(--ground);
+  border-bottom: 0;
+}
+.modules .ml-list li:first-child {
+  border-top: 0;
+}
+.ml-link {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 10px 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text);
+  text-decoration: none;
+}
+.ml-link:hover .ml-t {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.modules .go svg {
+.ml-n {
+  font: 700 12.5px/1.6 var(--hf);
+  color: var(--spot);
+  font-variant-numeric: tabular-nums;
+}
+.ml-list li[data-seen] .ml-t {
+  color: var(--sub);
+}
+.ml-link.is-current .ml-t {
+  font-weight: 700;
+  color: var(--ink);
+}
+.ml-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 650 14px/1.5 var(--hf);
+  color: var(--spot);
+  cursor: pointer;
+}
+.ml-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ml-more svg {
   width: 14px;
   height: 14px;
+}
+.home-modules .what p.mcount {
+  margin-top: 4px;
 }
 .modules .soon {
   font-size: 13.5px;
@@ -891,9 +948,11 @@ button.feedback {
     grid-template-columns: 44px minmax(0, 1fr);
     gap: 4px 12px;
   }
-  .modules .go,
   .modules .soon {
     grid-column: 2;
+  }
+  .home-modules > ol > li {
+    grid-template-columns: 44px minmax(0, 1fr);
   }
   .page {
     padding: 24px 16px calc(var(--tabs-h) + var(--safe-b) + 28px);
