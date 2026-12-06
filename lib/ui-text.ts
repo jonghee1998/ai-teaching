@@ -281,7 +281,11 @@ export const UI_TEXT = {
     seenSuffix: '봤어요',
     modulesTitle: '배울 순서',
     modulesLede: '1장부터 차례로 읽으면 돼요. 앞 장을 알면 다음 장이 쉬워져요.',
-    openLesson: '첫 레슨 읽기',
+    /** 장 레슨 목록 펼치기 단추를 펼친 뒤의 글자(접기 전에는 moreLessonsText) */
+    collapseLessons: '접기',
+    /** 레슨 줄 화면 읽기 프로그램용 덧말: 본 레슨·이어서 할 레슨 */
+    lessonSeen: '봤어요',
+    lessonCurrent: '이어서 볼 레슨',
     soon: '준비 중이에요',
     railTitle: '이렇게 공부해요',
     railBody: [
@@ -494,6 +498,11 @@ export function practiceBasisText(ai: string): string {
 }
 
 /** 모듈 진도를 읽어 주는 글. 예: '1장 레슨 4개 중 2개를 봤어요' */
+/** 홈 장 레슨 목록 펼치기 단추. 예: 9 → '나머지 9개 레슨' */
+export function moreLessonsText(n: number): string {
+  return `나머지 ${n}개 레슨`;
+}
+
 export function moduleCountLabel(chapter: string, seen: number, total: number): string {
   return `${chapter} 레슨 ${total}개 중 ${seen}개를 봤어요`;
 }

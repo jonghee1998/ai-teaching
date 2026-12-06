@@ -151,7 +151,9 @@ test('글자 색 대비: sub는 쓰이는 바탕마다 4.5:1 이상, faint는 �
 
 test('목차·모듈 목록 링크는 미리 받지 않아요(첫 화면 요청 수)', () => {
   const home = read('app/page.tsx');
-  assert.equal((home.match(/href=\{`\/learn\/\$\{lesson\}`\} prefetch=\{false\}/g) ?? []).length, 2);
+  assert.equal((home.match(/href=\{`\/learn\/\$\{lesson\}`\} prefetch=\{false\}/g) ?? []).length, 1);
+  // 홈 '배울 순서'의 레슨 줄 링크(HomeLessons)도 미리 받지 않아요.
+  assert.match(read('components/HomeLessons.tsx'), /<Link href=\{href\} prefetch=\{false\}/);
   const lesson = read('app/learn/[lesson]/page.tsx');
   assert.match(lesson, /href=\{`\/learn\/\$\{l\.id\}`\} prefetch=\{false\}/);
   assert.match(lesson, /href=\{`\/learn\/\$\{first\}`\} prefetch=\{false\}/);
