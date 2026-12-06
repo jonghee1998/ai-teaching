@@ -222,12 +222,25 @@ export type AskSwitchBlock = { title?: string; options: AskSwitchOption[] };
 export const ASKSWITCH_OPTIONS = [2, 3] as const;
 
 /**
+ * 토큰 쪼개 보기(tokens): 입력 칸(처음 글 = sample)의 글을 토큰 조각으로 나눠 보여 줘요.
+ * windowSize가 있으면 '그 크기의 컨텍스트 창이 몇 % 찼는지' 막대를 함께 그려요(설명용 작은 값).
+ * 토크나이저(js-tiktoken o200k_base)는 이 블록이 화면에 나올 때만 브라우저에서 불러와요. 바깥 요청·저장 없음.
+ */
+export type TokensBlock = { sample: string; windowSize?: number };
+/** 토큰 쪼개 보기 처음 글(sample)·입력 칸 글자 수 상한 */
+export const TOKENS_SAMPLE_MAX = 300;
+export const TOKENS_INPUT_MAX = 1000;
+/** 토큰 쪼개 보기 설명용 창 크기(windowSize) 범위 — 정수 */
+export const TOKENS_WINDOW = [100, 10000] as const;
+
+/**
  * 형식 3 소제목 본문 블록. 문자열은 문단(p)으로 읽어요.
  * - p: 문단 · list: 점 목록 · steps: 번호 단계 · table: 머리행 + 2~5열 · callout: 강조 한 줄(기억할 것·주의)
  * - pair: 두 칸 비교(왼쪽 = 빼는 쪽, 오른쪽 = 남기는 쪽) · flow: 단계 이름 2~5개를 화살표로 잇는 흐름
  * - proscons: 두 칸 '좋은 점·조심할 점' + 아래 한 줄 표(cost) · walkthrough: 따라 하기(준비물 → 단계 → 끝난 모습)
  * - checklist: 준비물·가입할 곳 목록(체크 상자 모양, 저장 안 함) · secret: 시크릿 키를 넣는 곳·넣으면 안 되는 곳
  * - askswitch: 부탁 바꿔 보기(세그먼트 버튼으로 부탁을 고르면 보낸 부탁·AI 답 예시가 바뀜. answer는 짧은 목록·**굵게**만)
+ * - tokens: 토큰 쪼개 보기(입력 칸의 글을 토큰 조각·개수로 보여 주고, windowSize가 있으면 컨텍스트 창 막대)
  * - diagram: 이 소제목 diagram을 그릴 자리(없으면 블록들 아래에 그려요)
  * 문단(문자열·p)은 화면에서 첫 문장이 굵게 보여요. 글 안에 **굵게** 표시가 있으면 그 표시를 따라요.
  */
@@ -245,6 +258,7 @@ export type SectionBlock =
   | { type: 'checklist'; title: string; items: ChecklistItem[] }
   | ({ type: 'secret' } & SecretBlock)
   | ({ type: 'askswitch' } & AskSwitchBlock)
+  | ({ type: 'tokens' } & TokensBlock)
   | { type: 'diagram' };
 
 export const SECTION_BLOCK_TYPES = [
@@ -260,6 +274,7 @@ export const SECTION_BLOCK_TYPES = [
   'checklist',
   'secret',
   'askswitch',
+  'tokens',
   'diagram',
 ] as const;
 export type SectionBlockType = (typeof SECTION_BLOCK_TYPES)[number];
@@ -296,6 +311,8 @@ export function blockTexts(b: SectionBlock): string[] {
       return [b.name, ...b.where, ...b.never];
     case 'askswitch':
       return [...(b.title ? [b.title] : []), ...b.options.flatMap((o) => [o.label, o.prompt, o.answer, ...(o.note ? [o.note] : [])])];
+    case 'tokens':
+      return [b.sample];
     default:
       return [];
   }
@@ -348,6 +365,7 @@ function checkBlock(b: unknown, p: string, errs: string[]): void {
     checklist: ['title', 'items'],
     secret: ['name', 'where', 'never'],
     askswitch: ['title', 'options'],
+    tokens: ['sample', 'windowSize'],
     diagram: [],
   };
   for (const key of Object.keys(b))
@@ -466,6 +484,15 @@ function checkBlock(b: unknown, p: string, errs: string[]): void {
         const labels = b.options.map((o) => (isObj(o) ? o.label : undefined));
         if (new Set(labels).size !== labels.length) errs.push(`${p}.options: 버튼 이름(label)이 겹쳐요`);
       }
+      break;
+    case 'tokens':
+      if (!isFilled(b.sample) || b.sample.length > TOKENS_SAMPLE_MAX)
+        errs.push(`${p}.sample(처음 글)은 비어 있지 않은 ${TOKENS_SAMPLE_MAX}자 이하 글자여야 합니다`);
+      if (
+        b.windowSize !== undefined &&
+        !(isInt(b.windowSize) && inRange(b.windowSize, TOKENS_WINDOW))
+      )
+        errs.push(`${p}.windowSize(설명용 창 크기)는 ${TOKENS_WINDOW[0]}~${TOKENS_WINDOW[1]} 정수여야 합니다`);
       break;
     default:
       break;

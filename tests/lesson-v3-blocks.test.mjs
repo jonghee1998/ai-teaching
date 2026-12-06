@@ -67,8 +67,8 @@ function withAllBlocks() {
   return l;
 }
 
-test('블록 종류는 13가지(pair·flow·proscons·walkthrough·checklist·secret·askswitch 포함 — 렌더는 lesson-v3-render·lesson-v3-guide·askswitch 테스트)이고 문자열은 문단(p)으로 읽는다', () => {
-  assert.deepEqual([...SECTION_BLOCK_TYPES], ['p', 'list', 'steps', 'table', 'callout', 'pair', 'flow', 'proscons', 'walkthrough', 'checklist', 'secret', 'askswitch', 'diagram']);
+test('블록 종류는 14가지(pair·flow·proscons·walkthrough·checklist·secret·askswitch·tokens 포함 — 렌더는 lesson-v3-render·lesson-v3-guide·askswitch·tokens 테스트)이고 문자열은 문단(p)으로 읽는다', () => {
+  assert.deepEqual([...SECTION_BLOCK_TYPES], ['p', 'list', 'steps', 'table', 'callout', 'pair', 'flow', 'proscons', 'walkthrough', 'checklist', 'secret', 'askswitch', 'tokens', 'diagram']);
   assert.equal(blockType('문단이에요.'), 'p');
   assert.deepEqual(
     withAllBlocks().sections[1].paragraphs.map(blockType),

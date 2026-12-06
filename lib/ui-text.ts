@@ -213,6 +213,30 @@ export const UI_TEXT = {
       /** 부탁을 바꿨을 때 스크린 리더에 알리는 한 줄 */
       live: (label: string, prompt: string) => `지금 보는 부탁: ${label}. 보낸 부탁: ${prompt}. 아래 AI 답 예시가 바뀌었어요.`,
     },
+    /** 토큰 쪼개 보기(tokens) */
+    tokens: {
+      input: '여기에 글을 써 봐요',
+      /** 예시 버튼 묶음 이름(스크린 리더) */
+      examples: '예시 문장 넣기',
+      /** 같은 뜻의 한국어·영어 예시 — 버튼을 누르면 입력 칸에 들어가요 */
+      exampleKo: { label: '한국어 문장', text: '내일 오후 세 시에 회의실에서 만나요. 자료는 미리 읽어 와 주세요.' },
+      exampleEn: { label: '영어 문장', text: "Let's meet in the meeting room at 3 p.m. tomorrow. Please read the materials beforehand." },
+      pieces: '토큰으로 나눈 모습',
+      empty: '글을 쓰면 여기에 조각으로 나눠 보여 줘요.',
+      count: (chars: string, tokens: string) => `글자 ${chars}자 → 토큰 약 ${tokens}개`,
+      approx: '대략 계산',
+      window: (size: string) => `컨텍스트 창(설명용 ${size}토큰)`,
+      fill: (percent: number) => `${percent}% 찼어요`,
+      meter: '컨텍스트 창이 찬 정도',
+      meterText: (tokens: string, size: string, percent: number) => `${size}토큰 중 ${tokens}토큰, ${percent}%`,
+      over: '창보다 글이 길어요. 넘친 앞쪽 내용은 빠지거나 줄어들 수 있어요.',
+      real: '설명하려고 창을 작게 잡았어요. 실제 창은 훨씬 커요.',
+      foot: 'OpenAI 모델 기준이에요. Claude·Gemini는 쪼개는 방식이 조금 달라요.',
+      loading: '토큰 계산기를 불러오는 중이에요. 그동안은 대략 계산이에요.',
+      failed: '토큰 계산기를 불러오지 못해 대략 계산했어요.',
+      /** 바꿨을 때 스크린 리더에 알리는 한 줄 */
+      live: (chars: string, tokens: string, fill: string) => `글자 ${chars}자, 토큰 약 ${tokens}개.${fill ? ` ${fill}` : ''}`,
+    },
   },
   account: {
     login: '로그인',

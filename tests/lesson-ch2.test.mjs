@@ -68,15 +68,33 @@ test('체크는 흔한 오해를 잡는 2-1(다시 물으면 다른 답)·2-3(�
   }
 });
 
-test('비교·순서는 블록으로: 2-1 흐름+두 칸 비교, 2-2 흐름, 2-3 점 목록+번호 단계, 2-4 두 칸 비교(소제목 하나라 목차 없음)', () => {
+test('비교·순서는 블록으로: 2-1 흐름+토큰 쪼개 보기+두 칸 비교, 2-2 토큰 쪼개 보기(창 막대)+흐름, 2-3 점 목록+번호 단계, 2-4 두 칸 비교(소제목 하나라 목차 없음)', () => {
   const kinds = (id) => lessonOf(id).sections.flatMap((s) => s.paragraphs.filter((b) => typeof b === 'object').map((b) => b.type));
-  assert.deepEqual(kinds('2-1'), ['flow', 'pair']);
-  assert.deepEqual(kinds('2-2'), ['callout', 'flow']);
+  assert.deepEqual(kinds('2-1'), ['flow', 'tokens', 'pair']);
+  assert.deepEqual(kinds('2-2'), ['tokens', 'callout', 'flow']);
   assert.deepEqual(kinds('2-3'), ['list', 'steps']);
   assert.deepEqual(kinds('2-4'), ['pair', 'callout']);
   assert.deepEqual(blocksOf(lessonOf('2-1'), 'flow')[0].steps, ['내 질문', '토큰으로 나누기', '다음 토큰 고르기', '붙이고 되풀이']);
   assert.equal(lessonOf('2-4').sections.length, 1);
   for (const l of CH2) assert.ok(l.sections.every((s) => !s.diagram), `${l.id}: 아이콘 도식 없음`);
+});
+
+test('토큰 쪼개 보기: 토큰을 처음 소개하는 2-1과 컨텍스트 창 레슨 2-2 첫 소제목에 있고, 2-2만 설명용 작은 창(windowSize) 막대를 둬요', () => {
+  const [l1, l2] = [lessonOf('2-1'), lessonOf('2-2')];
+  const [t1] = blocksOf(l1, 'tokens');
+  const [t2] = blocksOf(l2, 'tokens');
+  assert.ok(l1.sections[0].paragraphs.includes(t1), '2-1 첫 소제목');
+  assert.ok(l2.sections[0].paragraphs.includes(t2), '2-2 첫 소제목');
+  assert.equal(t1.windowSize, undefined, '2-1은 조각·개수만');
+  assert.equal(t2.windowSize, 2000, '2-2는 설명용 작은 창');
+  for (const id of ['2-3', '2-4']) assert.equal(blocksOf(lessonOf(id), 'tokens').length, 0, id);
+  for (const lv of LEVELS) {
+    const h1 = renderToStaticMarkup(h(LessonV3View, { lesson: lessonOf('2-1'), level: lv }));
+    const h2 = renderToStaticMarkup(h(LessonV3View, { lesson: lessonOf('2-2'), level: lv }));
+    assert.ok(h1.includes('class="v3-tk"') && !h1.includes('role="meter"'), `2-1 ${lv}`);
+    assert.ok(h2.includes('class="v3-tk"') && h2.includes('role="meter"'), `2-2 ${lv}`);
+    assert.ok(h2.includes(T3.tokens.real), `2-2 ${lv}: 실제 창은 훨씬 커요`);
+  }
 });
 
 test('실습은 2-2(컨텍스트 창 — 새 대화로 옮기기)에만 짧게, 무료로 되는 두 단계', () => {
