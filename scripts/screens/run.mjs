@@ -1,6 +1,6 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 22장(용어·내 진도·AI 둘 고른 레슨·안내 도식 레슨 5-3 포함) + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 26장(용어·내 진도·AI 둘 고른 레슨·안내 도식 레슨 5-3·5-7·5-8 포함) + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
 //       + 의견 시트 5장(feedback-*: 데스크톱 상단 바·레슨 버튼, 모바일 하단 메뉴·상단 바 모바일 버튼·레슨 버튼)
 //       + 404·오류 화면 4장(*-not-found·*-error: 본문 '의견 보내기' 검사 뒤).
 // 본문 '의견 보내기'(inline) 검사는 서버 세 개로 해요: 기본 서버(/about·404), DATABASE_URL을 빈 값으로 띄운 두 번째 서버
@@ -587,10 +587,10 @@ async function checkDiagram(page, label, sizeName) {
   check(dir === want, `${label}: 도식 ${want === 'horizontal' ? '가로' : '세로'} 배치 (판정 ${dir}, 칸 ${boxes.length}개)`);
 }
 
-// 안내 도식(screen, 5-3): 화면 틀의 칸 수 = 번호 설명 줄 수 = 레슨 데이터 칸 수, 번호가 1부터 차례로,
+// 안내 도식(screen, 5-3·5-7·5-8 — PAGES의 screenDiagram): 화면 틀의 칸 수 = 번호 설명 줄 수 = 레슨 데이터 칸 수, 번호가 1부터 차례로,
 // 틀과 칸이 화면 폭 안에 있고 칸 안 이름표가 잘리거나 넘치지 않아요(390·1280 모두).
-async function checkScreenDiagram(page, label, size) {
-  const want = readLesson('5-3').sections.find((s) => s.diagram?.kind === 'screen').diagram.areas.map((a) => a.label);
+async function checkScreenDiagram(page, label, size, lessonId) {
+  const want = readLesson(lessonId).sections.find((s) => s.diagram?.kind === 'screen').diagram.areas.map((a) => a.label);
   const got = await page.locator('figure.dg-fig .dg-screen').first().evaluate((el) => {
     const frame = el.querySelector('.scr');
     const r = frame.getBoundingClientRect();
@@ -1763,7 +1763,7 @@ async function main() {
         if (p.slug === 'progress') await checkProgress(page, label, size.name);
         if (p.account) await checkAccountForm(page, label, p.account);
         if (p.lesson === '3-1') await checkLesson31(page, label, size.name);
-        if (p.lesson === '5-3') await checkScreenDiagram(page, label, size);
+        if (p.screenDiagram) await checkScreenDiagram(page, label, size, p.lesson);
         if (p.practiceTabs) await page.locator('section.practice .pr-pick').first().waitFor({ state: 'visible', timeout: WAIT_MS }).catch(() => {});
         if (p.lesson === '1-3') {
           // 스크린샷은 지시한 주소(beginner) 상태로 먼저 찍고, 그다음 네 수준을 바꿔 가며 확인해요.

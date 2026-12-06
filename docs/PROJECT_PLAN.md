@@ -54,7 +54,7 @@
 | 2 | AI는 어떻게 동작하나 | LLM, 토큰, 컨텍스트 창, 환각, 모델 종류 |
 | 3 | 대화 잘하기 | 프롬프트, 맥락, 예시, 고쳐 묻기, 메모리·프로젝트 |
 | 4 | 일상에 쓰기 | 문서·엑셀·이미지·검색·음성 |
-| 5 | 개발 세계 지도 | 코드, 터미널, Git/GitHub, API, DB, 배포 |
+| 5 | 개발 세계 지도 | 코드, 실행, VS Code, 터미널, 실행 방법 비교, VS Code에서 실행, Git, GitHub(왜 올리나·화면·용어), GitHub에서 실행(Codespaces), API, DB, 배포(선택) |
 | 6 | AI에게 손 달아주기 | 도구 사용, MCP, 커넥터, **플러그인·스킬 설치**(Claude·Codex 등 AI별), 에이전트, 하네스, 샌드박스 |
 | 7 | 코딩 에이전트 원리 | Codex·Claude Code 작동 순서(읽기→계획→수정→테스트→PR), 클라우드 vs 로컬 |
 | 8 | 직접 만들기 | 내 첫 웹페이지 만들어 인터넷에 올리기 |
@@ -80,7 +80,7 @@
 - 옛 형식 레슨(1~10장을 모두 형식 3으로 옮겨 지금 실제 레슨은 없음, 검사는 픽스처로)은 도식(`diagram`)과 네 AI(ChatGPT·Claude·Gemini·안 써봄)의 실습 안내(`steps`)·복붙 프롬프트(`prompt`)를 모두 가진다.
 - 새 형식 레슨(`format: 2`, 2026-12-04 작성 기준 개정 — 1장부터 옮김): 독자는 성인 초보, 짧게(문단 ≤4·문단당 ≤2문장), 유치한 비유·감탄·이모지 금지. 실습은 공통 단계·프롬프트·확인할 것을 한 번만 쓰고 AI별 블록에는 차이만 둔다. 도식·예시 자료는 필요할 때만. 기준은 [docs/CONTENT_GUIDE.md](CONTENT_GUIDE.md), 형식·검사는 LESSON_FORMAT.md '새 형식 실습'(`lib/curriculum.ts`·`lib/lesson-style.ts`). 옛 형식은 2~10장 개편 때 없앤다.
 - 형식 3 레슨(`format: 3`, 2026-12-05 사용자 확정): 위 '레슨 한 개 구성'. `byLevel` 없이 `learn`·`why`·`sections`·`mistakes`·`practice`(선택)·`quiz`를 한 번만 쓴다. 소제목 본문은 블록 목록(문단·점 목록·번호 단계·표·강조 한 줄·도식 자리). 형식·검사는 LESSON_FORMAT.md '형식 3'(`lib/curriculum.ts`·`lib/lesson-style.ts`), 화면은 `app/learn/[lesson]/LessonV3View.ts`.
-- 도식 종류(2026-12-06 추가): 아이콘 도식(`compare`·`flow`·`layers`·`cycle`)에 더해 **안내 도식 `screen`** — 실제 화면 캡처·로고 없이 화면 구조를 단순화한 가짜 화면 틀(위쪽 바 + 회색 칸 + 굵은 이름표 + 번호)과 그 아래 번호 설명 목록. GitHub 저장소 화면·VS Code 화면 구조를 보여 줄 때 쓴다(첫 사용 5-3). 형식·검사는 LESSON_FORMAT.md '도식', 그리기는 `components/Diagram.tsx`. 형식 3 표는 머리행 2~5칸(5칸은 '방법 + 비교 기준 4개' 비교표, 5-5).
+- 도식 종류(2026-12-06 추가): 아이콘 도식(`compare`·`flow`·`layers`·`cycle`)에 더해 **안내 도식 `screen`** — 실제 화면 캡처·로고 없이 화면 구조를 단순화한 가짜 화면 틀(위쪽 바 + 회색 칸 + 굵은 이름표 + 번호)과 그 아래 번호 설명 목록. GitHub 저장소 화면·VS Code 화면 구조를 보여 줄 때 쓴다(첫 사용 5-3, 이어서 5-7 VS Code 소스 제어·5-8 GitHub 저장소 화면). 형식·검사는 LESSON_FORMAT.md '도식', 그리기는 `components/Diagram.tsx`. 형식 3 표는 머리행 2~5칸(5칸은 '방법 + 비교 기준 4개' 비교표, 5-5).
 
 ## 기능 (MVP)
 회원가입·로그인·로그아웃 · 내 정보(설정) · 설문(내 수준 4단계 + 내 AI 구성: AI 여러 개 + AI별 요금제, 설정과 레슨 실습 칸 위 '바꾸기'에서 수정) · 수준 진단(헷갈릴 때 5문제)(5문항 → 시작 모듈 추천) · 레슨 · 퀴즈 · 용어사전(본문 용어 누르면 설명) · 진도 저장(로그인 전 브라우저, 로그인 뒤 계정 — `lib/learner-store.ts` createBrowserStore·createServerStore).
