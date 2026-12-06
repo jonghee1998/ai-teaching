@@ -138,8 +138,10 @@ test('8장 용어: 왕초보 용어 풀이의 낱말은 용어사전에 있고 �
         assert.ok(l.terms.includes(g.id), `${l.id}: terms에 '${g.id}' 없음`);
       }
   }
-  for (const id of ['static-page', 'html', 'css', 'javascript', 'url', 'domain', 'version', 'cache', 'error-message'])
+  for (const id of ['static-page', 'css', 'url', 'domain', 'version', 'cache', 'error-message'])
     assert.equal(GLOSSARY.find((t) => t.id === id)?.module, 8, id);
+  // HTML·자바스크립트는 5장(5-1 코드란 무엇인가요)에서 처음 풀어요(2026-12-06 5장 개편).
+  for (const id of ['html', 'javascript']) assert.equal(GLOSSARY.find((t) => t.id === id)?.module, 5, id);
   assert.ok(lessonOf('8-3').terms.includes('error-message'));
 });
 

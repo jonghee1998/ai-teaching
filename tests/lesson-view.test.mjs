@@ -40,7 +40,7 @@ const CLASSIC = [...LESSONS.filter((l) => l.format !== 3), LEGACY_FIXTURE];
 /** 실습이 있는 레슨(형식 3은 실습이 선택 — 개념 레슨에는 없어요) */
 const WITH_PRACTICE = LESSONS.filter((l) => l.format !== 3 || l.practice);
 
-test('content: 레슨 13개, 커리큘럼 모듈 10개', () => {
+test('content: 레슨 파일이 있고(개수는 content/lessons에서 계산), 커리큘럼 모듈 10개', () => {
   assert.ok(LESSONS.length >= 13, `레슨 ${LESSONS.length}개`);
   assert.equal(CURRICULUM.length, 10);
 });

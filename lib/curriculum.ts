@@ -14,8 +14,11 @@ export const LEVELS: readonly Level[] = ['beginner0', 'beginner', 'intermediate'
 
 export type Module = { id: number; title: string; summary: string };
 
-export type DiagramKind = 'compare' | 'flow' | 'layers' | 'cycle';
-const DIAGRAM_KINDS: readonly DiagramKind[] = ['compare', 'flow', 'layers', 'cycle'];
+/** 아이콘 도식 종류(노드 = Phosphor 아이콘 + 이름) */
+export type IconDiagramKind = 'compare' | 'flow' | 'layers' | 'cycle';
+/** 도식 종류. screen은 아이콘 없이 가짜 화면 틀로 그리는 '안내 도식'이에요. */
+export type DiagramKind = IconDiagramKind | 'screen';
+const DIAGRAM_KINDS: readonly DiagramKind[] = ['compare', 'flow', 'layers', 'cycle', 'screen'];
 
 export type DiagramNode = {
   icon: string;
@@ -26,12 +29,46 @@ export type DiagramNode = {
   emphasis?: boolean;
 };
 
-export type Diagram = {
-  kind: DiagramKind;
+export type IconDiagram = {
+  kind: IconDiagramKind;
   caption: string;
   rows?: string[];
   nodes: DiagramNode[];
 };
+
+/**
+ * screen 도식의 칸 하나: 가짜 화면 틀 안 회색 상자(굵은 이름표 + 번호) + 아래 설명 목록 한 줄.
+ * 번호는 areas 순서(1부터)예요. col·row는 0부터, colSpan·rowSpan은 1 이상(없으면 1).
+ */
+export type ScreenArea = {
+  label: string;
+  note: string;
+  col: number;
+  row: number;
+  colSpan?: number;
+  rowSpan?: number;
+};
+
+/**
+ * 안내 도식(screen): 실제 화면 캡처·로고 대신 화면 구조를 단순화한 틀.
+ * title은 상단 바 글자(서비스 이름은 글자만), cols는 열 너비 비율(선택, 열 수만큼 1~6 정수).
+ */
+export type ScreenDiagram = {
+  kind: 'screen';
+  caption: string;
+  title: string;
+  cols?: number[];
+  areas: ScreenArea[];
+};
+
+export type Diagram = IconDiagram | ScreenDiagram;
+
+/** screen 도식 칸 수·격자 크기·이름표 길이 상한(390 화면에서도 읽히게) */
+export const SCREEN_LIMITS = { areas: [2, 6], cols: 4, rows: 5, labelMax: 12, colWeight: [1, 6] } as const;
+
+export function isScreenDiagram(d: Diagram): d is ScreenDiagram {
+  return d.kind === 'screen';
+}
 
 /** 옛 형식: AI마다 실습 전체(단계·프롬프트). 새 형식은 practiceView가 차이 블록을 이 모양으로 바꿔 넘겨요. */
 export type AiBlock = {
@@ -141,12 +178,12 @@ export type ListItem = string | { head: string; text: string };
 export type CalloutTone = 'remember' | 'caution';
 export const CALLOUT_TONES: readonly CalloutTone[] = ['remember', 'caution'];
 
-/** 형식 3 표: 머리행 칸 수 범위(2~4열) */
-export const TABLE_COLS = [2, 4] as const;
+/** 형식 3 표: 머리행 칸 수 범위(2~5열 — 5열은 '방법 + 비교 기준 4개' 같은 비교표, 5-5) */
+export const TABLE_COLS = [2, 5] as const;
 
 /**
  * 형식 3 소제목 본문 블록. 문자열은 문단(p)으로 읽어요.
- * - p: 문단 · list: 점 목록 · steps: 번호 단계 · table: 머리행 + 2~4열 · callout: 강조 한 줄(기억할 것·주의)
+ * - p: 문단 · list: 점 목록 · steps: 번호 단계 · table: 머리행 + 2~5열 · callout: 강조 한 줄(기억할 것·주의)
  * - diagram: 이 소제목 diagram을 그릴 자리(없으면 블록들 아래에 그려요)
  */
 export type SectionBlock =
@@ -480,8 +517,9 @@ function checkPracticeV3(pr: unknown, errs: string[]): void {
 
 function checkDiagram(d: unknown, iconNames: Set<string> | undefined, errs: string[]): void {
   if (!isObj(d)) return void errs.push('diagram은 객체여야 합니다');
-  if (!oneOf(DIAGRAM_KINDS, d.kind)) errs.push('diagram.kind는 compare·flow·layers·cycle 중 하나여야 합니다');
+  if (!oneOf(DIAGRAM_KINDS, d.kind)) errs.push('diagram.kind는 compare·flow·layers·cycle·screen 중 하나여야 합니다');
   if (!isFilled(d.caption)) errs.push('diagram.caption이 비어 있습니다');
+  if (d.kind === 'screen') return checkScreenDiagram(d, errs);
   if (d.rows !== undefined && !isStrArr(d.rows)) errs.push('diagram.rows는 문자열 배열이어야 합니다');
   if (!Array.isArray(d.nodes) || d.nodes.length === 0)
     return void errs.push('diagram.nodes는 비어 있지 않은 배열이어야 합니다');
@@ -496,6 +534,51 @@ function checkDiagram(d: unknown, iconNames: Set<string> | undefined, errs: stri
     if (!isInt(n.col) || n.col < 0) errs.push(`${p}.col은 0 이상 정수여야 합니다`);
     if (n.emphasis !== undefined && typeof n.emphasis !== 'boolean') errs.push(`${p}.emphasis는 true/false여야 합니다`);
   });
+}
+
+/** screen 도식: title·areas(2~6칸, 겹침 없음, 격자 4열·5행까지, 이름표 12자까지)·cols(선택). 아이콘·nodes는 쓰지 않아요. */
+function checkScreenDiagram(d: Obj, errs: string[]): void {
+  const L = SCREEN_LIMITS;
+  for (const key of Object.keys(d))
+    if (!['kind', 'caption', 'title', 'cols', 'areas'].includes(key)) errs.push(`diagram.${key}: screen 도식에 모르는 필드예요(nodes·rows·icon은 아이콘 도식에만)`);
+  if (!isFilled(d.title)) errs.push('diagram.title(화면 위쪽 바 글자)이 비어 있습니다');
+  if (!Array.isArray(d.areas) || !inRange(d.areas.length, L.areas))
+    return void errs.push(`diagram.areas는 ${L.areas[0]}~${L.areas[1]}개 배열이어야 합니다`);
+  const isSpan = (v: unknown) => v === undefined || (isInt(v) && v >= 1);
+  const taken = new Map<string, number>();
+  let width = 0;
+  d.areas.forEach((a, i) => {
+    const p = `diagram.areas[${i}]`;
+    if (!isObj(a)) return void errs.push(`${p}: 객체가 아닙니다`);
+    for (const key of Object.keys(a))
+      if (!['label', 'note', 'col', 'row', 'colSpan', 'rowSpan'].includes(key)) errs.push(`${p}.${key}: 모르는 필드예요`);
+    if (!isFilled(a.label)) errs.push(`${p}.label(이름표)이 비어 있습니다`);
+    else if ([...a.label].length > L.labelMax) errs.push(`${p}.label은 ${L.labelMax}자까지예요(390 화면 칸에 들어가게 — 설명은 note에)`);
+    if (!isFilled(a.note)) errs.push(`${p}.note(아래 설명 목록 한 줄)가 비어 있습니다`);
+    if (!isInt(a.col) || a.col < 0) errs.push(`${p}.col은 0 이상 정수여야 합니다`);
+    if (!isInt(a.row) || a.row < 0) errs.push(`${p}.row는 0 이상 정수여야 합니다`);
+    if (!isSpan(a.colSpan)) errs.push(`${p}.colSpan은 1 이상 정수여야 합니다`);
+    if (!isSpan(a.rowSpan)) errs.push(`${p}.rowSpan은 1 이상 정수여야 합니다`);
+    if (!isInt(a.col) || !isInt(a.row) || !isSpan(a.colSpan) || !isSpan(a.rowSpan)) return;
+    const c1 = a.col + ((a.colSpan as number | undefined) ?? 1);
+    const r1 = a.row + ((a.rowSpan as number | undefined) ?? 1);
+    if (c1 > L.cols) errs.push(`${p}: 화면 틀은 ${L.cols}열까지예요(지금 ${c1}열까지 씀)`);
+    if (r1 > L.rows) errs.push(`${p}: 화면 틀은 ${L.rows}행까지예요(지금 ${r1}행까지 씀)`);
+    width = Math.max(width, c1);
+    for (let c = a.col; c < c1; c++)
+      for (let r = a.row; r < r1; r++) {
+        const k = `${c},${r}`;
+        const other = taken.get(k);
+        if (other !== undefined) errs.push(`${p}: areas[${other}]와 자리(열 ${c}, 행 ${r})가 겹칩니다`);
+        else taken.set(k, i);
+      }
+  });
+  if (d.cols !== undefined) {
+    const [min, max] = L.colWeight;
+    if (!Array.isArray(d.cols) || !d.cols.every((w) => isInt(w) && w >= min && w <= max))
+      errs.push(`diagram.cols(열 너비 비율)는 ${min}~${max} 정수 배열이어야 합니다`);
+    else if (width > 0 && d.cols.length !== width) errs.push(`diagram.cols는 열 수(${width})만큼 있어야 합니다(지금 ${d.cols.length}개)`);
+  }
 }
 
 function checkLevel(c: unknown, lv: Level, v2: boolean, errs: string[]): void {
