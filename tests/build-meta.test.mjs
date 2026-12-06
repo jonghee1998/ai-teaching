@@ -187,3 +187,21 @@ test('용어(/glossary)·내 진도(/progress)는 정적 HTML로 만들어져요
   assert.match(p, /aria-current="page"[^>]*href="\/progress"|href="\/progress"[^>]*aria-current="page"/);
   assert.match(p, /data-home-action="start"/, '정적 HTML은 시작하기(브라우저가 저장값을 읽은 뒤 이어서 하기로 바뀌어요)');
 });
+
+test('홈 HTML: 장 소개는 레슨 제목 목록(쉼표 요약 없음), 장마다 3개 + 나머지 단추(aria-expanded=false)', { skip }, () => {
+  const html = unescape(readApp('index.html'));
+  const modules = JSON.parse(readFileSync(new URL('content/curriculum.json', root), 'utf8'));
+  for (const m of modules) assert.ok(!html.includes(m.summary.replace(/\*\*/g, '')), `${m.id}장 쉼표 요약이 화면에 없어요`);
+  assert.ok(!html.includes('첫 레슨 읽기'));
+  for (const m of modules) {
+    const own = lessons.filter((l) => l.id.startsWith(`${m.id}-`));
+    if (own.length === 0) continue;
+    const list = html.match(new RegExp(`<ol class="ml-list" id="home-lessons-${m.id}">(.*?)</ol>`));
+    assert.ok(list, `${m.id}장 레슨 목록`);
+    assert.equal((list[1].match(/data-lesson="/g) ?? []).length, Math.min(3, own.length), `${m.id}장 처음 3개`);
+    if (own.length > 3) {
+      const btn = `<button type="button" class="ml-more" aria-expanded="false" aria-controls="home-lessons-${m.id}" data-more="${own.length - 3}">`;
+      assert.ok(html.includes(btn), `${m.id}장 '나머지 ${own.length - 3}개 레슨' 단추`);
+    }
+  }
+});
