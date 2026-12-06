@@ -77,7 +77,7 @@ test('개념 레슨(실습 없음)은 모든 수준에서 실습 칸 없이 실�
     const l = lessonOf(id);
     for (const lv of LEVELS) {
       const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
-      assert.ok(html.includes(`id="learn-title">${T3.learn}<`), `${id} ${lv}`);
+      assert.ok(html.includes('class="v3-toc"') && !html.includes(T3.learn) && !html.includes(T3.why), `${id} ${lv}`);
       assert.ok(html.includes(`id="mistakes-title">${T3.mistakes}<`), `${id} ${lv}`);
       assert.ok(!html.includes('practice-title'), `${id} ${lv}: 실습 칸 없음`);
       assert.equal(html.includes('v3-terms'), lv === 'beginner0', `${id} ${lv}: 용어 풀이는 왕초보만`);

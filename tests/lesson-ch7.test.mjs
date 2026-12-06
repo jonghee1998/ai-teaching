@@ -108,7 +108,7 @@ test('7장 실습 칸은 있는 레슨에만 그려지고, 용어 풀이는 왕�
   for (const l of CH7)
     for (const lv of LEVELS) {
       const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
-      assert.ok(html.includes(`id="learn-title">${T3.learn}<`), `${l.id} ${lv}`);
+      assert.ok(html.includes('class="v3-toc"') && !html.includes(T3.learn) && !html.includes(T3.why), `${l.id} ${lv}`);
       assert.ok(html.includes(`id="mistakes-title">${T3.mistakes}<`), `${l.id} ${lv}`);
       assert.equal(html.includes('v3-terms'), lv === 'beginner0', `${l.id} ${lv}: 용어 풀이는 왕초보만`);
     }
