@@ -3710,3 +3710,35 @@ button.feedback {
     border-top: 1px solid var(--rule);
   }
 }
+
+/* ── 로그인 = 첫 진입 화면: 아이콘·'또는' 구분선·게스트 안내 ── */
+.card .entry-mark {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--rule);
+  margin: 0 0 22px;
+}
+.card .or-rule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0 16px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.card .or-rule::before,
+.card .or-rule::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--rule);
+}
+.card .guest-note {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sub);
+}
