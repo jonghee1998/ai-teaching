@@ -45,6 +45,8 @@ export const PAGES = [
   { slug: 'start', path: '/start' },
   { slug: 'lesson-1-3', path: '/learn/1-3?level=beginner&ai=chatgpt:free', lesson: '1-3' },
   { slug: 'lesson-3-1', path: '/learn/3-1?level=advanced&ai=claude:pro', lesson: '3-1' },
+  // 안내 도식(screen): VS Code 화면 구조를 가짜 화면 틀 + 번호 설명으로 그려요(5-3).
+  { slug: 'lesson-5-3', path: '/learn/5-3?level=beginner&ai=chatgpt:free', lesson: '5-3' },
   // AI를 둘 고르면 실습 칸 맨 위에 AI 고르기 탭이 생기고 실습은 하나만 보여요(처음엔 처음 고른 AI).
   { slug: 'lesson-1-3-two-ai', path: '/learn/1-3?level=beginner&ai=chatgpt:free,claude:free', practiceTabs: ['ChatGPT', 'Claude'] },
   // 계정 화면은 DB 없이 보이는 '입력 폼 상태'만 찍어요(복구 코드 표시 상태는 API·DB가 필요).

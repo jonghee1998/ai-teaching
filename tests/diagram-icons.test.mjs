@@ -62,7 +62,7 @@ test('옛 형식 레슨에는 도식이 있고, 새 형식은 도식을 생략�
   }
 });
 
-test('13개 레슨의 모든 도식 아이콘이 설치된 duotone 파일로 바뀌고 그 파일이 있다', () => {
+test('모든 레슨(개수는 content/lessons에서)의 도식 아이콘이 설치된 duotone 파일로 바뀌고 그 파일이 있다', () => {
   assert.ok(LESSONS.length >= 13, `레슨 ${LESSONS.length}개`);
   const names = loadIconNames();
   let count = 0;

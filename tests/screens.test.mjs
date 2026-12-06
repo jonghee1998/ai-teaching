@@ -47,7 +47,7 @@ import { homeNews, lessonNotice } from '../lib/lesson-updates.ts';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('두 크기 × 아홉 페이지 = 스크린샷 18장, 이름은 desktop-*/mobile-*', () => {
+test('두 크기 × 열한 페이지 = 스크린샷 22장, 이름은 desktop-*/mobile-*', () => {
   assert.deepEqual(
     SIZES.map((s) => [s.name, s.width, s.height]),
     [
@@ -62,6 +62,7 @@ test('두 크기 × 아홉 페이지 = 스크린샷 18장, 이름은 desktop-*/m
       '/start',
       '/learn/1-3?level=beginner&ai=chatgpt:free',
       '/learn/3-1?level=advanced&ai=claude:pro',
+      '/learn/5-3?level=beginner&ai=chatgpt:free',
       '/learn/1-3?level=beginner&ai=chatgpt:free,claude:free',
       '/signup',
       '/login',
@@ -71,7 +72,7 @@ test('두 크기 × 아홉 페이지 = 스크린샷 18장, 이름은 desktop-*/m
     ],
   );
   const names = SIZES.flatMap((s) => PAGES.map((p) => shotName(s.name, p.slug)));
-  assert.equal(new Set(names).size, 20);
+  assert.equal(new Set(names).size, 22);
   assert.ok(names.every((n) => /^(desktop|mobile)-[a-z0-9-]+\.png$/.test(n)));
 });
 
@@ -88,6 +89,15 @@ test('가로 스크롤 판정은 설정한 화면 폭과 비교한다', () => {
   assert.equal(hasHorizontalScroll(390, NaN), true);
   assert.equal(documentWidth([390, 900]), 900);
   assert.equal(documentWidth([]), NaN);
+});
+
+test('run.mjs: 안내 도식(5-3 screen)을 두 크기에서 열어 칸·번호 목록·폭·이름표 잘림을 확인한다', () => {
+  const src = read('scripts/screens/run.mjs');
+  assert.match(src, /if \(p\.lesson === '5-3'\) await checkScreenDiagram\(page, label, size\);/);
+  assert.match(src, /async function checkScreenDiagram\(page, label, size\)/);
+  for (const part of ['.scr-area', '.scr-list > li', "getAttribute('aria-hidden')", 'scrollWidth <= b.clientWidth', 'size.width'])
+    assert.ok(src.includes(part), part);
+  assert.ok(PAGES.some((p) => p.lesson === '5-3' && p.slug === 'lesson-5-3'));
 });
 
 test('run.mjs: 넘침은 window.innerWidth가 아니라 viewportSize 폭과 비교하고 시험 페이지로 먼저 확인한다', () => {
@@ -252,7 +262,7 @@ test('상단 바 이름 링크는 폭을 묶고 말줄임한다(모바일에서 
 test('/me 비로그인 이동 검사: 캡처 목록(PAGES)에는 없고 run.mjs에 별도 검사로 있다', () => {
   assert.deepEqual(LOGIN_REDIRECTS, [{ from: '/me', to: '/login?next=/me' }]);
   assert.ok(!PAGES.some((p) => p.path.startsWith('/me')), '/me는 캡처 장수에 넣지 않아요');
-  assert.equal(SIZES.length * PAGES.length, 20, '스크린샷 장수: 5단계 12장 + 소개 페이지 2장 + AI 둘 고른 레슨 2장 + 용어·내 진도 4장');
+  assert.equal(SIZES.length * PAGES.length, 22, '스크린샷 장수: 5단계 12장 + 소개 페이지 2장 + AI 둘 고른 레슨 2장 + 용어·내 진도 4장 + 안내 도식 레슨(5-3) 2장');
   const src = read('scripts/screens/run.mjs');
   assert.match(src, /await checkLoginRedirects\(context, base, size\)/);
   assert.match(src, /isLoginRedirect\(url, to\)/);

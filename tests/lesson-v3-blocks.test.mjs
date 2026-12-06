@@ -106,7 +106,7 @@ test('형식 3 본문 블록 6종(p·list·steps·table·callout·diagram)은 �
   assert.ok(plain.indexOf('data-diagram="sec1"') > plain.indexOf('v3-callout-caution'));
 });
 
-test('형식 3 블록 스키마: 종류·필드·표 2~4열·줄 칸 수·강조 종류·도식 자리 검사', () => {
+test('형식 3 블록 스키마: 종류·필드·표 2~5열·줄 칸 수·강조 종류·도식 자리 검사', () => {
   const blocksOf = (b) => errorsOf((l) => (l.sections[1].paragraphs = ['문단이에요.', b]));
   hasError(blocksOf({ type: 'quote', text: '가' }), /paragraphs\[1\]: .*type/);
   hasError(blocksOf(''), /paragraphs\[1\]: 빈 문단/);
@@ -116,8 +116,9 @@ test('형식 3 블록 스키마: 종류·필드·표 2~4열·줄 칸 수·강조
   hasError(blocksOf({ type: 'list', items: ['하나'] }), /items\(점 목록\)/);
   hasError(blocksOf({ type: 'list', items: ['하나', { head: '머리' }] }), /items\[1\]/);
   hasError(blocksOf({ type: 'steps', items: ['하나', ''] }), /items\(번호 단계\)/);
-  hasError(blocksOf({ type: 'table', head: ['하나'], rows: [['가']] }), /head\(머리행\).*2~4칸/);
-  hasError(blocksOf({ type: 'table', head: ['1', '2', '3', '4', '5'], rows: [['가', '나', '다', '라', '마']] }), /2~4칸/);
+  hasError(blocksOf({ type: 'table', head: ['하나'], rows: [['가']] }), /head\(머리행\).*2~5칸/);
+  hasError(blocksOf({ type: 'table', head: ['1', '2', '3', '4', '5', '6'], rows: [['가', '나', '다', '라', '마', '바']] }), /2~5칸/);
+  assert.deepEqual(blocksOf({ type: 'table', head: ['1', '2', '3', '4', '5'], rows: [['가', '나', '다', '라', '마']] }), []);
   hasError(blocksOf({ type: 'table', head: ['가', '나'], rows: [] }), /rows/);
   hasError(blocksOf({ type: 'table', head: ['가', '나'], rows: [['하나']] }), /rows\[0\].*2칸/);
   hasError(blocksOf({ type: 'callout', tone: 'tip', text: '가' }), /tone/);

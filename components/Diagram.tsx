@@ -1,11 +1,12 @@
 import type { CSSProperties } from 'react';
-import type { Diagram as DiagramData, DiagramNode } from '../lib/curriculum';
+import type { Diagram as AnyDiagram, DiagramNode, IconDiagram as DiagramData, ScreenDiagram } from '../lib/curriculum';
 import {
   compareLayout,
   diagramLabel,
   diagramMode,
   flowNodes,
   listNodes,
+  screenLayout,
   trackTemplate,
 } from '../lib/diagram-layout';
 import { Icon } from './Icon';
@@ -14,9 +15,11 @@ import { Icon } from './Icon';
 // 시안: docs/design/comp-lesson-diagram.html — 데스크톱은 가로 표, 1023px 이하는 세로(CSS 미디어쿼리).
 // 아이콘은 @phosphor-icons/core duotone만(Icon이 빌드 때 인라인). 아이콘은 장식이라 aria-hidden, 뜻은 글자 라벨로.
 // compare·flow만 전용 배치가 있고, layers·cycle은 캡션 + 노드 목록으로 단순 나열해요.
+// screen(안내 도식)은 아이콘 없이 가짜 화면 틀(위쪽 바 + 회색 칸 + 굵은 이름표 + 번호)과 그 아래 번호 설명 목록이에요.
+// 화면 틀은 그림이라 aria-hidden이고, 뜻은 아래 <ol> 목록(이름표 + 설명)으로 전해요.
 
 type Props = {
-  diagram: DiagramData;
+  diagram: AnyDiagram;
   /** 레슨 id(예: '1-3'). 캡션 앞에 '도식 1.3'으로 붙어요. */
   lessonId?: string;
 };
@@ -131,6 +134,39 @@ function Flow({ diagram }: { diagram: DiagramData }) {
   );
 }
 
+function Screen({ diagram }: { diagram: ScreenDiagram }) {
+  const { colTemplate, slots } = screenLayout(diagram);
+  return (
+    <div className="dg dg-screen">
+      <div className="scr" aria-hidden="true">
+        <div className="scr-bar">
+          <b>{diagram.title}</b>
+        </div>
+        <div className="scr-grid" style={{ '--scr-cols': colTemplate } as Vars}>
+          {slots.map((s) => (
+            <div key={s.mark} className="scr-area" style={{ gridColumn: s.gridColumn, gridRow: s.gridRow }}>
+              <span className="scr-num">{s.mark}</span>
+              <b>{s.area.label}</b>
+            </div>
+          ))}
+        </div>
+      </div>
+      <ol className="scr-list">
+        {slots.map((s) => (
+          <li key={s.mark}>
+            <span className="scr-num" aria-hidden="true">
+              {s.mark}
+            </span>
+            <span className="scr-txt">
+              <b>{s.area.label}</b> {s.area.note}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 function List({ diagram }: { diagram: DiagramData }) {
   return (
     <div className="dg dg-list">
@@ -145,11 +181,16 @@ function List({ diagram }: { diagram: DiagramData }) {
   );
 }
 
-export function Diagram({ diagram, lessonId }: Props) {
+function Body({ diagram }: { diagram: AnyDiagram }) {
+  if (diagram.kind === 'screen') return <Screen diagram={diagram} />;
   const mode = diagramMode(diagram.kind);
+  return mode === 'compare' ? <Compare diagram={diagram} /> : mode === 'flow' ? <Flow diagram={diagram} /> : <List diagram={diagram} />;
+}
+
+export function Diagram({ diagram, lessonId }: Props) {
   return (
-    <figure className="dg-fig">
-      {mode === 'compare' ? <Compare diagram={diagram} /> : mode === 'flow' ? <Flow diagram={diagram} /> : <List diagram={diagram} />}
+    <figure className={diagram.kind === 'screen' ? 'dg-fig dg-fig-screen' : 'dg-fig'}>
+      <Body diagram={diagram} />
       <Caption diagram={diagram} lessonId={lessonId} />
     </figure>
   );
