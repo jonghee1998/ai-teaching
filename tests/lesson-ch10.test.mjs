@@ -1,13 +1,15 @@
-// 10장 레슨(10-1~10-4, 졸업 프로젝트) 검사. 2026-12-06 개편(run #228 Step 1): 설명이 아니라 따라 하는 실전 가이드.
-// - 네 레슨 모두 형식 3 스키마·분량·금지 표현·구조 검사와 본문 v3 문단 규칙(120자·2문장)을 통과해요.
+// 10장 레슨(10-1~10-7, 졸업 프로젝트) 검사. 2026-12-06 개편(run #228 Step 1·2): 설명이 아니라 따라 하는 실전 가이드.
+// - 일곱 레슨 모두 형식 3 스키마·분량·금지 표현·구조 검사와 본문 v3 문단 규칙(120자·2문장)을 통과해요.
 // - 체크(quiz)는 0개예요. 화면에 '체크' 칸이 없고, 끝까지 보면 진도가 끝나요.
 // - 10-1 아이디어 예시 표·고르는 기준 점검 목록·한 줄 정리 양식, 10-2 첫 요청 다섯 칸·화면 하나씩 순서·고쳐 달라는 문장·오류 붙이기,
-//   10-3 GitHub → Vercel → 환경 변수 → Neon 도식·각자 하는 일 표·DB 빼는 분기, 10-4 GitHub → Vercel → Neon 따라 하기.
+//   10-3 GitHub → Vercel → 환경 변수 → Neon 도식·각자 하는 일 표·DB 빼는 분기, 10-4 GitHub → Vercel → Neon 따라 하기,
+//   10-5 시크릿 키(secret)·Vercel → .env → Redeploy → 확인 따라 하기·샜을 때, 10-6 참고 사이트·디자인 메모·고치는 말·두 화면,
+//   10-7 main 반영 → 자동 배포 → 주소, 배포 후 점검, 로그 보고 묻기, 다음에 고칠 것.
 // - 최신 버튼 이름·요금 한도는 지어내지 않고 TODO(확인 필요)로 남겨요.
-// - 진도는 되돌리지 않아요: id 그대로, 2026-12-06 major + summary(진도 유지), 예전 기록은 그대로.
+// - 진도는 되돌리지 않아요: 10-1~10-4는 id 그대로 2026-12-06 major + summary(진도 유지), 새 10-5~10-7은 added.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LessonV3View } from '../app/learn/[lesson]/LessonV3View.ts';
@@ -19,7 +21,9 @@ import { loadIconNames } from './helpers/icons.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const lessonOf = (id) => JSON.parse(read(`content/lessons/10/${id}.json`));
-const IDS = ['10-1', '10-2', '10-3', '10-4'];
+const OLD_IDS = ['10-1', '10-2', '10-3', '10-4'];
+const NEW_IDS = ['10-5', '10-6', '10-7'];
+const IDS = [...OLD_IDS, ...NEW_IDS];
 const CH10 = IDS.map(lessonOf);
 const GLOSSARY = JSON.parse(read('content/glossary.json'));
 const GLOSSARY_IDS = glossaryIds(GLOSSARY);
@@ -30,7 +34,7 @@ const blocksOf = (l, type) => l.sections.flatMap((s) => s.paragraphs.filter((b) 
 const bodyText = (l) => JSON.stringify({ ...l, updates: undefined });
 const render = (l, lv) => renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
 
-test('10장 네 레슨은 형식 3이고 스키마·분량·금지 표현·구조·본문 v3 문단 규칙을 통과한다(id·순서 그대로)', () => {
+test('10장 일곱 레슨은 형식 3이고 스키마·분량·금지 표현·구조·본문 v3 문단 규칙을 통과한다(id·순서 그대로)', () => {
   assert.deepEqual(
     CH10.map((l) => [l.id, l.module]),
     IDS.map((id) => [id, 10]),
@@ -184,8 +188,8 @@ test('10장은 해요체이고, 지어낸 모델 이름·실데이터·실제 �
   }
 });
 
-test('10장 updates(2026-12-06): 네 레슨 모두 실전 가이드 major + summary(진도 유지), 예전 기록은 그대로', () => {
-  for (const l of CH10) {
+test('10장 updates(2026-12-06): 10-1~10-4는 실전 가이드 major + summary(진도 유지), 예전 기록은 그대로', () => {
+  for (const l of OLD_IDS.map(lessonOf)) {
     const first = l.updates.filter((u) => u.level === 'major' && u.note.includes('형식 3 개편(진도 유지)'));
     assert.equal(first.length, 1, `${l.id}: 2026-12-05 기록 유지`);
     assert.equal(first[0].date, '2026-12-05', l.id);
@@ -196,4 +200,93 @@ test('10장 updates(2026-12-06): 네 레슨 모두 실전 가이드 major + summ
     assert.ok(last.summary.length >= 1 && last.summary.length <= 3, l.id);
     assert.ok(last.summary.some((s) => s.includes('끝낸 진도는 그대로예요')), l.id);
   }
+});
+
+test('10-5: 5-13을 가리키고, 키 목록 표·secret 블록(DATABASE_URL)·따라 하기(Vercel → .env·.gitignore → Redeploy → 확인)·샜을 때 할 일', () => {
+  const l = lessonOf('10-5');
+  assert.match(l.why.join(' '), /5-13/);
+  const secrets = blocksOf(l, 'secret');
+  assert.equal(secrets.length, 1, 'secret 블록 하나');
+  assert.equal(secrets[0].name, 'DATABASE_URL');
+  assert.ok(secrets[0].where.some((w) => /Vercel/.test(w) && /Environment Variables/.test(w)), '넣는 곳: Vercel');
+  assert.ok(secrets[0].where.some((w) => /\.env/.test(w) && /\.gitignore/.test(w)), '넣는 곳: .env(.gitignore)');
+  assert.ok(blocksOf(l, 'table')[0].rows.some((r) => r[0] === 'DATABASE_URL'), '키 목록 표');
+  const walks = blocksOf(l, 'walkthrough');
+  assert.equal(walks.length, 1, '따라 하기 하나');
+  const steps = walks[0].steps.map((s) => s.do);
+  const at = (re) => steps.findIndex((d) => re.test(d));
+  const order = [/Environment Variables/, /\.gitignore/, /\.env 파일/, /git status/, /Redeploy/, /새로고침/];
+  const idx = order.map(at);
+  assert.ok(idx.every((i) => i >= 0), `단계 찾기 ${idx}`);
+  assert.deepEqual([...idx].sort((a, b) => a - b), idx, 'Vercel → .gitignore → .env → git status → Redeploy → 확인 순서');
+  assert.ok(walks[0].steps.every((s) => s.see), '단계마다 성공 모습');
+  assert.match(walks[0].done, /\.env/);
+  // 샜을 때 할 일: 마지막 소제목, 키 값을 새로 만들고 → 바꿔 넣고 → 다시 배포
+  const leak = l.sections.at(-1);
+  assert.match(leak.title, /새었을 때/);
+  const leakSteps = leak.paragraphs.find((b) => b.type === 'steps').items;
+  assert.match(leakSteps[0], /비밀번호를 새로/);
+  assert.ok(leakSteps.some((s) => /Redeploy/.test(s)));
+  assert.ok(bodyText(l).includes(TODO), '확실하지 않은 버튼 이름은 TODO');
+  const html = render(l, 'beginner');
+  assert.match(html, /DATABASE_URL/);
+});
+
+test('10-6: 부탁 비교(뭉뚱그린 말/콕 집은 말), 참고 사이트 기준, 디자인 메모 양식, 고치는 말 표, 폰·컴퓨터 두 화면 점검', () => {
+  const l = lessonOf('10-6');
+  assert.deepEqual(l.lead_compare.rows.map((r) => r.tone), ['plain', 'good']);
+  assert.match(l.lead_compare.rows[1].text, /그대로 둬/, '좋은 말에는 그대로 둘 것까지');
+  const [sites, screens] = blocksOf(l, 'checklist');
+  assert.match(sites.title, /참고 사이트/);
+  assert.ok(sites.items.some((it) => /2~3곳/.test(it.text)));
+  assert.ok(blocksOf(l, 'callout').some((c) => c.tone === 'caution' && /베껴/.test(c.text)), '베끼지 않기');
+  const [form, fix] = blocksOf(l, 'table');
+  assert.deepEqual(form.rows.map((r) => r[0]), ['분위기', '바탕색', '강조색', '글꼴', '글자 크기', '참고 사이트']);
+  assert.equal(fix.head[1], '이렇게 말해요');
+  assert.ok(fix.rows.length >= 3);
+  // 실습 프롬프트는 디자인 메모 여섯 칸과 '기능은 건드리지 마'를 담아요
+  for (const head of form.rows.map((r) => r[0])) assert.match(l.practice.prompt, new RegExp(`${head}:`), head);
+  assert.match(l.practice.prompt, /기능 코드는 건드리지 마/);
+  assert.match(screens.title, /두 화면/);
+  assert.ok(screens.items.some((it) => /폰/.test(it.text)) && screens.items.some((it) => /컴퓨터/.test(it.text)), '폰·컴퓨터 둘 다');
+  assert.match(l.sections.at(-1).title, /폰과 컴퓨터/);
+});
+
+test('10-7: main 반영 → Vercel 자동 배포 → 주소 확인, 배포 후 점검, 로그 보는 곳 표와 묻는 프롬프트, 다음에 고칠 것', () => {
+  const l = lessonOf('10-7');
+  assert.deepEqual(blocksOf(l, 'flow')[0].steps, ['main에 반영', 'Vercel 자동 배포', 'Ready 확인', '주소 열기']);
+  const walk = blocksOf(l, 'walkthrough')[0];
+  assert.match(walk.steps[0].do, /main/);
+  assert.match(walk.steps[1].do, /Deployments/);
+  assert.match(walk.steps.at(-1).do, /vercel\.app/);
+  const check = blocksOf(l, 'checklist')[0];
+  const texts = check.items.map((it) => it.text).join('\n');
+  for (const want of [/가입/, /저장/, /새로고침/, /폰/]) assert.match(texts, want);
+  const [logs, todo] = blocksOf(l, 'table');
+  assert.equal(logs.head[1], '볼 곳');
+  assert.ok(logs.rows.some((r) => /Build Logs/.test(r[1])) && logs.rows.some((r) => /Logs 탭/.test(r[1])), '빌드 로그·실행 로그');
+  assert.deepEqual(todo.head, ['고칠 것', '어디서 봤나', '급한 정도']);
+  assert.match(l.sections.at(-1).title, /다음에 고칠 것/);
+  assert.match(l.practice.prompt, /로그/);
+  assert.match(l.practice.prompt, /키·연결 주소는 지웠어/);
+});
+
+test('새 10-5~10-7은 added 기록 하나(summary 없음)이고, 용어 Redeploy·배포 로그·반응형 화면은 10모듈이다', () => {
+  for (const id of NEW_IDS) {
+    const l = lessonOf(id);
+    assert.deepEqual(l.updates.map((u) => [u.date, u.level]), [['2026-12-06', 'added']], id);
+    assert.equal(l.updates[0].summary, undefined, id);
+  }
+  for (const id of ['redeploy', 'deploy-log', 'responsive']) assert.equal(GLOSSARY.find((t) => t.id === id)?.module, 10, id);
+});
+
+test('10장 요약은 새 일곱 레슨 순서를 따르고, 레슨 총수는 파일 수로 센다(10장 7개)', () => {
+  const m10 = JSON.parse(read('content/curriculum.json')).find((m) => m.id === 10);
+  const keys = ['아이디어', '에이전트와 대화', '구조', '가입', '시크릿 키', '디자인', '배포하고 고치기'];
+  const pos = keys.map((k) => m10.summary.indexOf(k));
+  assert.ok(pos.every((p) => p >= 0), `요약에 빠진 말: ${keys.filter((_, i) => pos[i] < 0)}`);
+  assert.deepEqual([...pos].sort((a, b) => a - b), pos, '레슨 순서대로');
+  const files = readdirSync(new URL('../content/lessons/10/', import.meta.url)).filter((f) => f.endsWith('.json'));
+  assert.equal(files.length, 7);
+  assert.deepEqual(files.map((f) => f.replace('.json', '')).sort(), [...IDS].sort());
 });

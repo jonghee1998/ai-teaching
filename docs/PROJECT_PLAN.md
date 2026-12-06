@@ -61,7 +61,7 @@
 | 7 | 코딩 에이전트 원리 | Codex·Claude Code 작동 순서(읽기→계획→수정→테스트→PR), 클라우드 vs 로컬 |
 | 8 | 직접 만들기 | 내 첫 웹페이지 만들기: 로컬과 GitHub에서 실행(공개는 선택) |
 | 9 | 자동화·멀티 에이전트 | 예약 실행, 여러 AI 분업(서브에이전트), 사례: ai-orchestrator. **구독 하나로 되는 방법이 먼저**(코딩 에이전트 하나 안에서 서브에이전트로 분업), 여러 AI를 섞는 오케스트레이터는 심화 |
-| 10 | 졸업 프로젝트 | 내 문제 하나를 AI로 해결 |
+| 10 | 졸업 프로젝트 | 실전 가이드: 아이디어 고르기, 에이전트와 대화, 구조(GitHub·Vercel·Neon), 가입·프로젝트 만들기, 시크릿 키 연결, 디자인 정하기, 배포하고 고치기 |
 
 ## 레슨 한 개 구성
 2026-12-05 사용자 확정 — **레슨 형식 3**(`format: 3`, 원문 [docs/content/LESSON_V3_EXEMPLAR.md](content/LESSON_V3_EXEMPLAR.md), 작성 기준 [docs/CONTENT_GUIDE.md](CONTENT_GUIDE.md)):
