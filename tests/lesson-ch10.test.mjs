@@ -3,6 +3,8 @@
 // - 장 흐름(문제 고르기 → 쪼개기 → AI에 맡기기 → 검증 → 정리)은 10-1에 번호 단계로 둬요.
 // - 실습 중심: 네 레슨 모두 실습이 있고, 하나의 내 프로젝트로 이어져요(일반 대화만, 무료).
 // - 자기 점검 체크리스트는 10-4에 점 목록으로 둬요.
+// - 2026-12-06 다듬기: 8장처럼 인터넷 공개(배포)는 필수가 아니에요. 코드라면 VS Code 폴더·GitHub 비공개 저장소에 두고(10-1), README에 적어 커밋·push해요(10-4).
+//   학습자 화면에 '해 보기'는 없어요(칸 이름은 '실습').
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,6 +25,8 @@ const GLOSSARY = JSON.parse(read('content/glossary.json'));
 const GLOSSARY_IDS = glossaryIds(GLOSSARY);
 const ICONS = loadIconNames();
 const NON_PARAGRAPH = ['list', 'steps', 'table', 'callout'];
+/** 학습자에게 보이는 레슨 글(변경 기록 updates는 빼요) */
+const bodyText = (l) => JSON.stringify({ ...l, updates: undefined });
 const blocksOf = (l, type) => l.sections.flatMap((s) => s.paragraphs.filter((b) => typeof b === 'object' && b.type === type));
 
 test('10장 네 레슨은 형식 3이고 스키마·분량·금지 표현·구조 검사를 통과한다(id·순서 그대로)', () => {
@@ -55,7 +59,7 @@ test('10-1: 장 흐름(문제 고르기 → 쪼개기 → AI에 맡기기 → �
   const heads = steps[0].items.map((s) => s.split(':')[0]);
   assert.deepEqual(heads, ['문제 고르기', '쪼개기', 'AI에 맡기기', '검증하기', '정리하기']);
   // 후보를 거르는 세 물음은 표로
-  assert.equal(blocksOf(lessonOf('10-1'), 'table')[0].rows.length, 3);
+  assert.equal(blocksOf(lessonOf('10-1'), 'table').find((t) => t.head[0] === '물음').rows.length, 3);
   // 순서가 있는 일은 번호 단계로: 단계 쪼개기(10-2), 한 단계씩 맡기기(10-3)
   for (const id of ['10-2', '10-3']) assert.equal(blocksOf(lessonOf(id), 'steps').length, 1, `${id}: 번호 단계 하나`);
   // 시험 예시 세 개(평범·까다로움·이상함)는 표로
@@ -138,7 +142,8 @@ test('10장 체크: 레슨마다 3문제(상황 판단 포함), 보기 3개, 해
   }
 });
 
-test('10장 updates: 형식 3 개편(진도 유지) major 기록, summary에 진도 유지 안내', () => {
+test('10장 updates: 형식 3 개편(진도 유지) major 기록, summary에 진도 유지 안내, 2026-12-06 다듬기는 minor', () => {
+  for (const l of CH10) assert.deepEqual(l.updates.filter((u) => u.date === '2026-12-06').map((u) => u.level), ['minor'], l.id);
   for (const l of CH10) {
     const major = (l.updates ?? []).filter((u) => u.level === 'major' && u.note.includes('형식 3 개편(진도 유지)'));
     assert.equal(major.length, 1, l.id);
@@ -154,4 +159,33 @@ test('10장은 해요체이고, 지어낸 모델 이름·실데이터를 쓰지 
     assert.doesNotMatch(text, /ChatGPT|Claude|Gemini|GPT-\d|Opus|Sonnet|Haiku|Flash|Pro\b|Plus\b/, `${l.id}: 특정 AI·모델·요금제 이름`);
     assert.doesNotMatch(text, /\d{2,3}-\d{3,4}-\d{4}|@[a-z0-9-]+\.[a-z]|https?:\/\//i, `${l.id}: 연락처·실제 주소`);
   }
+});
+
+test("10장 학습자 화면에 '해 보기'가 없다(칸 이름은 '실습')", () => {
+  for (const l of CH10) {
+    assert.doesNotMatch(bodyText(l), /해 ?보기/, `${l.id}: 본문`);
+    for (const lv of LEVELS) {
+      const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
+      assert.doesNotMatch(html, /해 ?보기/, `${l.id} ${lv}: 화면`);
+    }
+  }
+});
+
+test('10장 졸업 프로젝트는 인터넷 공개(배포)를 필수로 두지 않는다: 결과물은 메모장 파일 또는 VS Code 폴더·GitHub 비공개 저장소', () => {
+  const beginner = (id) => JSON.stringify(v3Sections(lessonOf(id), 'beginner').map((x) => x.section));
+  // 10-1: 결과물을 어디에 두나 표, 공개하지 않아도 끝난다
+  const where = blocksOf(lessonOf('10-1'), 'table').find((t) => t.head[0] === '결과물');
+  assert.ok(where, '10-1: 결과물 표');
+  assert.ok(where.rows.some((r) => /GitHub 비공개 저장소/.test(r[1])), '코드는 GitHub 비공개 저장소');
+  assert.match(beginner('10-1'), /공개\(배포\)하지 않아도 졸업 프로젝트는 끝나요/);
+  assert.match(beginner('10-1'), /5-12/);
+  // 10-4: README에 적고 커밋·push, 공개는 필수가 아니라는 강조
+  assert.match(beginner('10-4'), /README/);
+  assert.match(beginner('10-4'), /push/);
+  assert.ok(blocksOf(lessonOf('10-4'), 'callout').some((c) => c.tone === 'remember' && /필수 단계가 아니에요/.test(c.text)));
+  // 실습·자기 점검에 배포를 넣지 않아요
+  for (const l of CH10) assert.doesNotMatch(JSON.stringify(l.practice), /배포|공개/, `${l.id}: 실습에 공개 단계 없음`);
+  const checklist = blocksOf(lessonOf('10-4'), 'list').find((b) => b.items.every((it) => typeof it === 'string'));
+  assert.ok(checklist.items.every((it) => !/배포|공개/.test(it)), '자기 점검에 공개 없음');
+  for (const id of ['10-1', '10-4']) assert.ok(lessonOf(id).terms.includes('deploy'), id);
 });

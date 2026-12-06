@@ -500,7 +500,7 @@ const chapterText = (n) =>
     .map((f) => bodyText(JSON.parse(read(`content/lessons/${n}/${f}`))))
     .join('\n');
 
-test('5장이 가리키는 다른 장(○장)에는 그 주제가 실제로 있고, Actions는 이름과 쓰임만 소개한다(9장 안내 없음)', () => {
+test('5장이 가리키는 다른 장(○장)에는 그 주제가 실제로 있고, Actions는 이름과 쓰임만 소개한다(9장은 5-9를 가리키기만 함)', () => {
   for (const l of CH5) {
     for (const [, n] of bodyText(l).matchAll(/(\d+)장/g)) {
       const ch = Number(n);
@@ -509,6 +509,11 @@ test('5장이 가리키는 다른 장(○장)에는 그 주제가 실제로 있�
       assert.match(chapterText(ch), CROSS_REF_TOPICS[ch], `${l.id}: ${ch}장에 가리킨 주제가 없어요`);
     }
   }
-  assert.doesNotMatch(chapterText(9), /Actions|액션/, '9장에 Actions가 생기면 이 검사를 다시 봐요');
+  // 9장(2026-12-06 다듬기)은 Actions를 예약·자동 검사가 도는 곳으로 이름만 들고 5-9를 가리켜요. 설정법은 가르치지 않아요.
+  assert.doesNotMatch(chapterText(9), /\.ya?ml|워크플로|cron/i, '9장은 Actions 설정법을 가르치지 않아요');
+  for (const f of readdirSync(new URL('../content/lessons/9/', import.meta.url))) {
+    const text = bodyText(JSON.parse(read(`content/lessons/9/${f}`)));
+    if (/Actions/.test(text)) assert.match(text, /5-9/, `${f}: Actions를 쓰면 5-9를 가리켜요`);
+  }
   for (const id of ['5-8', '5-9']) assert.doesNotMatch(bodyText(lessonOf(id)), /9장/, `${id}: 9장에는 GitHub Actions 내용이 없어요`);
 });
