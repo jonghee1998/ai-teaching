@@ -173,26 +173,30 @@ function assertOrder(html, marks) {
   for (let i = 1; i < at.length; i++) assert.ok(at[i - 1] < at[i], `'${marks[i - 1]}' 다음에 '${marks[i]}'가 와야 해요`);
 }
 
-test('렌더 순서: 알게 되는 것 → 왜 중요한가요 → 소제목 → 자주 하는 실수 → 실습 → 체크', () => {
+test('렌더 순서: 도입 문단 → 목차 → 소제목 → 자주 하는 실수 → 실습 → 체크(이름표 없음)', () => {
   for (const lv of LEVELS) {
     const html = render(goodV3(), lv);
     const secs = v3Sections(goodV3(), lv).map((s) => `id="sec-${s.index}-title"`);
     assertOrder(html, [
-      `id="learn-title">${T3.learn}<`,
-      `id="why-title">${T3.why}<`,
+      'class="v3-lead"',
+      'class="v3-toc"',
       ...secs,
       `id="mistakes-title">${T3.mistakes}<`,
       `id="practice-title">${T3.practice}<`,
       `id="quiz-title">${T3.quiz}<`,
     ]);
+    // '이 레슨에서 알게 되는 것'·'왜 중요한가요' 칸 이름은 화면에 없어요
+    for (const s of [T3.learn, T3.why, 'learn-title', 'why-title']) assert.ok(!html.includes(s), `${lv}: '${s}'가 보임`);
   }
   assert.deepEqual([T3.learn, T3.why, T3.mistakes, T3.practice, T3.quiz], ['이 레슨에서 알게 되는 것', '왜 중요한가요', '자주 하는 실수', '실습', '체크']);
 });
 
-test('렌더 내용: 알게 되는 것은 목록, 실수는 굵은 한 줄 + 설명, 도식은 그 소제목 안, 용어 풀이는 왕초보만', () => {
+test('렌더 내용: 도입 문단 첫 문장 굵게, learn 목록 없음, 실수는 굵은 한 줄 + 설명, 도식은 그 소제목 안, 용어 풀이는 왕초보만', () => {
   const l = goodV3();
   const html = render(l, 'beginner0');
-  assert.match(html, /<ul><li>AI가 내 파일을 보는 방법<\/li>/);
+  const [first] = l.why[0].split(/(?<=[.?!])\s+/);
+  assert.ok(html.includes(`<p class="v3-lead"><strong>${first}</strong> `), html.slice(0, 400));
+  for (const s of l.learn) assert.ok(!html.includes(`<li>${s}</li>`), `learn 목록이 보임: ${s}`);
   assert.match(html, /<li><b>고친 답만 보고 창을 닫아요\.<\/b> 원본에는 아무것도 반영되지 않아요\.<\/li>/);
   // 도식은 소제목 1(올리면 복사본이 가요) 안, 다음 소제목·실수 칸보다 앞
   const d = html.indexOf('data-diagram="sec1"');

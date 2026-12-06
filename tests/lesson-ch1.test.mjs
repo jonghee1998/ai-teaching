@@ -199,7 +199,7 @@ test('1장 네 레슨은 모든 수준에서 형식 3 화면으로 그려지고 
   for (const l of CH1) {
     for (const lv of LEVELS) {
       const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
-      assert.ok(html.includes(`id="learn-title">${T3.learn}<`), `${l.id} ${lv}`);
+      assert.ok(html.includes('class="v3-toc"') && !html.includes(T3.learn) && !html.includes(T3.why), `${l.id} ${lv}`);
       assert.ok(html.includes(`id="mistakes-title">${T3.mistakes}<`), `${l.id} ${lv}`);
       for (const cls of ['class="lede"', 'class="sum"', 'class="note"']) assert.ok(!html.includes(cls), `${l.id} ${lv}: ${cls}`);
       assert.equal(html.includes('v3-terms'), lv === 'beginner0', `${l.id} ${lv}: 용어 풀이는 왕초보만`);

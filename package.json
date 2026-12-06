@@ -14,6 +14,7 @@
     "admin-account": "node --experimental-strip-types scripts/admin-account.mjs",
     "test:build": "node --experimental-strip-types --test tests/build-meta.test.mjs",
     "content:check": "node scripts/content-check.mjs",
+    "content:v3-warnings": "node --experimental-strip-types scripts/lesson-v3-warnings.mjs",
     "pii-scan": "node scripts/orch/pii-scan.mjs",
     "test:db": "node --experimental-strip-types --test --test-concurrency=1 tests/db/*.test.mjs"
   },

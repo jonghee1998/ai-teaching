@@ -23,6 +23,16 @@ export const V3_MAX_CONSECUTIVE_PARAGRAPHS = 2;
 /** 형식 3: 레슨 소제목 본문 전체의 문단 외 요소(list·steps·table·callout·diagram) 하한 */
 export const V3_MIN_NON_PARAGRAPH = 2;
 
+/** 본문 v3(docs/CONTENT_GUIDE.md '본문 v3'): 본문 문단·강조 한 줄·덧붙임의 글자 상한(공백 포함, **굵게** 표시 제외) */
+export const V3_BODY_PARAGRAPH_MAX_CHARS = 120;
+/** 본문 v3: 본문 문단·강조 한 줄·덧붙임의 문장 상한(3문장 이상 금지) */
+export const V3_BODY_PARAGRAPH_MAX_SENTENCES = 2;
+/**
+ * 본문 v3 규칙으로 다시 쓴 레슨. 이 레슨들은 v3BodyWarnings가 오류(lessonStyleProblems)가 되고,
+ * 나머지 형식 3 레슨은 경고로만 보여요(`npm run content:v3-warnings`). 장별 개편 때 id를 더해요.
+ */
+export const V3_BODY_LESSONS: readonly string[] = ['8-1'];
+
 /** 유치한 비유 단어. 비유가 필요하면 어른이 실제로 겪는 상황(회사 공유 폴더, 은행 앱 등)으로 들어요. */
 export const BANNED_METAPHORS: readonly string[] = [
   '서랍장',
@@ -127,7 +137,7 @@ function blockKind(b: unknown): string | null {
 /**
  * 형식 3 본문 구조 검사(줄글만 이어지지 않게):
  * - 소제목마다 이어지는 문단(문자열·p 블록) ≤ V3_MAX_CONSECUTIVE_PARAGRAPHS
- * - 레슨 소제목 본문 전체의 문단 외 요소(list·steps·table·callout·도식) ≥ V3_MIN_NON_PARAGRAPH.
+ * - 레슨 소제목 본문 전체의 문단 외 요소(list·steps·table·callout·pair·flow·도식) ≥ V3_MIN_NON_PARAGRAPH.
  *   소제목 diagram은 자리 블록이 없어도 요소 하나로 세요. 알게 되는 것·자주 하는 실수 목록은 세지 않아요(본문이 아님).
  */
 export function v3StructureProblems(lesson: Obj): string[] {
@@ -150,7 +160,7 @@ export function v3StructureProblems(lesson: Obj): string[] {
     if (isObj(s.diagram) && !blocks.some((b) => blockKind(b) === 'diagram')) extra++;
   });
   if (extra < V3_MIN_NON_PARAGRAPH)
-    out.push(`본문의 문단 외 요소(list·steps·table·callout·도식) ${extra}개(레슨당 최소 ${V3_MIN_NON_PARAGRAPH}개)`);
+    out.push(`본문의 문단 외 요소(list·steps·table·callout·pair·flow·도식) ${extra}개(레슨당 최소 ${V3_MIN_NON_PARAGRAPH}개)`);
   return out;
 }
 
@@ -163,6 +173,33 @@ function sectionProse(s: Obj, i: number): [string, string][] {
     if (isObj(b) && (b.type === 'p' || b.type === 'callout') && typeof b.text === 'string') return [[path, b.text]];
     return [];
   });
+}
+
+/**
+ * 본문 v3 문단 규칙(문단 120자 이하·3문장 이상 금지) 위반 목록. 형식 3이 아니면 빈 배열.
+ * 대상: 소제목 문단(문자열·p)·강조 한 줄(callout)·덧붙임(aside). 도입 문단(why)은 도입 규칙(1~2문단, 문단당 3문장까지)을 따로 받아서 빼요.
+ */
+export function v3BodyWarnings(x: unknown): string[] {
+  if (!isV3Lesson(x)) return [];
+  const lesson = x as Obj;
+  const at = typeof lesson.id === 'string' ? lesson.id : '?';
+  const targets: [string, string][] = [
+    ...(typeof lesson.aside === 'string' ? [['aside', lesson.aside] as [string, string]] : []),
+    ...objs(lesson.sections).flatMap((s, i) => sectionProse(s, i)),
+  ];
+  const out: string[] = [];
+  for (const [path, p] of targets) {
+    const chars = [...p.replace(/\*\*/g, '').trim()].length;
+    if (chars > V3_BODY_PARAGRAPH_MAX_CHARS) out.push(`${path}: ${chars}자(문단당 최대 ${V3_BODY_PARAGRAPH_MAX_CHARS}자)`);
+    const n = splitSentences(p).length;
+    if (n > V3_BODY_PARAGRAPH_MAX_SENTENCES) out.push(`${path}: 문장 ${n}개(본문 v3 문단당 최대 ${V3_BODY_PARAGRAPH_MAX_SENTENCES}개)`);
+  }
+  return out.map((e) => `[${at}] ${e}`);
+}
+
+/** 본문 v3 규칙으로 다시 쓴 레슨인가(V3_BODY_LESSONS) */
+export function isV3BodyLesson(x: unknown): boolean {
+  return isV3Lesson(x) && V3_BODY_LESSONS.includes(String((x as Obj).id));
 }
 
 const strs = (x: unknown): string[] => (Array.isArray(x) ? x.filter((p): p is string => typeof p === 'string') : []);
@@ -180,6 +217,7 @@ function v3VolumeProblems(lesson: Obj): string[] {
   }
   const paragraphs: [string, string][] = [
     ...strs(lesson.why).map((p, i): [string, string] => [`why[${i}]`, p]),
+    ...(typeof lesson.aside === 'string' ? [['aside', lesson.aside] as [string, string]] : []),
     ...sections.flatMap((s, i) => sectionProse(s, i)),
     ...objs(lesson.mistakes).flatMap((m, i): [string, string][] => (typeof m.body === 'string' ? [[`mistakes[${i}].body`, m.body]] : [])),
   ];
@@ -200,6 +238,7 @@ function v3VolumeProblems(lesson: Obj): string[] {
  * 새 형식·형식 3 레슨의 분량·금지 표현 문제 목록(빈 배열 = 통과). 옛 형식이면 검사하지 않고 빈 배열.
  * 새 형식 검사: explain 문단 수·문단당 문장 수, '볼까요?' 수준당 남발.
  * 형식 3 검사: 알게 되는 것 수, 수준마다 보이는 소제목 수, 문단당 문장 수, 소제목 안 연속 문단 ≤ 2·본문 문단 외 요소 ≥ 2, '볼까요?' 남발.
+ *   본문 v3 레슨(V3_BODY_LESSONS)은 본문 문단 120자 이하·2문장까지(v3BodyWarnings)도 오류로 봐요.
  * 둘 다: 이모지, '!' 개수, 금지 비유·칭찬 표현.
  */
 export function lessonStyleProblems(x: unknown): string[] {
@@ -240,5 +279,6 @@ export function lessonStyleProblems(x: unknown): string[] {
   if (bangs.length > EXCLAMATION_MAX)
     out.push(`'!' ${bangs.length}개(최대 ${EXCLAMATION_MAX}개): ${[...new Set(bangs)].join(', ')}`);
 
-  return out.map((e) => `[${at}] ${e}`);
+  // 본문 v3로 다시 쓴 레슨은 문단 120자·3문장 금지도 오류로 봐요(나머지는 v3BodyWarnings 경고)
+  return [...out.map((e) => `[${at}] ${e}`), ...(isV3BodyLesson(x) ? v3BodyWarnings(x) : [])];
 }

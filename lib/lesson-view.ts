@@ -4,6 +4,7 @@
 
 import {
   AI_IDS,
+  blockTexts,
   isPracticeV2,
   LEVELS,
   type AiBlock,
@@ -89,6 +90,60 @@ export function v3Sections(lesson: LessonV3, level: Level): V3SectionView[] {
     out.push({ index, section: rest });
   });
   return out;
+}
+
+// ---------- 형식 3 메타 줄·글자 강조 ----------
+/** 읽는 시간 계산: 분당 글자 수(공백 제외)와 최소 분 */
+export const READ_CHARS_PER_MIN = 500;
+export const READ_MIN_MINUTES = 2;
+
+/** 굵게 표시(**글**)를 지운 글자 */
+export const stripEmphasis = (s: string) => s.replace(/\*\*(.+?)\*\*/g, '$1');
+
+/** 형식 3 본문 글자(읽는 시간 계산용): 도입 문단·부탁 비교·덧붙임·소제목(모든 수준)·용어 풀이·자주 하는 실수. 실습·체크는 빼요. */
+export function v3BodyTexts(lesson: LessonV3): string[] {
+  return [
+    ...lesson.why,
+    ...(lesson.lead_compare?.rows ?? []).flatMap((r) => [r.label, r.note, r.text]),
+    ...(lesson.aside ? [lesson.aside] : []),
+    ...lesson.sections.flatMap((s) => [s.title, ...s.paragraphs.flatMap(blockTexts), ...(s.terms ?? []).flatMap((t) => [t.word, t.plain])]),
+    ...lesson.mistakes.flatMap((m) => [m.title, m.body]),
+  ];
+}
+
+/** 읽는 데 걸리는 분: 본문 글자 수(공백·굵게 표시 제외) ÷ 500을 올림, 최소 2분 */
+export function v3ReadingMinutes(lesson: LessonV3): number {
+  const chars = v3BodyTexts(lesson)
+    .map((t) => stripEmphasis(t).replace(/\s+/g, ''))
+    .join('').length;
+  return Math.max(READ_MIN_MINUTES, Math.ceil(chars / READ_CHARS_PER_MIN));
+}
+
+/** 제목 아래 메타 한 줄: '<장 제목> · 읽는 데 N분 · 실습 있음|없음' */
+export function v3MetaLine(lesson: LessonV3, chapter: string): string {
+  const t = UI_TEXT.lessonV3;
+  return [chapter, t.readMinutes(v3ReadingMinutes(lesson)), lesson.practice ? t.practiceYes : t.practiceNo].join(' · ');
+}
+
+/** 글 한 조각: strong이면 굵게 */
+export type EmphasisPart = { text: string; strong: boolean };
+
+/**
+ * 첫 문장 굵게. 글 안에 **굵게** 표시가 있으면 그 표시만 따라요(첫 문장 자동 굵게는 하지 않아요).
+ * 표시가 없으면 첫 문장('.?!' 뒤 공백까지)을 굵게 해요. 한 문장뿐이면 whole이 true일 때만 전체를 굵게
+ * (문단은 한 문장짜리를 굵게 하지 않아요 — 시안의 비교 뒤 한 줄. 강조 한 줄·덧붙임은 전체를 굵게).
+ */
+export function emphasizeFirst(text: string, whole = false): EmphasisPart[] {
+  if (/\*\*(.+?)\*\*/.test(text)) {
+    const parts: EmphasisPart[] = [];
+    text.split(/\*\*(.+?)\*\*/).forEach((t, i) => {
+      if (t !== '') parts.push({ text: t, strong: i % 2 === 1 });
+    });
+    return parts;
+  }
+  const m = /^([\s\S]*?[.?!])(\s+)(\S[\s\S]*)$/.exec(text);
+  if (m) return [{ text: m[1], strong: true }, { text: `${m[2]}${m[3]}`, strong: false }];
+  return [{ text, strong: whole }];
 }
 
 /** 형식 3 실습을 화면에 넘길 모양으로: 실습 소개·예시 자료·selfCheck 칸은 그리지 않아요(파일에 있어도 지워요). */

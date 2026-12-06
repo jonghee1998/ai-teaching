@@ -13,7 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { LessonV3View } from '../app/learn/[lesson]/LessonV3View.ts';
 import { LEVELS, isLessonV3, validateLesson } from '../lib/curriculum.ts';
 import { glossaryIds } from '../lib/glossary.ts';
-import { lessonStyleProblems, v3StructureProblems } from '../lib/lesson-style.ts';
+import { isV3BodyLesson, lessonStyleProblems, v3BodyWarnings, v3StructureProblems } from '../lib/lesson-style.ts';
 import { v3Sections } from '../lib/lesson-view.ts';
 import { loadIconNames } from './helpers/icons.mjs';
 
@@ -58,8 +58,44 @@ test('8장 장 요약: 로컬과 GitHub에서 실행, 공개는 선택', () => {
   const ch8 = JSON.parse(read('content/curriculum.json')).find((m) => m.id === 8);
   assert.equal(ch8.title, '직접 만들기');
   assert.equal(ch8.summary, '내 첫 웹페이지 만들기: 로컬과 GitHub에서 실행(공개는 선택)');
-  assert.match(lessonOf('8-1').why.join(' '), /GitHub/);
-  assert.match(lessonOf('8-1').why.join(' '), /선택/);
+  // 8-1(본문 v3 본보기): 공개가 선택이라는 안내는 덧붙임(aside) 한 줄
+  assert.match(lessonOf('8-1').aside, /^인터넷 공개는 선택이에요\./);
+});
+
+test('8-1은 본문 v3 본보기: 시안 문장 그대로 도입·부탁 비교·덧붙임·두 칸 비교·흐름', () => {
+  const l = lessonOf('8-1');
+  assert.ok(isV3BodyLesson(l), 'V3_BODY_LESSONS에 8-1');
+  assert.deepEqual(v3BodyWarnings(l), []);
+  assert.deepEqual(l.why, [
+    'AI는 비어 있는 부분을 짐작으로 채워요. 그래서 부탁이 넓을수록 원하지 않은 것이 붙어 나와요. 이 레슨에서는 만들 것을 작게 정해서, 부탁은 짧고 확인은 쉽게 만드는 법을 익혀요.',
+  ]);
+  assert.deepEqual(
+    l.lead_compare.rows.map((r) => [r.label, r.text, r.note, r.tone]),
+    [
+      ['넓은 부탁', '사이트 만들어 줘', '무엇을 넣을지 AI가 정함', 'plain'],
+      ['좁은 부탁', '이번 달 독서 모임 안내 한 장. 날짜, 장소, 읽을 책만 보여 줘.', '결과를 바로 맞춰 볼 수 있음', 'good'],
+    ],
+  );
+  assert.equal(l.aside, '인터넷 공개는 선택이에요. 이 장 마지막에 고르고, 안 해도 끝까지 갈 수 있어요.');
+  assert.deepEqual(
+    v3Sections(l, 'beginner').map(({ section }) => section.title),
+    ['첫 작품은 작을수록 끝까지 가요', '파일 하나로 되는 페이지', '만들기 전에 적어 둘 세 줄'],
+  );
+  assert.deepEqual(l.sections[0].paragraphs, [
+    '화면 하나, 할 일 하나면 충분해요. 독서 모임 사이트를 만들다 가입, 게시판, 투표까지 넣으려 하면 무엇부터 부탁할지 막막해져요.',
+    {
+      type: 'pair',
+      left: { label: '처음 생각', title: '독서 모임 사이트', items: ['회원 가입', '후기 게시판', '날짜 투표'] },
+      right: { label: '줄인 뒤', title: '이번 달 안내 한 장', items: ['날짜', '장소', '이번 달 책'] },
+    },
+    '작게 끝까지 만들어 봐야 이 한 바퀴를 직접 겪어요.',
+    { type: 'flow', steps: ['부탁', '확인', '고치기'] },
+  ]);
+  // 화면: 도입 첫 문장 굵게, 부탁 비교·목차·덧붙임·두 칸 비교·흐름
+  const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: 'beginner' }));
+  assert.match(html, /<strong>AI는 비어 있는 부분을 짐작으로 채워요\.<\/strong>/);
+  for (const cls of ['v3-ask', 'v3-toc', 'v3-aside']) assert.ok(html.includes(cls), cls);
+  assert.match(html, /<strong>화면 하나, 할 일 하나면 충분해요\.<\/strong>/);
 });
 
 test('8장은 줄글만 잇지 않는다: 레슨마다 목록·단계·표·강조 중 두 종류 이상, 비교는 표', () => {

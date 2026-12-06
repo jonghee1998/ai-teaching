@@ -174,14 +174,21 @@ export const UI_TEXT = {
   },
   /** 레슨 형식 3(format 3) 칸 제목. 순서: 알게 되는 것 → 왜 중요한가요 → 소제목 본문 → 자주 하는 실수 → 실습 → 체크 */
   lessonV3: {
+    /** 작성 기준 문서의 칸 이름(learn·why). 화면에는 그리지 않아요(레슨 본문 v3 — 이름표 없는 도입·목차) */
     learn: '이 레슨에서 알게 되는 것',
     why: '왜 중요한가요',
+    /** 제목 아래 메타 한 줄 조각 */
+    readMinutes: (n: number) => `읽는 데 ${n}분`,
+    practiceYes: '실습 있음',
+    practiceNo: '실습 없음',
+    /** 소제목 목차(nav) 이름(스크린 리더) */
+    toc: '이 레슨 목차',
     mistakes: '자주 하는 실수',
     practice: '실습',
     quiz: '체크',
     /** 왕초보용 용어 풀이 한 줄 앞 표시(스크린 리더) */
     termLabel: '용어 풀이',
-    /** 본문 강조 한 줄(callout) 머리말 */
+    /** 본문 강조 한 줄(callout) 종류. 화면에는 머리말 없이 면 색으로만 나누고, 스크린 리더에만 앞말로 읽혀요 */
     callout: { remember: '기억할 것', caution: '주의' },
   },
   account: {
