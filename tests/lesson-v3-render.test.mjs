@@ -249,13 +249,15 @@ test('본문 문단은 첫 문장을 자동으로 굵게, **굵게** 표시가 �
 });
 
 // ---------- 기존 레슨 그대로 ----------
-test('기존 레슨 파일(새 필드 없음)은 그대로 스키마를 통과하고 모든 수준에서 목차와 함께 그려진다', () => {
+// 목차는 그 수준에 보이는 소제목이 2개 이상일 때만 그려요(짧은 기초 레슨은 소제목 1개도 돼요 — 예: 2-4).
+test('기존 레슨 파일(새 필드 없음)은 그대로 스키마를 통과하고 모든 수준에서 그려진다(소제목 2개 이상이면 목차와 함께)', () => {
   const lessons = allLessons().filter(isLessonV3);
   assert.ok(lessons.length >= 50, `${lessons.length}`);
   for (const l of lessons)
     for (const lv of LEVELS) {
       const html = render(l, lv);
-      assert.ok(html.includes('<nav class="v3-toc"'), `${l.id} ${lv}`);
+      const shown = l.sections.filter((s) => !s.levels || s.levels.includes(lv)).length;
+      assert.equal(html.includes('<nav class="v3-toc"'), shown >= 2, `${l.id} ${lv}: 소제목 ${shown}개`);
       assert.ok(html.includes('<p class="v3-lead"><strong>'), `${l.id} ${lv}: 도입 첫 문장 굵게`);
       assert.ok(!html.includes(T3.learn) && !html.includes(T3.why), `${l.id} ${lv}`);
       assert.ok(/^\d+$/.test(String(v3ReadingMinutes(l))) && v3ReadingMinutes(l) >= 2, l.id);
