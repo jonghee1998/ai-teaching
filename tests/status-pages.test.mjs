@@ -106,7 +106,8 @@ test('save-availability는 pg·lib/db를 import하지 않는다(페이지에서 
 test('DB 미연결이면 로그인·가입·복구·내 정보 화면은 세션·폼보다 먼저 준비 중 안내를 돌려준다', () => {
   for (const p of ACCOUNT_PAGES) {
     const src = read(p);
-    const guard = src.indexOf('if (!isSaveAvailable()) return <SaveUnavailable />;');
+    // 로그인 화면은 게스트 버튼용 next를 넘겨요(<SaveUnavailable guestNext={next} />). next는 쿼리만 읽고 세션은 읽지 않아요.
+    const guard = src.search(/if \(!isSaveAvailable\(\)\) return <SaveUnavailable( guestNext=\{next\})? \/>;/);
     assert.ok(guard > 0, `${p}: 준비 중 안내 분기`);
     const body = src.slice(src.indexOf('export default'));
     const guardInBody = body.indexOf('if (!isSaveAvailable())');
