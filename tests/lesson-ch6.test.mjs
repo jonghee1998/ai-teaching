@@ -3,6 +3,8 @@
 // - 채팅 AI가 도구를 쓰는 구조(모델 → 앱 → 도구·외부 서비스)는 6-1에 흐름 도식과 번호 단계로 둬요.
 // - 커넥터·스킬·플러그인의 AI별 이름·위치는 6-2·6-3 실습의 AI별 차이 블록에만, 확실하지 않은 곳은 TODO(확인 필요)로 둬요.
 // - 실습은 선택: 바로 써먹는 6-1~6-4에만 있고, 개념 레슨 6-5(하네스)·6-6(샌드박스)에는 없어요.
+// - 2026-12-06 다듬기(run #189 Step 1): 처음 듣는 사람 기준으로 앞 레슨 번호를 정확히 잇고,
+//   6-2(커넥터·MCP)·6-5(하네스, 7장 코딩 에이전트와 연결)·6-6(샌드박스·승인)은 다시 써서 updates에 major를 더해요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -115,17 +117,21 @@ test('6-2·6-3: 커넥터·스킬·플러그인의 AI별 이름·위치는 실�
   assert.doesNotMatch(p3.prompt, /https?:\/\//);
 });
 
-test('6장 수준별 차이: 소제목 수준마다 2~4개, 왕초보만 용어 풀이, 보통·숙련자만 조금 더 소제목 하나', () => {
+test('6장 수준별 차이: 소제목 수준마다 2~4개, 왕초보만 용어 풀이, 조금 더 소제목은 보통·숙련자만(있으면 하나)', () => {
+  // 2026-12-06 다듬기: 6-2·6-5·6-6은 초보 본문을 소제목 4개로 꼼꼼히 풀어서 '조금 더' 자리가 없어요(수준마다 4개 상한).
+  const WITH_MORE = ['6-1', '6-3', '6-4'];
   for (const l of CH6) {
     const n = Object.fromEntries(LEVELS.map((lv) => [lv, v3Sections(l, lv).length]));
     for (const lv of LEVELS) assert.ok(n[lv] >= 2 && n[lv] <= 4, `${l.id} ${lv}: 소제목 ${n[lv]}개`);
     assert.equal(n.beginner0, n.beginner, l.id);
-    assert.equal(n.intermediate, n.beginner + 1, l.id);
-    assert.equal(n.advanced, n.intermediate, l.id);
     const more = l.sections.filter((s) => s.levels);
-    assert.equal(more.length, 1, `${l.id}: 조금 더 소제목 하나`);
-    assert.deepEqual(more[0].levels, ['intermediate', 'advanced'], l.id);
-    assert.match(more[0].title, /^조금 더: /, l.id);
+    assert.equal(more.length, WITH_MORE.includes(l.id) ? 1 : 0, `${l.id}: 조금 더 소제목 수`);
+    assert.equal(n.intermediate, n.beginner + more.length, l.id);
+    assert.equal(n.advanced, n.intermediate, l.id);
+    for (const m of more) {
+      assert.deepEqual(m.levels, ['intermediate', 'advanced'], l.id);
+      assert.match(m.title, /^조금 더: /, l.id);
+    }
     assert.ok(v3Sections(l, 'beginner0').some((s) => s.section.terms?.length), `${l.id}: 왕초보 용어 풀이 있음`);
     for (const lv of LEVELS) {
       const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
@@ -187,5 +193,124 @@ test('6장은 해요체이고, 지어낸 모델 이름·실데이터를 쓰지 �
     assert.doesNotMatch(text, /(합니다|습니다|입니다|됩니다)[.?]/, `${l.id}: 해요체`);
     assert.doesNotMatch(text, /GPT-\d|Claude \d|Gemini \d|Opus|Sonnet|Haiku|Flash|Pro\b|Plus\b/, `${l.id}: 특정 모델·요금제 이름`);
     assert.doesNotMatch(text, /\d{2,3}-\d{3,4}-\d{4}|@[a-z0-9-]+\.[a-z]|https?:\/\//i, `${l.id}: 연락처·실제 주소`);
+  }
+});
+
+// ---- 2026-12-06 다듬기(처음 듣는 사람 기준) ----
+const bodyText = (l) => JSON.stringify({ ...l, updates: undefined });
+const sectionText = (s) => JSON.stringify(s.paragraphs);
+
+test('6장 학습자 글에는 칸 이름 \'해 보기\'가 없고, 레슨 화면에도 없다', () => {
+  for (const l of CH6) {
+    assert.doesNotMatch(JSON.stringify(l), /해 보기/, l.id);
+    for (const lv of LEVELS) {
+      const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
+      assert.ok(!html.includes('해 보기'), `${l.id} ${lv}`);
+    }
+  }
+});
+
+test('6장이 가리키는 레슨 번호(예: 5-10, 7-4)는 실제로 있는 레슨이고, 1~7장 안이다', () => {
+  for (const l of CH6) {
+    const refs = new Set(bodyText(l).match(/(?<![\d,.-])\d{1,2}-\d{1,2}(?![\d-])/g) ?? []);
+    for (const ref of refs) {
+      const [m] = ref.split('-').map(Number);
+      assert.ok(m >= 1 && m <= 7, `${l.id}: ${ref}`);
+      assert.doesNotThrow(() => read(`content/lessons/${m}/${ref}.json`), `${l.id}: ${ref} 레슨 없음`);
+    }
+  }
+});
+
+test('6-1: 모델과 AI 앱을 나눠 설명하고, AI 앱을 용어사전에 둔다', () => {
+  const l = lessonOf('6-1');
+  const s = l.sections.find((x) => x.diagram);
+  assert.match(sectionText(s), /AI 앱이라고 불러요/);
+  assert.match(sectionText(s), /1-3/);
+  assert.ok(s.terms.some((t) => t.word === 'AI 앱'));
+  assert.ok(l.terms.includes('ai-app'));
+});
+
+test('6-2: 커넥터 → MCP → 권한 → 만든 곳 순서로 개념을 하나씩, 앞 레슨(6-1 도구·5-10 API)에 잇는다', () => {
+  const l = lessonOf('6-2');
+  const titles = l.sections.map((s) => s.title);
+  assert.equal(titles.length, 4);
+  assert.match(titles[0], /커넥터/);
+  assert.match(titles[1], /^MCP/);
+  assert.match(titles[2], /권한/);
+  assert.match(titles[3], /만든 곳/);
+  const first = sectionText(l.sections[0]);
+  for (const ref of ['6-1', '5-10', 'API']) assert.ok(first.includes(ref), `커넥터 소제목: ${ref}`);
+  // 커넥터가 일하는 순서는 번호 단계로, 만나는 곳(설정·대화 중·허락 화면)은 목록으로
+  assert.ok(l.sections[0].paragraphs.some((b) => b.type === 'steps'));
+  const meet = l.sections[0].paragraphs.find((b) => b.type === 'list');
+  assert.deepEqual(meet.items.map((i) => i.head), ['설정 화면', '대화 중 안내', '허락 화면']);
+  // MCP: 없으면/있으면/내가 만나는 곳
+  const mcp = l.sections[1].paragraphs.find((b) => b.type === 'list');
+  assert.deepEqual(mcp.items.map((i) => i.head), ['MCP가 없으면', 'MCP가 있으면', '내가 만나는 곳']);
+  // 메일 속 숨은 문장 + 보내기 권한 위험은 모든 수준에 보이는 주의 한 줄
+  const caution = blocksOf(l, 'callout').filter((c) => c.tone === 'caution');
+  assert.ok(caution.some((c) => /숨겨/.test(c.text) && /보내기 권한/.test(c.text)), '숨은 문장 주의');
+  assert.equal(l.sections.filter((s) => s.levels).length, 0);
+  for (const id of ['api', 'ai-app']) assert.ok(l.terms.includes(id), id);
+});
+
+test('6-5: 하네스를 앞 장 조각(6-1·6-2·6-4)으로 소개하고, 네 부품마다 없으면 생기는 일과 7장에서 만나는 곳을 둔다', () => {
+  const l = lessonOf('6-5');
+  const intro = l.sections[0];
+  const pieces = intro.paragraphs.find((b) => b.type === 'list');
+  for (const ref of ['6-1', '6-2', '6-4']) assert.ok(JSON.stringify(pieces).includes(ref), ref);
+  const table = blocksOf(l, 'table')[0];
+  assert.deepEqual(table.head, ['부품', '하는 일', '없으면', '7장에서 만나는 곳']);
+  for (const r of table.rows) assert.ok(r.every((c) => c.trim()), r[0]);
+  // 7장 코딩 에이전트와 잇기: 규칙 파일(7-4)·권한(7-6)·코딩 에이전트(7-1)·클라우드(7-3)
+  const body = bodyText(l);
+  for (const ref of ['7-1', '7-3', '7-4', '7-6', '코딩 에이전트', '규칙 파일']) assert.ok(body.includes(ref), ref);
+  const last = l.sections.at(-1);
+  assert.match(last.title, /7장/);
+  assert.equal(last.paragraphs.filter((b) => b.type === 'steps').length, 1, '코딩 에이전트를 처음 켤 때 만나는 순서');
+  // 맥락 관리는 2-2 컨텍스트 창에 기대어 설명해요
+  assert.match(body, /2-2에서 본 컨텍스트 창/);
+  for (const id of ['instructions', 'context-management', 'coding-agent', 'rules-file']) assert.ok(l.terms.includes(id), id);
+});
+
+test('6-6: 내 계정으로 일한다 → 승인 요청 읽기 → 다시 묻지 않기 → 샌드박스 순서, 5-4 터미널과 7장에 잇는다', () => {
+  const l = lessonOf('6-6');
+  const titles = l.sections.map((s) => s.title);
+  assert.equal(titles.length, 4);
+  assert.match(titles[0], /내 계정/);
+  assert.match(titles[1], /승인 요청/);
+  assert.match(titles[2], /다시 묻지 않기/);
+  assert.match(titles[3], /샌드박스/);
+  const body = bodyText(l);
+  for (const ref of ['5-4', '6-5', '7-3', '코딩 에이전트']) assert.ok(body.includes(ref), ref);
+  // 샌드박스가 없으면 생기는 일과, 샌드박스가 못 막는 것(주의)
+  const sandbox = sectionText(l.sections[3]);
+  assert.match(sandbox, /샌드박스가 없으면/);
+  assert.ok(l.sections[3].paragraphs.some((b) => b.type === 'callout' && b.tone === 'caution'));
+  assert.equal(l.sections.filter((s) => s.levels).length, 0);
+});
+
+test('6장 새 용어(AI 앱·지시문·맥락 관리·실행 파일·자동 명령)는 6모듈 용어사전에 있고, 쓰는 레슨 terms에 있다', () => {
+  const need = { 'ai-app': ['6-1', '6-2', '6-5'], instructions: ['6-5'], 'context-management': ['6-5'], executable: ['6-3'], hook: ['6-3'] };
+  for (const [id, lessons] of Object.entries(need)) {
+    const g = GLOSSARY.find((t) => t.id === id);
+    assert.ok(g, id);
+    assert.equal(g.module, 6, id);
+    for (const lid of lessons) assert.ok(lessonOf(lid).terms.includes(id), `${lid}: ${id}`);
+  }
+});
+
+test('6장 updates(2026-12-06): 다시 쓴 6-2·6-5·6-6은 major+summary(진도 유지), 조금 고친 6-1·6-3·6-4는 minor', () => {
+  for (const id of ['6-2', '6-5', '6-6']) {
+    const last = lessonOf(id).updates.at(-1);
+    assert.equal(last.date, '2026-12-06', id);
+    assert.equal(last.level, 'major', id);
+    assert.ok(last.summary.length >= 1 && last.summary.length <= 3, id);
+    assert.ok(last.summary.some((s) => s.includes('끝낸 진도는 그대로예요')), id);
+  }
+  for (const id of ['6-1', '6-3', '6-4']) {
+    const last = lessonOf(id).updates.at(-1);
+    assert.deepEqual([last.date, last.level], ['2026-12-06', 'minor'], id);
+    assert.equal(last.summary, undefined, id);
   }
 });
