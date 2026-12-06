@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { formatAiQuery, parseAiQuery, parseLevel } from '../lib/lesson-view.ts';
-import { toggleAi, plansFor, aiHasUnverifiedPlan, planDisplayLabel, surveyProfile, surveyHref, FIRST_LESSON_ID } from '../lib/survey.ts';
+import { toggleAi, plansFor, aiHasUnverifiedPlan, planDisplayLabel, surveyProfile, surveyHref, surveyDoneHref, FIRST_LESSON_ID } from '../lib/survey.ts';
 import { firstLessonByModule, plainText } from '../lib/home.ts';
 
 const root = new URL('../content/', import.meta.url);
@@ -95,9 +95,9 @@ test('surveyHref: /learn/1-1 주소, ai 값은 formatAiQuery 결과이고 다시
   assert.equal(none.searchParams.get('ai'), 'none');
 });
 
-test('설문 완료 주소는 surveyHref로만 만든다(문자열 직접 조합 없음)', () => {
+test('설문 완료 주소는 surveyDoneHref로만 만든다(문자열 직접 조합 없음)', () => {
   const src = readFileSync(new URL('../app/start/StartSurvey.tsx', import.meta.url), 'utf8');
-  assert.match(src, /surveyHref\(/);
+  assert.match(src, /surveyDoneHref\(level, profile, next\)/);
   assert.ok(!/['"`]\/learn\//.test(src), 'StartSurvey.tsx에 /learn/ 주소를 직접 쓰지 않아요');
   const lib = readFileSync(new URL('../lib/survey.ts', import.meta.url), 'utf8');
   assert.match(lib, /formatAiQuery\(profile\)/);
@@ -124,4 +124,30 @@ test('firstLessonByModule: 모듈마다 숫자 순서로 첫 레슨', () => {
 
 test('plainText: ** 굵게 표시를 뺀다', () => {
   assert.equal(plainText('도구 사용, **플러그인** 설치'), '도구 사용, 플러그인 설치');
+});
+
+test('surveyDoneHref: next가 없거나 /·/start·위험한 값이면 surveyHref, /learn/은 level·ai 덮어씀, 그 밖은 그대로', () => {
+  const profile = { ais: [{ ai: 'chatgpt', plan: 'free' }] };
+  const base = surveyHref('beginner', profile);
+  for (const v of [undefined, null, '', '/', '/start', '/start?next=%2Fglossary', '//evil', 'https://evil.example']) {
+    assert.equal(surveyDoneHref('beginner', profile, v), base, String(v));
+  }
+  const a = new URL(surveyDoneHref('beginner', profile, '/learn/x'), 'http://localhost');
+  assert.equal(a.pathname, '/learn/x');
+  assert.equal(a.searchParams.get('level'), 'beginner');
+  assert.equal(a.searchParams.get('ai'), formatAiQuery(profile));
+  const b = new URL(surveyDoneHref('beginner', profile, '/learn/x?level=advanced&tab=1'), 'http://localhost');
+  assert.equal(b.searchParams.getAll('level').join(), 'beginner', '설문 값으로 덮어씀');
+  assert.equal(b.searchParams.get('tab'), '1');
+  assert.equal(surveyDoneHref('beginner', profile, '/glossary'), '/glossary');
+  assert.equal(surveyDoneHref('beginner', profile, '/progress'), '/progress');
+});
+
+test('/start는 정적 그대로, next는 StartSurvey가 브라우저에서 읽음', () => {
+  const page = readFileSync(new URL('../app/start/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /쿼리를 읽지 않아요/);
+  assert.doesNotMatch(page, /searchParams/);
+  const src = readFileSync(new URL('../app/start/StartSurvey.tsx', import.meta.url), 'utf8');
+  assert.match(src, /window\.location\.search/);
+  assert.doesNotMatch(src, /useSearchParams/);
 });

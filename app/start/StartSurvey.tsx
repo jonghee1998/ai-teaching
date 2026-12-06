@@ -1,21 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import type { AiId, Level, RealAiId } from '../../lib/curriculum';
 import { emptyPicks, surveyLevel, type DiagnosisItem } from '../../lib/diagnosis';
 import { AI_OPTIONS, LEVEL_OPTIONS, UNSURE_LEVEL } from '../../lib/lesson-view';
 import { saveSurveyProfile, surveyLearnerProfile } from '../../lib/learner-actions';
 import type { Providers } from '../../lib/providers';
-import { aiHasUnverifiedPlan, planDisplayLabel, plansFor, surveyHref, surveyProfile, toggleAi } from '../../lib/survey';
+import { aiHasUnverifiedPlan, planDisplayLabel, plansFor, surveyDoneHref, surveyProfile, toggleAi } from '../../lib/survey';
 import { UI_TEXT } from '../../lib/ui-text';
 import { PlanDesc, planDescId } from '../../components/PlanDesc';
 import { DiagnosisPanel } from './DiagnosisPanel';
 
 // 첫 설문: ① 내 수준 ② 쓰는 AI(여러 개, 안 써봄은 단독) ③ 고른 AI마다 요금제.
-// 완료 주소는 surveyHref(→ formatAiQuery)로 만들어요(공유 링크용 쿼리는 그대로).
+// 완료 주소는 surveyDoneHref(→ surveyHref·formatAiQuery)로 만들어요(공유 링크용 쿼리는 그대로).
+// ?next=(가입 직후 원래 가려던 곳)는 정적 페이지라 마운트 뒤 브라우저 주소에서 읽어요(Next 검색 매개변수 훅은 안 써요 — 정적 렌더에 Suspense 경계를 새로 만들지 않으려고).
 // '이대로 시작해요'를 누르면 결과를 저장하고(로그인 상태면 계정 — 세션 티켓을 붙여서, 아니면 이 브라우저)
-// 첫 레슨(1-1)으로 이동해요.
+// 첫 레슨(1-1)으로 이동해요(?next=가 있으면 그곳으로).
 // '잘 모르겠어요'를 고르면 수준 진단 5문제(DiagnosisPanel)가 열리고, 추천을 보고 확정한 수준이 설문의 수준이 돼요(확정 전엔 시작 못 함). 저장 결과가 정해진 뒤에 이동해요(실패해도 이동, 주소의 쿼리로 레슨은 맞게 보여요).
 
 type LevelChoice = Level | 'unsure';
@@ -30,10 +31,14 @@ export function StartSurvey({ providers, diagnosis }: { providers: Providers; di
   // 수준 진단: 고른 답과 확정한 수준(다른 수준을 골랐다가 돌아와도 남아요)
   const [diagPicks, setDiagPicks] = useState<(number | null)[]>(() => emptyPicks(diagnosis.length));
   const [diagLevel, setDiagLevel] = useState<Level | null>(null);
+  const [next, setNext] = useState<string | null>(null);
+  useEffect(() => {
+    setNext(new URLSearchParams(window.location.search).get('next'));
+  }, []);
 
   const level: Level | null = surveyLevel(levelChoice, diagLevel);
   const profile = surveyProfile(ais, plans, providers);
-  const href = level && profile ? surveyHref(level, profile) : null;
+  const href = level && profile ? surveyDoneHref(level, profile, next) : null;
   const realAis = ais.filter((a): a is RealAiId => a !== 'none');
 
   function start(e: MouseEvent<HTMLAnchorElement>) {

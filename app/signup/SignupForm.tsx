@@ -6,6 +6,7 @@ import { AccountField } from '../../components/AccountField';
 import { RecoveryCodePanel } from '../../components/RecoveryCodePanel';
 import {
   acknowledge,
+  afterSignupTarget,
   checkSignup,
   formErrorMessage,
   initialFlow,
@@ -21,7 +22,7 @@ import { withNext } from '../../lib/safe-next';
 import { UI_TEXT } from '../../lib/ui-text';
 
 // 가입 화면: 이름·아이디·비밀번호·확인·동의 → POST /api/auth/signup →
-// 복구 코드를 크게 한 번 보여 주고 '확인했어요'를 누른 뒤에만 next로 이동해요.
+// 복구 코드를 크게 한 번 보여 주고 '확인했어요'를 누른 뒤에만 첫 설문(/start, next는 설문 뒤 갈 곳으로 넘김)으로 이동해요.
 
 export function SignupForm({ next }: { next: string }) {
   const t = UI_TEXT.account;
@@ -67,7 +68,7 @@ export function SignupForm({ next }: { next: string }) {
       if (res.status === 201) {
         importing.current = finishAuth(res.body);
         setValues((v) => ({ ...v, password: '', passwordConfirm: '' }));
-        setFlow((f) => onSuccess(f, res.body?.recoveryCode, next));
+        setFlow((f) => onSuccess(f, res.body?.recoveryCode, afterSignupTarget(next)));
         return;
       }
       setFormError(formErrorMessage(res.status, res.body));

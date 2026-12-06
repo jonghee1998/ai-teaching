@@ -7,6 +7,7 @@ import {
   SIGNUP_CHECK_TEXT,
   accountLinkView,
   acknowledge,
+  afterSignupTarget,
   checkSignup,
   formErrorMessage,
   initialFlow,
@@ -139,4 +140,16 @@ test('접근성: 입력 칸은 라벨·오류를 연결하고 오류 문구는 �
     assert.match(read(f), /role="alert"/, f);
   }
   assert.match(read('app/signup/SignupForm.tsx'), /<label htmlFor="signup-agree">[\s\S]*href="\/terms"[\s\S]*href="\/privacy"/);
+});
+
+test('afterSignupTarget: 가입 뒤엔 첫 설문으로, 원래 가려던 곳은 next로 넘김', () => {
+  assert.equal(afterSignupTarget('/learn/x'), '/start?next=%2Flearn%2Fx');
+  for (const v of [undefined, '', '/', '/start', '/start?x=1', '//evil', 'https://evil.example']) {
+    assert.equal(afterSignupTarget(v), '/start', String(v));
+  }
+});
+
+test('SignupForm은 afterSignupTarget(next)로, LoginForm·RecoverForm은 그대로', () => {
+  assert.match(read('app/signup/SignupForm.tsx'), /onSuccess\(f, res\.body\?\.recoveryCode, afterSignupTarget\(next\)\)/);
+  for (const f of ['app/login/LoginForm.tsx', 'app/recover/RecoverForm.tsx']) assert.doesNotMatch(read(f), /afterSignupTarget/, f);
 });
