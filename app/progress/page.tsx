@@ -1,17 +1,18 @@
 import type { Metadata } from 'next';
 import { HomeStart, ModuleCount } from '../../components/HomeProgress';
 import { Icon } from '../../components/Icon';
+import { ModuleIntroView } from '../../components/ModuleIntroView';
 import { ModuleToc } from '../../components/ModuleToc';
 import { PageFrame } from '../../components/PageFrame';
 import { ProgressLoginNote } from '../../components/ProgressLoginNote';
-import { firstLessonByModule } from '../../lib/home';
+import { firstLessonByModule, moduleStats } from '../../lib/home';
 import { loadLessons, loadModules } from '../../lib/lesson-files';
 import { UI_TEXT, chapterLabel } from '../../lib/ui-text';
 
 // 내 진도(정적, 로그인 여부와 관계없이 열려요): 홈의 진도 부품(HomeStart·ModuleCount)을 그대로 써요.
 // 둘 다 브라우저 저장값('ait:')이나 로그인 뒤 /api/me/*를 클라이언트에서 읽어요 — 서버 세션을 읽지 않아 정적 생성이 그대로예요.
 // - '이어서 하기'(저장값이 없으면 '시작하기')
-// - 장마다 막대와 'n/전체'
+// - 장마다 promise 한 문장, '레슨 N개 · 약 M분', 막대와 'n/전체'(ModuleIntroView — 홈과 같은 장 소개)
 // - 로그인하지 않았으면 '로그인하면 다른 기기에서도 이어서 볼 수 있어요' 한 줄과 로그인 링크(ProgressLoginNote)
 // 검색 로봇은 들어가지 않아요(robots noindex + robots.txt Disallow).
 export const dynamic = 'force-static';
@@ -29,6 +30,7 @@ export default function ProgressPage() {
   const lessonIds = lessons.map((l) => l.id);
   const titles = Object.fromEntries(lessons.map((l) => [l.id, l.title]));
   const first = firstLessonByModule(lessonIds);
+  const stats = moduleStats(lessons);
   return (
     <PageFrame
       tab="progress"
@@ -58,10 +60,9 @@ export default function ProgressPage() {
             return (
               <li key={m.id} className={has ? 'open' : undefined}>
                 <b className="num">{chapterLabel(m.id)}</b>
-                <div className="what">
-                  <h3>{m.title}</h3>
+                <ModuleIntroView module={m} stats={stats.get(m.id)}>
                   {has ? <ModuleCount module={m.id} lessonIds={lessonIds} /> : null}
-                </div>
+                </ModuleIntroView>
                 {has ? null : <span className="soon">{UI_TEXT.home.soon}</span>}
               </li>
             );

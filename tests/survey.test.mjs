@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { formatAiQuery, parseAiQuery, parseLevel } from '../lib/lesson-view.ts';
 import { toggleAi, plansFor, aiHasUnverifiedPlan, planDisplayLabel, surveyProfile, surveyHref, surveyDoneHref, FIRST_LESSON_ID } from '../lib/survey.ts';
-import { firstLessonByModule, plainText } from '../lib/home.ts';
+import { firstLessonByModule } from '../lib/home.ts';
 
 const root = new URL('../content/', import.meta.url);
 const PROVIDERS = JSON.parse(readFileSync(new URL('providers.json', root), 'utf8'));
@@ -120,10 +120,6 @@ test('firstLessonByModule: 모듈마다 숫자 순서로 첫 레슨', () => {
   for (const n of [1, 2, 3]) assert.ok(mods.includes(n), `모듈 ${n} 첫 레슨 없음`);
   for (const n of mods) assert.ok(n >= 1 && n <= 10, `모듈 번호 ${n}`);
   assert.equal(real.get(1), FIRST_LESSON_ID);
-});
-
-test('plainText: ** 굵게 표시를 뺀다', () => {
-  assert.equal(plainText('도구 사용, **플러그인** 설치'), '도구 사용, 플러그인 설치');
 });
 
 test('surveyDoneHref: next가 없거나 /·/start·위험한 값이면 surveyHref, /learn/은 level·ai 덮어씀, 그 밖은 그대로', () => {

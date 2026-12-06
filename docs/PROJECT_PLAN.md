@@ -76,7 +76,7 @@
 - 옛 형식·새 형식(`format: 2`) 레슨은 3줄 요약 → 도식 → 설명·알아두기 → 내 AI로 실습 → 확인 문제 순서로 그대로 보인다(개편 때 형식 3으로 옮김).
 
 ### 레슨 파일 형식과 위치
-- 모듈 목록: `content/curriculum.json` (위 커리큘럼 표와 같은 10개 모듈, `id`·`title`·`summary`). 표와 파일이 같은지는 `tests/curriculum.test.mjs`가 확인한다.
+- 모듈 목록: `content/curriculum.json` (위 커리큘럼 표와 같은 10개 모듈, `id`·`title`·`summary`·`promise`). 표와 파일이 같은지는 `tests/curriculum.test.mjs`가 확인한다. `summary`(표의 핵심 내용)는 데이터·문서용이고, 홈·내 진도 화면에는 `promise`('이 장을 마치면 할 수 있는 것' 해요체 한 문장)와 '레슨 N개 · 약 M분'을 보여 준다.
 - 레슨: `content/lessons/<모듈>/<id>.json` (JSON, 예 `content/lessons/1/1-1.json`). 필드 설명·규칙은 [docs/LESSON_FORMAT.md](LESSON_FORMAT.md).
 - 검사: `lib/curriculum.ts`의 `validateLesson`(레슨)·`validateCurriculum`(모듈 목록). 도식 아이콘 이름이 실제 Phosphor 아이콘인지는 `npm test`(CI)에서 확인한다.
 - 옛 형식 레슨(1~10장을 모두 형식 3으로 옮겨 지금 실제 레슨은 없음, 검사는 픽스처로)은 도식(`diagram`)과 네 AI(ChatGPT·Claude·Gemini·안 써봄)의 실습 안내(`steps`)·복붙 프롬프트(`prompt`)를 모두 가진다.

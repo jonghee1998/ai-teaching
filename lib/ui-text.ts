@@ -281,6 +281,8 @@ export const UI_TEXT = {
     seenSuffix: '봤어요',
     modulesTitle: '배울 순서',
     modulesLede: '1장부터 차례로 읽으면 돼요. 앞 장을 알면 다음 장이 쉬워져요.',
+    /** 장 소개 아래 작은 회색 한 줄: 레슨 수와 읽는 시간 합(형식 3 메타의 합) */
+    moduleMeta: (lessons: number, minutes: number) => `레슨 ${lessons}개 · 약 ${minutes}분`,
     /** 장 레슨 목록 펼치기 단추를 펼친 뒤의 글자(접기 전에는 moreLessonsText) */
     collapseLessons: '접기',
     /** 레슨 줄 화면 읽기 프로그램용 덧말: 본 레슨·이어서 할 레슨 */

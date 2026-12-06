@@ -3,7 +3,7 @@
 레슨 내용 기준(장면으로 시작, 흔한 오해, 뻔한 퀴즈 금지)은 [CONTENT_GUIDE.md](CONTENT_GUIDE.md)를 따른다. 이 문서는 **파일 모양**과 **검사 규칙**만 다룬다. 타입과 검사기는 `lib/curriculum.ts`.
 
 ## 파일 위치
-- 모듈 목록: `content/curriculum.json` — `{ id, title, summary }` 10개(id 1~10 연속). `docs/PROJECT_PLAN.md` 커리큘럼 표와 같아야 한다(`validateCurriculum` + `tests/curriculum.test.mjs`).
+- 모듈 목록: `content/curriculum.json` — `{ id, title, summary, promise }` 10개(id 1~10 연속). `summary`(주제 목록)는 `docs/PROJECT_PLAN.md` 커리큘럼 표와 같아야 하고 화면에는 보이지 않는다. `promise`는 '이 장을 마치면 할 수 있는 것' 해요체 한 문장(40자 안팎, 20~60자, 쉼표 2개 이하, `…요.`로 끝, 굵게 표시 없음)으로, 홈 '배울 순서'·내 진도 '장별 진도'에 장 제목 아래 보이고 그 아래 작은 회색 한 줄 '레슨 N개 · 약 M분'(M은 형식 3 메타 '읽는 데 N분'의 합, `moduleStats`)이 붙는다(`components/ModuleIntroView.ts`). 검사는 `validateCurriculum`·`promiseErrors` + `tests/curriculum.test.mjs`·`tests/home-modules.test.mjs`.
 - 레슨: `content/lessons/<모듈>/<id>.json` — 예 `content/lessons/1/1-1.json`. 파일 하나에 레슨 하나.
 
 ## 형식 3 (`format: 3`) — 새로 쓰는 레슨의 기준
