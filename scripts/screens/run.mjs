@@ -8,6 +8,8 @@
 // /layout-boom = app/global-error). 두·세 번째 서버는 spawn env로 최소 값만 넘기고(isolatedServerEnv), 끝나면 셋 다 꺼요.
 //       + 위쪽 바 8장(header-<크기>-<상태>.png: 비로그인·로그인 일반·로그인 관리자·'내 AI' 두 개 × 두 크기, 넘침 검사 포함).
 //       위쪽 바에는 '내 AI' 알약·'바꾸기'가 없어요 — 고른 AI는 레슨 실습 칸 위 한 줄('지금 ○○ 기준이에요 · 바꾸기'), 둘 이상이면 AI 고르기 탭으로 확인해요.
+// 위 장수는 전체(full) 검사 기준이에요. 첫 줄에 범위('[screens] 범위: full|scoped|none — 이유')를 찍고(scope.mjs),
+// scoped면 바뀐 화면의 묶음만, none이면 서버 없이 끝내요(종료 코드 0). 기대 장수는 expectedShotCounts로 계산해요.
 // 검사가 하나라도 어긋나면 종료 코드 1.
 
 import { spawn } from 'node:child_process';
@@ -73,6 +75,7 @@ import {
   headingProblems,
   kb,
 } from './a11y.mjs';
+import { expectedShotCounts, resolveScope, scopeLine, selectChecks } from './scope.mjs';
 import { gzipSync } from 'node:zlib';
 import { STATUS_TEXT } from '../../lib/status-text.ts';
 import { ENTRY_GATE_ATTR, ENTRY_PASS_KEY } from '../../lib/entry-gate.ts';
@@ -82,6 +85,8 @@ const ROOT = process.cwd();
 const QUALITY_ONLY = process.argv.includes('--quality');
 const OUT = resolve(ROOT, process.env.SCREENS_DIR || '.screens');
 const WAIT_MS = 15000;
+// 돌릴 검사(scope.mjs selectChecks 결과). main 시작에서 범위대로 정해요 — 기본은 전체.
+let SELECTION = selectChecks({ mode: 'full' });
 
 const failures = [];
 const ok = (msg) => console.log(`  ✓ ${msg}`);
@@ -1670,8 +1675,8 @@ async function checkSaveUnavailableGuest(browser, base, size) {
 // 페이지마다 lang·제목 순서·그림 대체 텍스트·컨트롤 이름·글자 대비를 재고, Tab으로 옮겨 다니며 포커스 표시를 봐요.
 // 새 페이지(깨끗한 상태)로 열어 다른 검사와 섞이지 않게 해요. 캡처는 하지 않아요.
 async function checkA11y(context, base, size) {
-  const paths = [...PAGES.map((p) => p.path), ...A11Y_EXTRA_PAGES];
-  for (const path of paths) {
+  // full이면 PAGES + A11Y_EXTRA_PAGES 전부, scoped면 고른 경로만(SELECTION.a11yPaths)
+  for (const path of SELECTION.a11yPaths) {
     const label = `${size.name} ${path} (접근성)`;
     console.log(`\n${label}`);
     const page = await context.newPage();
@@ -1711,7 +1716,7 @@ async function checkA11y(context, base, size) {
 // 첫 화면 요청 수: 크기마다 새 컨텍스트(캐시 없음)로 PAGES를 열고 networkidle까지 요청을 세요.
 async function checkFirstLoad(browser, base, size) {
   const rows = [];
-  for (const p of PAGES) {
+  for (const p of SELECTION.pages) {
     const context = await newPassContext(browser, { viewport: { width: size.width, height: size.height }, isMobile: size.name === 'mobile', hasTouch: size.name === 'mobile' });
     const page = await context.newPage();
     let count = 0;
@@ -1733,7 +1738,7 @@ async function checkLessonHtml(base) {
   let maxRaw = { id: '', bytes: 0 };
   let maxGz = { id: '', bytes: 0 };
   let over = 0;
-  const lessons = allLessons();
+  const lessons = selectedLessons();
   for (const l of lessons) {
     const res = await fetch(`${base}/learn/${l.id}`, { headers: { 'accept-encoding': 'identity' } });
     const body = Buffer.from(await res.arrayBuffer());
@@ -1760,7 +1765,13 @@ function allLessons() {
   return out;
 }
 
-// 모든 레슨(content/lessons에서 읽음) x 수준 x AI 쿼리를 열어 실습 블록(수·제목·via·안내)과 TODO 없음을 검사해요. 스크린샷은 찍지 않아요.
+/** 범위에서 고른 레슨(SELECTION.lessons가 null이면 전부) */
+function selectedLessons() {
+  const ids = SELECTION.lessons;
+  return ids === null ? allLessons() : allLessons().filter((l) => ids.includes(l.id));
+}
+
+// 모든 레슨(content/lessons에서 읽음, scoped면 고른 레슨만) x 수준 x AI 쿼리를 열어 실습 블록(수·제목·via·안내)과 TODO 없음을 검사해요. 스크린샷은 찍지 않아요.
 async function checkAllLessons(page, base, sizeName) {
   const providers = JSON.parse(readFileSync(join(ROOT, 'content/providers.json'), 'utf8'));
   const queries = ['chatgpt:free,claude:free,gemini:free', 'none'];
@@ -1770,7 +1781,7 @@ async function checkAllLessons(page, base, sizeName) {
     bad++;
     fail(msg);
   };
-  for (const lesson of allLessons()) {
+  for (const lesson of selectedLessons()) {
     const ledes = levelSignals(lesson);
     for (const lv of LEVEL_KEYS) {
       for (const q of queries) {
@@ -1836,6 +1847,19 @@ async function checkAllLessons(page, base, sizeName) {
 }
 
 async function main() {
+  // 범위 먼저(서버를 띄우기 전): 스텝 PR은 바뀐 화면만, main으로 가는 PR·SCREENS_FULL=1·scripts/screens 변경은 전체.
+  const scope = resolveScope();
+  console.log(scopeLine(scope));
+  if (scope.mode === 'none') {
+    console.log('[screens] 찍을 화면 없음');
+    return;
+  }
+  SELECTION = selectChecks(scope);
+  const on = SELECTION.bundles;
+  if (scope.mode === 'scoped') {
+    const offs = Object.keys(on).filter((k) => !on[k]);
+    console.log(`[screens] 고른 화면 ${SELECTION.pages.map((p) => p.slug).join(', ') || '없음'} · 접근성 ${SELECTION.a11yPaths.length}곳 · 꺼진 묶음 ${offs.join(', ') || '없음'}`);
+  }
   if (!existsSync(join(ROOT, '.next', 'BUILD_ID'))) {
     console.error('빌드 결과(.next)가 없어요. 먼저 npm run build를 실행해요.');
     process.exitCode = 1;
@@ -1863,11 +1887,15 @@ async function main() {
   try {
     await waitReady(base, server);
     browser = await chromium.launch();
-    console.log('\n레슨 HTML 크기');
-    await checkLessonHtml(base);
+    if (on.lessonHtml) {
+      console.log('\n레슨 HTML 크기');
+      await checkLessonHtml(base);
+    }
     for (const size of SIZES) {
-      console.log(`\n${size.name} 첫 화면 요청 수`);
-      await checkFirstLoad(browser, base, size);
+      if (on.firstLoad) {
+        console.log(`\n${size.name} 첫 화면 요청 수`);
+        await checkFirstLoad(browser, base, size);
+      }
       const a11yContext = await newPassContext(browser, {
         viewport: { width: size.width, height: size.height },
         isMobile: size.name === 'mobile',
@@ -1891,7 +1919,8 @@ async function main() {
       page.on('pageerror', (err) => consoleErrors.push(`pageerror: ${err?.message ?? err}`));
       console.log(`\n${size.name} 넘침 판정 시험`);
       await probeOverflowCheck(page, size);
-      for (const p of PAGES) {
+      // full이면 PAGES 전부, scoped면 고른 항목만(항목별 검사는 같아요)
+      for (const p of SELECTION.pages) {
         const label = `${size.name} ${p.path}`;
         console.log(`\n${label}`);
         consoleErrors = [];
@@ -1924,50 +1953,58 @@ async function main() {
         if (p.slug === 'start') await checkStartDiagnosis(context, base, size, diagShots);
         check(consoleErrors.length === 0, `${label}: 콘솔 오류 없음${consoleErrors.length ? ` (${consoleErrors.slice(0, 3).join(' | ')})` : ''}`);
       }
-      await checkLongName(context, base, size);
-      await checkSheetFlow(context, base, size, sheetShots);
-      await checkHomeFlows(browser, base, size, homeShots);
-      await checkUpdateFlows(browser, base, size, updateShots);
-      await checkLoginRedirects(context, base, size);
-      await checkEntryGate(browser, base, size);
-      await checkFeedbackEntries(browser, base, size, feedbackShotFiles);
-      await checkHeaderStates(browser, base, size, headerShots);
-      console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
-      await checkAllLessons(page, base, size.name);
+      if (on.longName) await checkLongName(context, base, size);
+      if (on.sheet) await checkSheetFlow(context, base, size, sheetShots);
+      if (on.homeFlows) await checkHomeFlows(browser, base, size, homeShots);
+      if (on.updateFlows) await checkUpdateFlows(browser, base, size, updateShots);
+      if (on.loginRedirects) await checkLoginRedirects(context, base, size);
+      if (on.entryGate) await checkEntryGate(browser, base, size);
+      if (on.feedback) await checkFeedbackEntries(browser, base, size, feedbackShotFiles);
+      if (on.headerStates) await checkHeaderStates(browser, base, size, headerShots);
+      if (on.allLessons) {
+        console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
+        await checkAllLessons(page, base, size.name);
+      }
       await context.close();
     }
     if (!QUALITY_ONLY) {
       const bases = { main: base, saveUnavailable: null, error: null };
-      // (b) 저장 준비 중: 같은 빌드를 DATABASE_URL 빈 값(최소 env)으로 다른 포트에 띄워요.
-      console.log('\n저장 준비 중 서버(DATABASE_URL 빈 값) 시작');
-      try {
-        const port2 = await freePort();
-        const saveServer = startIsolatedServer(port2, null, 'next:save');
-        servers.push(saveServer);
-        await waitReady(`http://127.0.0.1:${port2}`, saveServer);
-        bases.saveUnavailable = `http://127.0.0.1:${port2}`;
-      } catch (err) {
-        fail(`저장 준비 중 서버: 시작 실패 (${err?.message ?? err})`);
-      }
-      // (c) 오류 화면: 별도 프로젝트 scripts/screens/error-fixture를 빌드해 띄워요(루트 app/ 아래에 경로를 만들지 않아요).
-      console.log('\n오류 화면 fixture 빌드');
-      const built = await buildErrorFixture();
-      const builtOk = built.code === 0 && !PRERENDER_ERROR.test(built.out);
-      check(builtOk, `오류 화면 fixture: next build가 사전 렌더링 오류 없이 끝남 (종료 코드 ${built.code})`);
-      if (builtOk) {
+      // 두 번째 서버는 저장 준비 중 게스트 검사(/login 고를 때)·본문 의견 버튼(full)에만 써요.
+      if (on.saveUnavailable || on.inlineFeedback) {
+        // (b) 저장 준비 중: 같은 빌드를 DATABASE_URL 빈 값(최소 env)으로 다른 포트에 띄워요.
+        console.log('\n저장 준비 중 서버(DATABASE_URL 빈 값) 시작');
         try {
-          const port3 = await freePort();
-          const fixtureServer = startIsolatedServer(port3, ERROR_FIXTURE, 'next:fixture');
-          servers.push(fixtureServer);
-          // fixture에는 '/' 페이지가 없어요 — 정상으로 사전 렌더링되는 /boom으로 준비를 확인해요.
-          await waitReady(`http://127.0.0.1:${port3}`, fixtureServer, 60000, '/boom');
-          bases.error = `http://127.0.0.1:${port3}`;
+          const port2 = await freePort();
+          const saveServer = startIsolatedServer(port2, null, 'next:save');
+          servers.push(saveServer);
+          await waitReady(`http://127.0.0.1:${port2}`, saveServer);
+          bases.saveUnavailable = `http://127.0.0.1:${port2}`;
         } catch (err) {
-          fail(`오류 화면 fixture 서버: 시작 실패 (${err?.message ?? err})`);
+          fail(`저장 준비 중 서버: 시작 실패 (${err?.message ?? err})`);
         }
       }
-      for (const size of SIZES) await checkInlineFeedback(browser, size, bases, inlineShots);
-      for (const size of SIZES) await checkSaveUnavailableGuest(browser, bases.saveUnavailable, size);
+      // 세 번째 서버(fixture 빌드 = next build 한 번 더)는 full에서만.
+      if (on.errorFixture) {
+        // (c) 오류 화면: 별도 프로젝트 scripts/screens/error-fixture를 빌드해 띄워요(루트 app/ 아래에 경로를 만들지 않아요).
+        console.log('\n오류 화면 fixture 빌드');
+        const built = await buildErrorFixture();
+        const builtOk = built.code === 0 && !PRERENDER_ERROR.test(built.out);
+        check(builtOk, `오류 화면 fixture: next build가 사전 렌더링 오류 없이 끝남 (종료 코드 ${built.code})`);
+        if (builtOk) {
+          try {
+            const port3 = await freePort();
+            const fixtureServer = startIsolatedServer(port3, ERROR_FIXTURE, 'next:fixture');
+            servers.push(fixtureServer);
+            // fixture에는 '/' 페이지가 없어요 — 정상으로 사전 렌더링되는 /boom으로 준비를 확인해요.
+            await waitReady(`http://127.0.0.1:${port3}`, fixtureServer, 60000, '/boom');
+            bases.error = `http://127.0.0.1:${port3}`;
+          } catch (err) {
+            fail(`오류 화면 fixture 서버: 시작 실패 (${err?.message ?? err})`);
+          }
+        }
+      }
+      if (on.inlineFeedback) for (const size of SIZES) await checkInlineFeedback(browser, size, bases, inlineShots);
+      if (on.saveUnavailable) for (const size of SIZES) await checkSaveUnavailableGuest(browser, bases.saveUnavailable, size);
     }
   } catch (err) {
     fail(`실행 오류: ${err?.message ?? err}`);
@@ -1983,25 +2020,42 @@ async function main() {
     console.log(failures.length ? `\n실패 ${failures.length}개` : '\n접근성·성능 점검 통과');
     return;
   }
+  // 기대 장수는 고른 묶음 기준(꺼진 묶음 0장, PAGES는 SIZES.length × 고른 PAGES 수). full이면 예전 고정값과 같아야 해요.
+  const want = expectedShotCounts(SELECTION);
+  if (SELECTION.mode === 'full') {
+    const legacy = {
+      pages: SIZES.length * PAGES.length,
+      sheet: SIZES.length,
+      diag: SIZES.length,
+      home: SIZES.length * homeFlows(module1Total()).length,
+      update: SIZES.length * updateFlows().length,
+      feedback: SIZES.reduce((n, s) => n + feedbackShots(s.name).length, 0),
+      inline: SIZES.length * Object.values(INLINE_FEEDBACK_PAGES).flat().filter((p) => p.shot).length,
+      header: SIZES.length * HEADER_STATES.length,
+    };
+    const drift = Object.keys(legacy).filter((k) => want[k] !== legacy[k]);
+    if (drift.length) fail(`전체 검사 기대 장수가 고정값과 달라요: ${drift.map((k) => `${k} ${want[k]}≠${legacy[k]}`).join(', ')}`);
+  }
   console.log(`\n저장한 스크린샷 ${saved.length}장 → ${OUT}`);
-  if (saved.length !== SIZES.length * PAGES.length) fail(`스크린샷 ${SIZES.length * PAGES.length}장이어야 해요(${saved.length}장)`);
+  if (saved.length !== want.pages) fail(`스크린샷 ${want.pages}장이어야 해요(${saved.length}장)`);
   console.log(`'내 AI' 시트 스크린샷 ${sheetShots.length}장`);
-  if (sheetShots.length !== SIZES.length) fail(`시트 스크린샷 ${SIZES.length}장이어야 해요(${sheetShots.length}장)`);
+  // 시트는 크기마다 한 장, 묶음이 꺼지면 0장(want.sheet와 같아요)
+  if (sheetShots.length !== SIZES.length * Number(on.sheet)) fail(`시트 스크린샷 ${want.sheet}장이어야 해요(${sheetShots.length}장)`);
   console.log(`수준 진단 스크린샷 ${diagShots.length}장`);
-  if (diagShots.length !== SIZES.length) fail(`수준 진단 스크린샷 ${SIZES.length}장이어야 해요(${diagShots.length}장)`);
-  const homeWant = SIZES.length * homeFlows(module1Total()).length;
+  if (diagShots.length !== want.diag) fail(`수준 진단 스크린샷 ${want.diag}장이어야 해요(${diagShots.length}장)`);
+  const homeWant = want.home;
   console.log(`홈 진도 스크린샷 ${homeShots.length}장`);
   if (homeShots.length !== homeWant) fail(`홈 진도 스크린샷 ${homeWant}장이어야 해요(${homeShots.length}장)`);
-  const updateWant = SIZES.length * updateFlows().length;
+  const updateWant = want.update;
   console.log(`내용 변경 표시 스크린샷 ${updateShots.length}장`);
   if (updateShots.length !== updateWant) fail(`내용 변경 표시 스크린샷 ${updateWant}장이어야 해요(${updateShots.length}장)`);
-  const feedbackWant = SIZES.reduce((n, s) => n + feedbackShots(s.name).length, 0);
+  const feedbackWant = want.feedback;
   console.log(`의견 시트 스크린샷 ${feedbackShotFiles.length}장`);
   if (feedbackShotFiles.length !== feedbackWant) fail(`의견 시트 스크린샷 ${feedbackWant}장이어야 해요(${feedbackShotFiles.length}장)`);
-  const inlineWant = SIZES.length * Object.values(INLINE_FEEDBACK_PAGES).flat().filter((p) => p.shot).length;
+  const inlineWant = want.inline;
   console.log(`404·오류 화면 스크린샷 ${inlineShots.length}장`);
   if (inlineShots.length !== inlineWant) fail(`404·오류 화면 스크린샷 ${inlineWant}장이어야 해요(${inlineShots.length}장)`);
-  const headerWant = SIZES.length * HEADER_STATES.length;
+  const headerWant = want.header;
   console.log(`위쪽 바 스크린샷 ${headerShots.length}장`);
   if (headerShots.length !== headerWant) fail(`위쪽 바 스크린샷 ${headerWant}장이어야 해요(${headerShots.length}장)`);
   if (failures.length > 0) {
