@@ -166,12 +166,41 @@ test('9장 updates: 형식 3 개편(진도 유지) major 기록, summary에 진�
   }
 });
 
+test('9장 다듬기(2026-12-06): 처음 듣는 사람 기준으로 6·7장 용어를 가리키며 잇고, 진도는 유지한다', () => {
+  const beginner = (id) => JSON.stringify(v3Sections(lessonOf(id), 'beginner').map((x) => x.section));
+  // 9-1: 예약 실행을 어디서 만나는지 표로 먼저, 3장 프롬프트·6-4 에이전트와 이어요
+  const b1 = beginner('9-1');
+  assert.match(b1, /3장에서 본 프롬프트/);
+  assert.match(b1, /6-4의 에이전트/);
+  assert.match(b1, /Actions\(5-8\)/);
+  // 9-2: 에이전트(6-4)·코딩 에이전트(7-1)·컨텍스트 창(2장)을 표로 다시 짚고, 하네스(6-5)를 가리켜요
+  const recall = blocksOf(lessonOf('9-2'), 'table')[0];
+  assert.deepEqual(recall.rows.map((r) => [r[0], r[2]]), [['에이전트', '6-4'], ['코딩 에이전트', '7-1'], ['컨텍스트 창', '2장']]);
+  assert.match(beginner('9-2'), /6-5에서 본 하네스/);
+  // 9-3: 7-2 일하는 순서, 계획·구현·검수 뜻, PR 화면에서 만나는 자동 검사
+  const b3 = beginner('9-3');
+  assert.match(b3, /7-2에서 코딩 에이전트/);
+  assert.deepEqual(blocksOf(lessonOf('9-3'), 'list')[0].items.map((it) => it.head), ['계획', '구현', '검수']);
+  assert.match(b3, /PR을 올리면/);
+  // 9-4: 사람 확인을 6-6 승인 요청·7-2 PR과 이어요
+  assert.match(beginner('9-4'), /6-6에서[^"]*승인 요청[^"]*7-2에서 PR/);
+  // 진도: 9-1~9-3은 major + summary, 9-4는 minor
+  for (const id of ['9-1', '9-2', '9-3']) {
+    const major = lessonOf(id).updates.filter((u) => u.date === '2026-12-06' && u.level === 'major');
+    assert.equal(major.length, 1, id);
+    assert.ok(major[0].summary.some((s) => s.includes('끝낸 진도는 그대로예요')), id);
+  }
+  assert.deepEqual(lessonOf('9-4').updates.filter((u) => u.date === '2026-12-06').map((u) => u.level), ['minor']);
+  for (const id of ['approval-prompt', 'pull-request']) assert.ok(lessonOf('9-4').terms.includes(id), id);
+});
+
 test('9장은 해요체이고, 지어낸 모델·제품 이름·실데이터를 쓰지 않는다', () => {
   for (const l of CH9) {
     const text = JSON.stringify({ ...l, updates: undefined });
     assert.doesNotMatch(text, /(합니다|습니다|입니다|됩니다)[.?]/, `${l.id}: 해요체`);
     assert.doesNotMatch(text, /GPT-\d|Claude|Gemini|ChatGPT|Codex|Opus|Sonnet|Haiku|Flash|Pro\b|Plus\b/, `${l.id}: 특정 모델·제품·요금제 이름`);
-    assert.doesNotMatch(text, /ai-orchestrator|github/i, `${l.id}: 사례는 실명 없이`);
+    // GitHub는 5장에서 배운 도구 이름으로만 써요(예약 실행·자동 검사를 만나는 곳). 사례(이 사이트를 만드는 방식)는 실명 없이.
+    assert.doesNotMatch(text, /ai-orchestrator|github\.com|github\.io/i, `${l.id}: 사례는 실명 없이`);
     assert.doesNotMatch(text, /\d{2,3}-\d{3,4}-\d{4}|@[a-z0-9-]+\.[a-z]|https?:\/\//i, `${l.id}: 연락처·실제 주소`);
   }
 });

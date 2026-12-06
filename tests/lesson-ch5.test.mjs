@@ -509,6 +509,7 @@ test('5장이 가리키는 다른 장(○장)에는 그 주제가 실제로 있�
       assert.match(chapterText(ch), CROSS_REF_TOPICS[ch], `${l.id}: ${ch}장에 가리킨 주제가 없어요`);
     }
   }
-  assert.doesNotMatch(chapterText(9), /Actions|액션/, '9장에 Actions가 생기면 이 검사를 다시 봐요');
+  // 9장은 Actions를 '예약 실행·자동 검사를 만나는 곳'으로만 짚고, 설명은 5-8을 가리켜요(2026-12-06 9장 다듬기).
+  for (const m of chapterText(9).matchAll(/Actions[^"]{0,12}/g)) assert.match(m[0], /5-8/, `9장의 Actions 언급은 5-8을 가리켜요: ${m[0]}`);
   for (const id of ['5-8', '5-9']) assert.doesNotMatch(bodyText(lessonOf(id)), /9장/, `${id}: 9장에는 GitHub Actions 내용이 없어요`);
 });
