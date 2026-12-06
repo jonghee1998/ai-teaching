@@ -3,6 +3,8 @@
 // - 장 지침: 작동 순서(읽기→계획→수정→테스트→PR)는 7-2에 번호 단계와 도식으로, 클라우드 vs 로컬은 7-3에 비교 표로 둬요.
 // - 제품·요금제별 차이는 7-3 실습의 AI별 차이 블록에만 두고, 요금제 포함 여부는 TODO(확인 필요)로 남겨요.
 // - 실습은 선택: 바로 써먹는 7-2~7-5에만 있고, 개념 레슨 7-1과 안전 원칙 레슨 7-6에는 없어요.
+// - 2026-12-06 다듬기(run #189 Step 2): 코드를 처음 보는 사람 기준으로 5장(터미널·실행·Git·GitHub)과 6장(도구·하네스·승인)
+//   레슨 번호를 정확히 잇고, 7-1(만나는 자리)·7-2(테스트·변경 내역·PR을 처음부터)는 다시 써서 updates에 major를 더해요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -112,17 +114,21 @@ test('7장 실습 칸은 있는 레슨에만 그려지고, 용어 풀이는 왕�
     }
 });
 
-test('7장 수준별 차이: 소제목 수준마다 2~4개, 왕초보만 용어 풀이, 보통·숙련자만 조금 더 소제목 하나', () => {
+test('7장 수준별 차이: 소제목 수준마다 2~4개, 왕초보만 용어 풀이, 조금 더 소제목은 보통·숙련자만(있으면 하나)', () => {
+  // 2026-12-06 다듬기: 7-1·7-2는 초보 본문을 소제목 4개로 꼼꼼히 풀어서 '조금 더' 자리가 없어요(수준마다 4개 상한).
+  const WITH_MORE = ['7-3', '7-4', '7-5', '7-6'];
   for (const l of CH7) {
     const n = Object.fromEntries(LEVELS.map((lv) => [lv, v3Sections(l, lv).length]));
     for (const lv of LEVELS) assert.ok(n[lv] >= 2 && n[lv] <= 4, `${l.id} ${lv}: 소제목 ${n[lv]}개`);
     assert.equal(n.beginner0, n.beginner, l.id);
-    assert.equal(n.intermediate, n.beginner + 1, l.id);
-    assert.equal(n.advanced, n.intermediate, l.id);
     const more = l.sections.filter((s) => s.levels);
-    assert.equal(more.length, 1, `${l.id}: 조금 더 소제목 하나`);
-    assert.deepEqual(more[0].levels, ['intermediate', 'advanced'], l.id);
-    assert.match(more[0].title, /^조금 더: /, l.id);
+    assert.equal(more.length, WITH_MORE.includes(l.id) ? 1 : 0, `${l.id}: 조금 더 소제목 수`);
+    assert.equal(n.intermediate, n.beginner + more.length, l.id);
+    assert.equal(n.advanced, n.intermediate, l.id);
+    for (const m of more) {
+      assert.deepEqual(m.levels, ['intermediate', 'advanced'], l.id);
+      assert.match(m.title, /^조금 더: /, l.id);
+    }
     assert.ok(v3Sections(l, 'beginner0').some((s) => s.section.terms?.length), `${l.id}: 왕초보 용어 풀이 있음`);
   }
 });
@@ -164,5 +170,113 @@ test('7장은 지어낸 모델 이름·요금 수치를 쓰지 않는다', () =>
     const text = JSON.stringify({ ...l, updates: undefined });
     assert.doesNotMatch(text, /GPT-\d|Claude \d|Gemini \d|Opus|Sonnet|Haiku|Flash/, `${l.id}: 특정 모델 이름`);
     assert.doesNotMatch(text, /\$\d|\d+원|월 \d/, `${l.id}: 지어낸 요금`);
+  }
+});
+
+// ---- 2026-12-06 다듬기(처음 듣는 사람 기준) ----
+const bodyText = (l) => JSON.stringify({ ...l, updates: undefined });
+const sectionText = (s) => JSON.stringify(s.paragraphs);
+
+test("7장 학습자 글에는 칸 이름 '해 보기'가 없고, 레슨 화면에도 없다", () => {
+  for (const l of CH7) {
+    assert.doesNotMatch(JSON.stringify(l), /해 보기/, l.id);
+    for (const lv of LEVELS) {
+      const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
+      assert.ok(!html.includes('해 보기'), `${l.id} ${lv}`);
+    }
+  }
+});
+
+test('7장이 가리키는 레슨 번호(예: 5-7, 6-6)는 실제로 있는 레슨이고, 1~7장 안이다', () => {
+  for (const l of CH7) {
+    const refs = new Set(bodyText(l).match(/(?<![\d,.-])\d{1,2}-\d{1,2}(?![\d-])/g) ?? []);
+    for (const ref of refs) {
+      const [m] = ref.split('-').map(Number);
+      assert.ok(m >= 1 && m <= 7, `${l.id}: ${ref}`);
+      assert.doesNotThrow(() => read(`content/lessons/${m}/${ref}.json`), `${l.id}: ${ref} 레슨 없음`);
+    }
+  }
+});
+
+test('7장은 5장(터미널·실행·Git·GitHub)과 6장(도구·하네스·승인)을 레슨 번호로 잇는다', () => {
+  const need = {
+    '7-1': ['5-3', '5-4', '5-5', '5-7', '6-1', '6-4', '6-5'],
+    '7-2': ['5-7', '5-8', '5-9', '7-1'],
+    '7-3': ['1-3', '1-4', '5-5', '5-9', '7-2'],
+    '7-4': ['5-7', '6-4', '6-5', '7-2'],
+    '7-5': ['5-7', '7-2'],
+    '7-6': ['5-8', '5-10', '5-12', '6-5', '6-6'],
+  };
+  for (const [id, refs] of Object.entries(need)) {
+    const body = bodyText(lessonOf(id));
+    for (const ref of refs) assert.ok(body.includes(ref), `${id}: ${ref}`);
+  }
+});
+
+test('7-1: 채팅 AI로 고칠 때 내가 하는 일(번호 단계)과 코딩 에이전트를 만나는 세 자리(터미널·편집기·웹)를 둔다', () => {
+  const l = lessonOf('7-1');
+  assert.equal(l.sections.length, 4);
+  assert.ok(l.sections[0].paragraphs.some((b) => b.type === 'steps'), '채팅 AI일 때 내 몫');
+  const meet = l.sections[2].paragraphs.find((b) => b.type === 'list');
+  assert.deepEqual(meet.items.map((i) => i.head), ['터미널(5-4)', '코드 편집기(5-3)', '웹 화면(5-8)']);
+  assert.match(sectionText(l.sections[2]), /커밋/);
+});
+
+test('7-2: 테스트·변경 내역·PR에 소제목을 하나씩, PR은 커밋 묶음을 검토받으려고 올리는 요청으로 처음부터 푼다', () => {
+  const l = lessonOf('7-2');
+  const titles = l.sections.map((s) => s.title);
+  assert.equal(titles.length, 4);
+  assert.match(titles[1], /^테스트/);
+  assert.match(titles[2], /^변경 내역/);
+  assert.match(titles[3], /^PR/);
+  // 처음 나오는 다섯 단계 안에서도 테스트·PR을 한 줄로 풀어요
+  const [steps] = blocksOf(l, 'steps');
+  assert.match(steps.items[3], /미리 적어 둔 점검/);
+  assert.match(steps.items[4], /커밋/);
+  // 개념마다: 없으면 생기는 일 + 내가 만나는 곳(목록)
+  for (const s of l.sections.slice(1, 3)) {
+    assert.match(sectionText(s), /없으면/, s.title);
+    assert.ok(s.paragraphs.some((b) => b.type === 'list'), `${s.title}: 만나는 곳`);
+  }
+  const pr = l.sections[3];
+  assert.match(sectionText(pr), /저장 지점\(커밋\) 묶음을 검토받으려고 올리는 요청/);
+  assert.match(sectionText(pr), /PR이 없으면/);
+  const prSteps = pr.paragraphs.find((b) => b.type === 'steps');
+  for (const word of ['브랜치', 'push', '합치기']) assert.ok(JSON.stringify(prSteps).includes(word), word);
+  // GitHub에 올리지 않으면 PR 없이 VS Code 변경 내역으로 봐요(올리기는 필수 아님)
+  assert.ok(blocksOf(l, 'callout').some((c) => /GitHub에 올리지 않고/.test(c.text)));
+  for (const w of ['테스트', '변경 내역', 'PR(풀 리퀘스트)', '브랜치', '합치기(merge)'])
+    assert.ok(l.sections.some((s) => s.terms?.some((t) => t.word === w)), `용어 풀이: ${w}`);
+  // 체크에 PR 검토 상황이 있어요
+  assert.ok(l.quiz.some((q) => /PR/.test(q.q)));
+});
+
+test('7-3: 1-3·1-4(서버·클라우드)와 잇고, 로컬에서도 모델은 서버에 있다는 걸 번호 단계로, GitHub 올리기는 필수가 아님을 둔다', () => {
+  const l = lessonOf('7-3');
+  const first = sectionText(l.sections[0]);
+  for (const ref of ['1-3', '1-4']) assert.ok(first.includes(ref), ref);
+  assert.ok(l.sections[2].paragraphs.some((b) => b.type === 'steps'));
+  assert.ok(blocksOf(l, 'callout').some((c) => /필수가 아니에요/.test(c.text)));
+  for (const id of ['cloud', 'server']) assert.ok(l.terms.includes(id), id);
+});
+
+test('7장 새 용어 합치기(merge)는 7모듈 용어사전에 있고 7-2 terms에 있다', () => {
+  const g = GLOSSARY.find((t) => t.id === 'merge');
+  assert.ok(g);
+  assert.equal(g.module, 7);
+  assert.ok(lessonOf('7-2').terms.includes('merge'));
+});
+
+test('7장 updates(2026-12-06): 다시 쓴 7-1·7-2는 major+summary(진도 유지), 조금 고친 7-3~7-6은 minor', () => {
+  for (const id of ['7-1', '7-2']) {
+    const last = lessonOf(id).updates.at(-1);
+    assert.deepEqual([last.date, last.level], ['2026-12-06', 'major'], id);
+    assert.ok(last.summary.length >= 1 && last.summary.length <= 3, id);
+    assert.ok(last.summary.some((s) => s.includes('끝낸 진도는 그대로예요')), id);
+  }
+  for (const id of ['7-3', '7-4', '7-5', '7-6']) {
+    const last = lessonOf(id).updates.at(-1);
+    assert.deepEqual([last.date, last.level], ['2026-12-06', 'minor'], id);
+    assert.equal(last.summary, undefined, id);
   }
 });
