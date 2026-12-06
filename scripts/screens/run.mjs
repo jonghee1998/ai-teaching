@@ -1,6 +1,6 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 28장(용어·내 진도·AI 둘 고른 레슨·안내 도식 레슨 5-3·5-7·5-8·레슨 본문 v3 8-1 포함) + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 30장(용어·내 진도·AI 둘 고른 레슨·안내 도식 레슨 5-3·5-7·5-8·레슨 본문 v3 8-1·새 블록 픽스처 lesson-v3-guide 포함) + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
 //       + 의견 시트 5장(feedback-*: 데스크톱 상단 바·레슨 버튼, 모바일 하단 메뉴·상단 바 모바일 버튼·레슨 버튼)
 //       + 404·오류 화면 4장(*-not-found·*-error: 본문 '의견 보내기' 검사 뒤).
 // 본문 '의견 보내기'(inline) 검사는 서버 세 개로 해요: 기본 서버(/about·404), DATABASE_URL을 빈 값으로 띄운 두 번째 서버
@@ -18,6 +18,7 @@ import { createServer } from 'node:net';
 import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
+import { guideV3Html } from './v3-guide-fixture.mjs';
 import {
   LEVEL_KEYS,
   LOGIN_REDIRECTS,
@@ -689,6 +690,63 @@ async function checkLessonV3Layout(page, label, size) {
   check(Math.abs(got.lineHeight - 1.7) < 0.02 && got.wordBreak === 'keep-all', `${label}: 줄간격 1.7·keep-all (${got.lineHeight.toFixed(2)}, ${got.wordBreak})`);
   const outside = got.pairs.filter((p) => p.left < 0 || p.right > size.width);
   check(outside.length === 0, `${label}: 두 칸 비교 ${got.pairs.length}개가 화면 폭 안`);
+}
+
+// 새 블록 픽스처(PAGES의 v3Guide): 8-1 화면 본문(.lv3)을 숨기고 그 뒤에 픽스처 본문을 넣어요(React가 그린 칸은 지우지 않아요 —
+// 지우면 이후 다시 그릴 때 오류가 날 수 있어서). 제목·메타 한 줄은 서버가 그린 정적 글자라 픽스처 것으로 바꿔요.
+async function swapInV3Guide(page, label) {
+  const html = guideV3Html('beginner0');
+  const ok = await page.evaluate(({ title, meta, body }) => {
+    const art = document.querySelector('article.lesson');
+    const lv3 = art?.querySelector('.lv3');
+    const h1 = art?.querySelector('h1');
+    const metaEl = art?.querySelector('.v3-meta');
+    if (!lv3 || !h1 || !metaEl) return false;
+    h1.textContent = title;
+    metaEl.outerHTML = meta;
+    lv3.style.display = 'none';
+    lv3.insertAdjacentHTML('afterend', `<div data-fixture="v3-guide">${body}</div>`);
+    return true;
+  }, html);
+  check(ok, `${label}: 새 블록 픽스처를 본문 자리에 넣음`);
+}
+
+// 새 블록 픽스처 검사: 소제목 1개라 목차 없음, 체크·자주 하는 실수 칸 없음, 네 블록이 화면 폭 안(가로 넘침 없음),
+// 장단점은 데스크톱 두 칸·390 한 칸(위아래), 따라 하기 작은 줄은 14px, 한쪽 색 띠(왼쪽 테두리) 없음.
+async function checkLessonV3Guide(page, label, size) {
+  const got = await page.evaluate(() => {
+    const root = document.querySelector('[data-fixture="v3-guide"] .lv3');
+    if (!root) return null;
+    const pc = root.querySelector('.v3-pc-cols');
+    const sub = root.querySelector('.v3-wt-sub');
+    return {
+      toc: Boolean(root.querySelector('.v3-toc')),
+      mistakes: Boolean(root.querySelector('#mistakes-title')),
+      quiz: Boolean(root.querySelector('#quiz-title')),
+      blocks: ['.v3-pc', '.v3-wt', '.v3-cl', '.v3-secret'].map((sel) => {
+        const el = root.querySelector(sel);
+        if (!el) return { sel, missing: true };
+        const r = el.getBoundingClientRect();
+        return { sel, left: r.left, right: r.right, fits: el.scrollWidth <= el.clientWidth + 1 };
+      }),
+      pcCols: pc ? getComputedStyle(pc).gridTemplateColumns.split(' ').length : 0,
+      subSize: sub ? parseFloat(getComputedStyle(sub).fontSize) : NaN,
+      // 한쪽 색 띠 = 왼쪽 테두리만 있는 요소(체크 상자처럼 네 변 다 있는 테두리는 괜찮아요)
+      leftBars: [...root.querySelectorAll('*')].filter((el) => {
+        const cs = getComputedStyle(el);
+        return parseFloat(cs.borderLeftWidth) > 0 && parseFloat(cs.borderRightWidth) === 0;
+      }).length,
+    };
+  });
+  if (!got) return void check(false, `${label}: 새 블록 픽스처 본문 없음`);
+  check(!got.toc, `${label}: 소제목 1개라 목차 없음`);
+  check(!got.mistakes && !got.quiz, `${label}: 체크·자주 하는 실수 칸 없음`);
+  const bad = got.blocks.filter((b) => b.missing || !b.fits || b.left < 0 || b.right > size.width);
+  check(bad.length === 0, `${label}: 장단점·따라 하기·준비물·시크릿 키 블록이 화면 폭 안${bad.length ? ` (${bad.map((b) => b.sel).join(', ')})` : ''}`);
+  const cols = size.width < 768 ? 1 : 2;
+  check(got.pcCols === cols, `${label}: 장단점 ${cols}칸 (${got.pcCols})`);
+  check(Math.abs(got.subSize - 14) < 0.1, `${label}: 따라 하기 작은 줄 14px (${got.subSize}px)`);
+  check(got.leftBars === 0, `${label}: 한쪽 색 띠(왼쪽 테두리만 있는 요소) 없음 (${got.leftBars})`);
 }
 
 async function checkLessonV3Toc(page, label) {
@@ -2000,6 +2058,7 @@ async function main() {
         await page.goto(base + p.path, { waitUntil: 'networkidle' });
         await checkMeResponse(mePromise, label);
         await checkLoginLink(page, label);
+        if (p.v3Guide) await swapInV3Guide(page, label);
         await noHorizontalScroll(page, size, label);
         if (p.slug === 'home') await checkHome(page, label);
         if (size.name === 'mobile' && (p.slug === 'home' || p.lesson === '1-3')) await checkBottomTabs(page, size, label);
@@ -2010,6 +2069,7 @@ async function main() {
         if (p.lesson === '3-1') await checkLesson31(page, label, size.name);
         if (p.screenDiagram) await checkScreenDiagram(page, label, size, p.lesson);
         if (p.v3Layout) await checkLessonV3Layout(page, label, size);
+        if (p.v3Guide) await checkLessonV3Guide(page, label, size);
         if (p.practiceTabs) await page.locator('section.practice .pr-pick').first().waitFor({ state: 'visible', timeout: WAIT_MS }).catch(() => {});
         if (p.lesson === '1-3') {
           // 스크린샷은 지시한 주소(beginner) 상태로 먼저 찍고, 그다음 네 수준을 바꿔 가며 확인해요.

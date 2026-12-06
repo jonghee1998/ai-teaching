@@ -83,8 +83,8 @@ test('expectedShotCounts(full): 지금 고정값과 같아요', () => {
     inline: SIZES.length * Object.values(INLINE_FEEDBACK_PAGES).flat().filter((p) => p.shot).length,
     header: SIZES.length * HEADER_STATES.length,
   });
-  // run.mjs 머리 주석의 장수와도 같아요(PAGES 28장, 위쪽 바 8장)
-  assert.equal(want.pages, 28);
+  // run.mjs 머리 주석의 장수와도 같아요(PAGES 30장, 위쪽 바 8장)
+  assert.equal(want.pages, 30);
   assert.equal(want.header, 8);
 });
 

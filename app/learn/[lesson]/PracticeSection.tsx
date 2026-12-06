@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AiSheetButton } from '../../../components/AiSheetButton';
 import { CopyBlock } from '../../../components/CopyBlock';
 import { PracticeBasis, practiceBasisLine } from '../../../components/PracticeBasis';
@@ -37,12 +37,15 @@ export function PracticeSection({
   profile,
   providers,
   title,
+  extra,
 }: {
   practice: Practice;
   profile: Profile | null;
   providers: Providers;
   /** 칸 제목(없으면 기본 '내 AI로 실습') */
   title?: string;
+  /** 공통 단계 뒤에 둘 칸(형식 3 따라 하기) */
+  extra?: ReactNode;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => setPicked(readPicked()), []);
@@ -58,6 +61,7 @@ export function PracticeSection({
       profile={profile}
       providers={providers}
       title={title}
+      extra={extra}
       picked={picked}
       onPick={(ai) => {
         setPicked(ai);

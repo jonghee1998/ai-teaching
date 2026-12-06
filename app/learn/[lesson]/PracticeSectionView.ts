@@ -11,6 +11,7 @@
 // 그리는 순서
 // - 옛 형식: 태그 → (탭) → 실습 소개 → 예시 자료 → 고른 AI 블록(단계·프롬프트) → 확인할 것
 // - 새 형식(format 2): 태그 → (탭) → 실습 소개 → 예시 자료 → 고른 AI 준비 블록(가입·기능 고르기 등 차이) → 공통 단계 → 공통 프롬프트 → 확인할 것
+//   형식 3 따라 하기(extra)는 공통 프롬프트 뒤·확인할 것 앞이에요.
 //   AI별 준비가 먼저 와야 위에서 아래로 따라 할 때 계정을 만들기 전에 프롬프트부터 보내지 않아요. 공통 단계·프롬프트는 한 번만 그려요.
 
 import { createElement as h, Fragment, type ReactNode } from 'react';
@@ -45,6 +46,8 @@ export type PracticeSectionViewProps = {
   basis?: ReactNode;
   /** 칸 제목(기본 '내 AI로 실습', 형식 3은 '실습') */
   title?: string;
+  /** 공통 단계 뒤·'확인할 것' 앞에 둘 칸(형식 3 따라 하기 walkthrough). 없으면 그리지 않아요. */
+  extra?: ReactNode;
 };
 
 function stepList(steps: string[]): ReactNode {
@@ -112,7 +115,7 @@ function CommonSteps(steps: string[], prompt: string | undefined, copy: RenderCo
   );
 }
 
-export function PracticeSectionView({ practice, profile, providers, copy, noAiLink, picked, onPick, basis, title = t.practice }: PracticeSectionViewProps): ReactNode {
+export function PracticeSectionView({ practice, profile, providers, copy, noAiLink, picked, onPick, basis, title = t.practice, extra }: PracticeSectionViewProps): ReactNode {
   // 실습 블록 선택은 practiceChoice(→ practiceView: practiceAis 순서 · canDo 판정)만 거쳐요.
   const choice = practiceChoice(practice, profile, providers, picked);
   const selfCheck = practice.selfCheck && practice.selfCheck.length > 0 ? practice.selfCheck : null;
@@ -140,6 +143,7 @@ export function PracticeSectionView({ practice, profile, providers, copy, noAiLi
       : null,
     AiPractice(choice.item, choice.profile, providers, copy),
     isPracticeV2(practice) ? CommonSteps(practice.steps, practice.prompt, copy) : null,
+    extra ?? null,
     h(
       'div',
       { className: 'pr-check' },

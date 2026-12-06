@@ -47,7 +47,7 @@ import { homeNews, lessonNotice } from '../lib/lesson-updates.ts';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('두 크기 × 열네 페이지 = 스크린샷 28장, 이름은 desktop-*/mobile-*', () => {
+test('두 크기 × 열다섯 페이지 = 스크린샷 30장, 이름은 desktop-*/mobile-*', () => {
   assert.deepEqual(
     SIZES.map((s) => [s.name, s.width, s.height]),
     [
@@ -66,6 +66,7 @@ test('두 크기 × 열네 페이지 = 스크린샷 28장, 이름은 desktop-*/m
       '/learn/5-7?level=beginner&ai=chatgpt:free',
       '/learn/5-8?level=beginner&ai=chatgpt:free',
       '/learn/8-1?level=beginner&ai=chatgpt:free',
+      '/learn/8-1?level=beginner0&ai=none',
       '/learn/1-3?level=beginner&ai=chatgpt:free,claude:free',
       '/signup',
       '/login',
@@ -75,7 +76,7 @@ test('두 크기 × 열네 페이지 = 스크린샷 28장, 이름은 desktop-*/m
     ],
   );
   const names = SIZES.flatMap((s) => PAGES.map((p) => shotName(s.name, p.slug)));
-  assert.equal(new Set(names).size, 28);
+  assert.equal(new Set(names).size, 30);
   assert.ok(names.every((n) => /^(desktop|mobile)-[a-z0-9-]+\.png$/.test(n)));
 });
 
@@ -102,6 +103,20 @@ test('run.mjs: 안내 도식(5-3·5-7·5-8 screen)을 두 크기에서 열어 �
   for (const part of ['.scr-area', '.scr-list > li', "getAttribute('aria-hidden')", 'scrollWidth <= b.clientWidth', 'size.width'])
     assert.ok(src.includes(part), part);
   for (const id of ['5-3', '5-7', '5-8']) assert.ok(PAGES.some((p) => p.lesson === id && p.slug === `lesson-${id}` && p.screenDiagram), id);
+});
+
+test('run.mjs: 새 블록 픽스처(lesson-v3-guide)를 두 크기에서 8-1 본문 자리에 넣어 찍고 목차·체크·실수 없음·폭·칸 수를 확인한다', () => {
+  const src = read('scripts/screens/run.mjs');
+  assert.ok(PAGES.some((p) => p.slug === 'lesson-v3-guide' && p.v3Guide && p.path.startsWith('/learn/8-1?')));
+  assert.match(src, /import \{ guideV3Html \} from '\.\/v3-guide-fixture\.mjs';/);
+  // 넣은 뒤에 넘침 검사·블록 검사·스크린샷 순서
+  const swap = src.indexOf('if (p.v3Guide) await swapInV3Guide(page, label);');
+  const scroll = src.indexOf('await noHorizontalScroll(page, size, label);', swap);
+  const guide = src.indexOf('if (p.v3Guide) await checkLessonV3Guide(page, label, size);');
+  const shot = src.indexOf('await page.screenshot({ path: file, fullPage: true });', guide);
+  assert.ok(swap > 0 && scroll > swap && guide > scroll && shot > guide, `${swap} ${scroll} ${guide} ${shot}`);
+  for (const part of ["'.v3-pc', '.v3-wt', '.v3-cl', '.v3-secret'", '#mistakes-title', '#quiz-title', 'borderLeftWidth', "size.width < 768 ? 1 : 2", "lv3.style.display = 'none'"])
+    assert.ok(src.includes(part), part);
 });
 
 test('run.mjs: 레슨 본문 v3(8-1)를 두 크기에서 열어 메타 줄·이름표 없음·목차 이동·글자 크기를 확인한다', () => {
@@ -277,7 +292,7 @@ test('상단 바 이름 링크는 폭을 묶고 말줄임한다(모바일에서 
 test('/me 비로그인 이동 검사: 캡처 목록(PAGES)에는 없고 run.mjs에 별도 검사로 있다', () => {
   assert.deepEqual(LOGIN_REDIRECTS, [{ from: '/me', to: '/login?next=/me' }]);
   assert.ok(!PAGES.some((p) => p.path.startsWith('/me')), '/me는 캡처 장수에 넣지 않아요');
-  assert.equal(SIZES.length * PAGES.length, 28, '스크린샷 장수: 5단계 12장 + 소개 페이지 2장 + AI 둘 고른 레슨 2장 + 용어·내 진도 4장 + 안내 도식 레슨(5-3·5-7·5-8) 6장 + 레슨 본문 v3(8-1) 2장');
+  assert.equal(SIZES.length * PAGES.length, 30, '스크린샷 장수: 5단계 12장 + 소개 페이지 2장 + AI 둘 고른 레슨 2장 + 용어·내 진도 4장 + 안내 도식 레슨(5-3·5-7·5-8) 6장 + 레슨 본문 v3(8-1) 2장 + 새 블록 픽스처 2장');
   const src = read('scripts/screens/run.mjs');
   assert.match(src, /await checkLoginRedirects\(context, base, size\)/);
   assert.match(src, /isLoginRedirect\(url, to\)/);
