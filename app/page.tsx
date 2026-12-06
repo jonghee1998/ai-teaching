@@ -4,14 +4,15 @@ import Link from 'next/link';
 import { HomeNews } from '../components/HomeNews';
 import { HomeStart, ModuleCount } from '../components/HomeProgress';
 import { Icon } from '../components/Icon';
+import { ModuleIntroView } from '../components/ModuleIntroView';
 import { PageFrame } from '../components/PageFrame';
 import type { Module } from '../lib/curriculum';
-import { firstLessonByModule, plainText } from '../lib/home';
+import { firstLessonByModule, moduleStats } from '../lib/home';
 import { loadLessons } from '../lib/lesson-files';
 import { SITE_NAME } from '../lib/site';
 import { UI_TEXT, chapterLabel } from '../lib/ui-text';
 
-// 홈(정적): 한 줄 소개, '시작하기'(/start) 또는 '이어서 하기', 10개 모듈 목록.
+// 홈(정적): 한 줄 소개, '시작하기'(/start) 또는 '이어서 하기', 10개 모듈 목록(장마다 promise 한 문장 + '레슨 N개 · 약 M분', ModuleIntroView).
 // 레슨 파일이 있는 모듈은 그 모듈의 첫 레슨으로 링크해요.
 // 진도 부분(HomeStart·ModuleCount)은 클라이언트에서 저장값·진도를 읽어 바꿔요(정적 HTML에는 '시작하기').
 // '새 소식'(HomeNews)도 클라이언트에서 진도·학습 시작 시각을 읽은 뒤에만 그려요(정적 HTML에는 없음).
@@ -40,7 +41,9 @@ export default function Home() {
   const lessonIds = Object.keys(titles);
   const first = firstLessonByModule(lessonIds);
   // 새 소식 판정에 쓸 레슨(추가 표시가 있는 것만): 클라이언트가 진도·startedAt을 읽은 뒤 판정해요.
-  const newsLessons = loadLessons()
+  const allLessons = loadLessons();
+  const stats = moduleStats(allLessons);
+  const newsLessons = allLessons
     .filter((l) => l.updates?.some((u) => u.level === 'added'))
     .map((l) => ({ id: l.id, updates: l.updates }));
   const t = UI_TEXT.home;
@@ -99,11 +102,9 @@ export default function Home() {
             return (
               <li key={m.id} className={lesson ? 'open' : undefined}>
                 <b className="num">{chapterLabel(m.id)}</b>
-                <div className="what">
-                  <h3>{m.title}</h3>
-                  <p>{plainText(m.summary)}</p>
+                <ModuleIntroView module={m} stats={stats.get(m.id)}>
                   {lesson ? <ModuleCount module={m.id} lessonIds={lessonIds} /> : null}
-                </div>
+                </ModuleIntroView>
                 {lesson ? (
                   <Link className="go" href={`/learn/${lesson}`} prefetch={false} aria-label={`${chapterLabel(m.id)} ${m.title} — ${t.openLesson}`}>
                     {t.openLesson}

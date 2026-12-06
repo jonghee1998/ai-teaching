@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   AI_IDS,
   LEVELS,
+  promiseErrors,
   validateCurriculum,
   validateLesson,
 } from '../lib/curriculum.ts';
@@ -97,6 +98,34 @@ test('validateCurriculum은 잘못된 목록을 잡고 예외를 던지지 않�
   empty[0].title = '  ';
   assert.ok(validateCurriculum(empty).length > 0);
   assert.ok(validateCurriculum([null, 3, []]).length > 0);
+});
+
+test('promise: 10개 장 모두 해요체 한 문장, 쉼표 2개 이하, 40자 안팎, 장마다 달라요', () => {
+  for (const m of curriculum) {
+    assert.equal(typeof m.promise, 'string', `${m.id}장 promise 없음`);
+    assert.deepEqual(promiseErrors(m.promise), [], `${m.id}장: ${m.promise}`);
+    assert.ok((m.promise.match(/,/g) ?? []).length <= 2, `${m.id}장 쉼표 3개 이상`);
+    assert.match(m.promise, /요\.$/, `${m.id}장 해요체 아님`);
+    assert.doesNotMatch(m.promise, /니다/, `${m.id}장 합니다체`);
+    assert.notEqual(m.promise, m.summary);
+  }
+  assert.equal(new Set(curriculum.map((m) => m.promise)).size, 10);
+});
+
+test('validateCurriculum은 promise 없음·쉼표 나열·합니다체·두 문장을 잡는다', () => {
+  const withPromise = (p) => curriculum.map((m, i) => (i === 0 ? { ...m, promise: p } : { ...m }));
+  const bad = (p, re) => {
+    const errs = validateCurriculum(withPromise(p));
+    assert.ok(errs.some((e) => re.test(e)), `기대 오류 ${re} 없음: ${JSON.stringify(errs)}`);
+  };
+  bad(undefined, /promise가 비어/);
+  bad('   ', /promise가 비어/);
+  bad('파일 주기, 대화 저장, 클라우드, 올려도 되는 것을 배울 수 있어요.', /쉼표/);
+  bad('AI에게 파일을 주고 올려도 되는 것을 가릴 수 있습니다.', /해요체|합니다/);
+  bad('AI에게 파일을 줘요. 올려도 되는 것을 가릴 수 있어요.', /한 문장/);
+  bad('파일을 줘요.', /자여야/);
+  bad('AI에게 **파일**을 주고 올려도 되는 것을 가릴 수 있어요.', /굵게/);
+  assert.deepEqual(validateCurriculum(withPromise('AI에게 파일을 주고, 올려도 되는 것을 가릴 수 있어요.')), []);
 });
 
 // ---------- (b) PROJECT_PLAN.md 표 ----------

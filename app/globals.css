@@ -497,6 +497,17 @@ button.feedback {
   line-height: 1.65;
   color: var(--sub);
 }
+/* 장 소개 한 문장(promise): 끝말('있어요.')만 다음 줄에 남지 않게 */
+.modules .what p.promise {
+  text-wrap: pretty;
+}
+/* 장 소개 아래 '레슨 N개 · 약 M분'(ModuleIntroView) */
+.modules .what p.mmeta {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
 .modules .go {
   display: inline-flex;
   align-items: center;

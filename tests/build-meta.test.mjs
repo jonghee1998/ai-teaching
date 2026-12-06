@@ -66,6 +66,20 @@ test('홈·소개 HTML: 기본 제목·틀 제목, 사이트 설명, 공유 그�
   assert.ok(about.includes(`<title>이 사이트 소개 · ${SITE}</title>`));
 });
 
+test('홈·내 진도 HTML: 장 소개는 promise 한 문장과 "레슨 N개 · 약 M분", 쉼표 주제 목록(summary)은 없어요', { skip }, () => {
+  const curriculum = JSON.parse(readFileSync(new URL('content/curriculum.json', root), 'utf8'));
+  for (const file of ['index.html', 'progress.html']) {
+    const html = unescape(readApp(file));
+    for (const m of curriculum) {
+      assert.ok(html.includes(m.promise), `${file}: ${m.id}장 promise가 있어야 해요`);
+      assert.ok(!html.includes(m.summary.replace(/\*\*/g, '')), `${file}: ${m.id}장 summary 쉼표 목록이 없어야 해요`);
+    }
+    // 화면에 그려진 줄만 세요(HTML 끝의 RSC 데이터에도 같은 글자가 한 번 더 있어요)
+    const metas = html.match(/<p class="mmeta">레슨 \d+개 · 약 \d+분<\/p>/g) ?? [];
+    assert.equal(metas.length, 10, `${file}: 장마다 '레슨 N개 · 약 M분' 한 줄`);
+  }
+});
+
 test('sitemap.xml: 공개 페이지와 모든 레슨, 계정·관리자·API 없음', { skip }, () => {
   const xml = readApp('sitemap.xml.body');
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
