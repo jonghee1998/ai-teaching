@@ -156,15 +156,16 @@ test('빈 steps·prompt가 있으면 어느 레슨·수준·AI인지 알려 준�
   ]);
 });
 
-test('2-3(환각) 레슨은 형식 3이고, 실습에서 출처를 받아 직접 확인하게 한다(예시 자료 칸 없음)', () => {
+// 2장은 기초 장이라 짧게 다시 썼어요(실습은 2-2에만). 2-3은 본문의 번호 단계로 출처를 직접 확인하게 해요.
+test('2-3(환각) 레슨은 형식 3이고, 본문 번호 단계에서 출처를 직접 열어 확인하게 한다(실습·예시 자료 칸 없음)', () => {
   const l = LESSONS.find((x) => x.data.id === '2-3');
   assert.ok(l, "레슨 '2-3'이 없습니다");
   assert.equal(l.data.format, 3);
-  const p = l.data.practice;
-  assert.ok(p, '2-3: 실습이 있어야 해요');
-  assert.equal(p.material, undefined);
-  assert.match(p.prompt, /출처/);
-  assert.match(p.check, /출처/);
+  assert.equal(l.data.practice, undefined);
+  const steps = l.data.sections.flatMap((s) => s.paragraphs.filter((b) => b.type === 'steps'));
+  assert.equal(steps.length, 1);
+  assert.match(steps[0].items.join(' '), /출처/);
+  assert.match(steps[0].items.join(' '), /링크를 열거나/);
 });
 
 test('3장(3-1~3-5)은 형식 3이고, 3-1 실습은 나쁜 요청과 좋은 요청을 함께 보내 비교한다', () => {
