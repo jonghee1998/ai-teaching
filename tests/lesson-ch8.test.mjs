@@ -5,12 +5,14 @@
 // - 실습은 로컬(8-2)과 GitHub(8-3·8-4)을 둘 다 해 보게 해요. 학습자 화면에 '해 보기'라는 말은 쓰지 않아요(칸 이름은 '실습').
 // - 도식은 흐름이 있는 8-3(push → 저장소 → Codespace → 브라우저 flow)·8-4(고치고 다시 올리기 cycle)에만 있어요.
 // - 진도는 되돌리지 않아요: id 그대로, 8-2~8-4는 2026-12-06 major + summary, 8-1은 안내만 고쳐 minor.
+// - 2026-12-06 '핵심+장단점+따라 하기'(6~9장 구성): 레슨마다 장단점(proscons, 드는 것 cost에 요금·토큰·대기 시간·보안),
+//   실습 있는 레슨은 따라 하기(walkthrough — 본문이나 practice.walkthrough), 체크는 판단이 필요한 1~2문제, 본문 v3 문단 규칙(경고 0).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { LessonV3View } from '../app/learn/[lesson]/LessonV3View.ts';
+import { LessonV3View, walkthroughView } from '../app/learn/[lesson]/LessonV3View.ts';
 import { LEVELS, isLessonV3, validateLesson } from '../lib/curriculum.ts';
 import { glossaryIds } from '../lib/glossary.ts';
 import { isV3BodyLesson, lessonStyleProblems, v3BodyWarnings, v3StructureProblems } from '../lib/lesson-style.ts';
@@ -24,7 +26,7 @@ const CH8 = IDS.map(lessonOf);
 const GLOSSARY = JSON.parse(read('content/glossary.json'));
 const GLOSSARY_IDS = glossaryIds(GLOSSARY);
 const ICONS = loadIconNames();
-const NON_PARAGRAPH = ['list', 'steps', 'table', 'callout'];
+const NON_PARAGRAPH = ['list', 'steps', 'table', 'callout', 'proscons', 'walkthrough'];
 const blocksOf = (l, type) => l.sections.flatMap((s) => s.paragraphs.filter((b) => typeof b === 'object' && b.type === type));
 /** 학습자에게 보이는 레슨 글(변경 기록 updates는 예전 제목을 그대로 남겨서 빼요) */
 const bodyText = (l) => JSON.stringify({ ...l, updates: undefined });
@@ -98,7 +100,7 @@ test('8-1은 본문 v3 본보기: 시안 문장 그대로 도입·부탁 비교�
   assert.match(html, /<strong>화면 하나, 할 일 하나면 충분해요\.<\/strong>/);
 });
 
-test('8장은 줄글만 잇지 않는다: 레슨마다 목록·단계·표·강조 중 두 종류 이상, 비교는 표', () => {
+test('8장은 줄글만 잇지 않는다: 레슨마다 목록·단계·표·강조·장단점·따라 하기 중 두 종류 이상, 비교는 표', () => {
   for (const l of CH8) {
     const kinds = new Set(
       l.sections.flatMap((s) => s.paragraphs.filter((b) => typeof b === 'object' && NON_PARAGRAPH.includes(b.type)).map((b) => b.type)),
@@ -114,16 +116,19 @@ test('8장은 줄글만 잇지 않는다: 레슨마다 목록·단계·표·강�
 test('8-2: 받은 코드를 VS Code 새 폴더(first-page)의 index.html로 저장해 브라우저로 연다(5-3·5-6을 가리킴)', () => {
   const l = lessonOf('8-2');
   assert.equal(l.title, '첫 웹페이지 만들어 내 컴퓨터에서 열기');
-  const steps = blocksOf(l, 'steps');
-  assert.equal(steps.length, 1, '번호 단계 하나');
-  const save = steps[0].items.join(' ');
-  assert.ok(steps[0].items.length >= 3);
+  assert.equal(blocksOf(l, 'steps').length, 0, '저장 순서는 번호 단계가 아니라 따라 하기');
+  const walks = blocksOf(l, 'walkthrough');
+  assert.equal(walks.length, 1, '따라 하기 하나');
+  const save = walks[0].steps.map((s) => s.do).join(' ');
+  assert.ok(walks[0].steps.length >= 3);
   for (const re of [/first-page/, /index\.html/, /Open Folder/, /5-3/, /5-6/, /브라우저/]) assert.match(save, re);
   assert.doesNotMatch(bodyText(l), /메모장에 붙여|모든 파일/, '메모장 저장이 아니라 VS Code 저장');
-  // 막히면 보이는 그대로 다시 묻기, 저장 안 함(탭의 점)
+  // 저장 안 함(탭의 점)은 따라 하기 단계의 성공 모습·막히면에서, 주소 칸 file:은 끝 단계 성공 모습에서
+  assert.ok(walks[0].steps.some((s) => /점이 사라져요/.test(s.see ?? '') && /저장 전/.test(s.ifStuck ?? '')), '저장 확인');
+  assert.match(walks[0].steps.at(-1).see, /file:/);
+  // 막히면 보이는 그대로 다시 묻기
   assert.deepEqual(blocksOf(l, 'table')[0].head, ['이렇게 물으면', '이렇게 바꿔요']);
   assert.ok(l.mistakes.some((m) => /다시 물어요/.test(m.title)));
-  assert.ok(l.mistakes.some((m) => /저장하지 않고/.test(m.title)));
   // 실습은 로컬: VS Code 폴더에 저장하고 브라우저로 열기, 지어낸 모임
   assert.match(l.practice.steps.join(' '), /first-page/);
   assert.match(l.practice.prompt, /가짜 도서관/);
@@ -133,12 +138,16 @@ test('8-2: 받은 코드를 VS Code 새 폴더(first-page)의 index.html로 저�
 test('8-3: 저장소 만들기 → push(5-9) → Codespaces에서 열기, 로컬과 비교 표, 노트북을 꺼도 된다', () => {
   const l = lessonOf('8-3');
   assert.equal(l.title, 'GitHub에 올리고 GitHub에서 열어 보기');
-  const [up, open] = blocksOf(l, 'steps');
-  assert.equal(blocksOf(l, 'steps').length, 2, '올리기·열기 번호 단계 둘');
-  const upText = up.items.join(' ');
-  for (const re of [/저장소 초기화/, /커밋/, /Publish Branch/, /비공개/, /5-9/]) assert.match(upText, re);
-  const openText = open.items.join(' ');
-  for (const re of [/Codespaces/, /python3 -m http\.server 8000/, /포트/, /Ctrl\+C/, /지워요/]) assert.match(openText, re);
+  assert.equal(blocksOf(l, 'steps').length, 0);
+  const [up, open] = blocksOf(l, 'walkthrough');
+  assert.equal(blocksOf(l, 'walkthrough').length, 2, '올리기·열기 따라 하기 둘');
+  const walkText = (w) => w.steps.flatMap((s) => [s.do, s.see ?? '', s.ifStuck ?? '']).join(' ');
+  const upText = walkText(up);
+  for (const re of [/저장소 초기화/, /커밋/, /Publish Branch/, /비공개/, /5-9/, /Private/]) assert.match(upText, re);
+  // 버튼 이름이 버전마다 다른 단계는 지어내지 않고 확인 필요 + 공식 안내
+  assert.match(upText, /TODO\(확인 필요\).*공식 안내/);
+  const openText = walkText(open);
+  for (const re of [/Codespaces/, /python3 -m http\.server 8000/, /포트/, /Ctrl\+C/, /지워요/, /Ports/]) assert.match(openText, re);
   // 로컬과 GitHub 비교 표, 컴퓨터를 꺼도 된다는 강조
   const cmp = blocksOf(l, 'table').find((t) => t.head.includes('내 컴퓨터(로컬)'));
   assert.ok(cmp, '로컬·GitHub 비교 표');
@@ -157,9 +166,10 @@ test('8-3: 저장소 만들기 → push(5-9) → Codespaces에서 열기, 로컬
 test("8-4: 고치고 커밋·push → GitHub 확인, 되돌리기(5-7), 마지막 소제목 '(선택) 웹 주소로 공개하기'(5-12)", () => {
   const l = lessonOf('8-4');
   assert.equal(l.title, '고치고 다시 올리기, (선택) 남에게 보여 주기');
-  const steps = blocksOf(l, 'steps');
-  assert.equal(steps.length, 1);
-  const text = steps[0].items.join(' ');
+  assert.equal(blocksOf(l, 'steps').length, 0);
+  const walks = blocksOf(l, 'walkthrough');
+  assert.equal(walks.length, 1);
+  const text = walks[0].steps.flatMap((s) => [s.do, s.see ?? '']).join(' ');
   for (const re of [/변경 내역/, /커밋/, /Sync Changes/, /push/, /github\.com/]) assert.match(text, re);
   // 되돌리기: 커밋 전·후 표
   const back = blocksOf(l, 'table').find((t) => t.head[1] === '되돌리는 법');
@@ -240,9 +250,9 @@ test('8장 용어: 왕초보 용어 풀이의 낱말은 용어사전에 있고 �
   assert.ok(lessonOf('8-3').terms.includes('codespaces'));
 });
 
-test('8장 체크: 레슨마다 3문제(상황 판단 포함), 보기 3개, 해설에 오답 이유까지', () => {
+test('8장 체크: 판단이 필요한 1~2문제(상황 판단 포함), 보기 3개, 해설에 오답 이유까지', () => {
   for (const l of CH8) {
-    assert.equal(l.quiz.length, 3, `${l.id}: 예전과 같은 3문제`);
+    assert.ok(l.quiz.length >= 1 && l.quiz.length <= 2, `${l.id}: 체크 ${l.quiz.length}문제`);
     assert.ok(l.quiz.some((q) => q.kind === 'situation'), l.id);
     for (const q of l.quiz) {
       assert.equal(q.choices.length, 3, `${l.id} ${q.q}`);
@@ -267,7 +277,62 @@ test('8장 updates: 진도 유지. 형식 3 개편 major는 그대로, 8-2~8-4�
     assert.ok(major[0].summary.some((s) => s.includes('끝낸 진도는 그대로예요')), id);
   }
   const minor = lessonOf('8-1').updates.filter((u) => u.date === '2026-12-06');
-  assert.deepEqual(minor.map((u) => u.level), ['minor']);
+  assert.deepEqual(minor.map((u) => u.level), ['minor', 'minor']);
+  // 장단점·따라 하기로 다시 정리한 건 제목·흐름이 그대로라 minor(진도 알림 없음)
+  for (const l of CH8) {
+    const last = l.updates.at(-1);
+    assert.equal(last.level, 'minor', l.id);
+    assert.equal(last.date, '2026-12-06', l.id);
+    assert.match(last.note, /좋은 점·조심할 점/, l.id);
+    assert.match(last.note, /따라 하기/, l.id);
+  }
+});
+
+test('8장 장단점: 레슨마다 proscons 하나, 드는 것(cost)에 요금·대기 시간·보안, 숫자를 지어내지 않는다', () => {
+  for (const l of CH8) {
+    const pcs = blocksOf(l, 'proscons');
+    assert.equal(pcs.length, 1, `${l.id}: 장단점 하나`);
+    const seen = v3Sections(l, 'beginner').flatMap(({ section }) => section.paragraphs);
+    assert.ok(seen.includes(pcs[0]), `${l.id}: 초보에게도 보이는 소제목에`);
+    const labels = pcs[0].cost.map((c) => c.label);
+    for (const need of ['요금', '대기 시간', '보안']) assert.ok(labels.includes(need), `${l.id}: 드는 것 '${need}'`);
+    for (const c of pcs[0].cost) {
+      // 요금·한도 숫자는 지어내지 않아요: 0원(내 컴퓨터·무료 사용량 안) 말고는 숫자 없이, 모르면 공식 안내
+      assert.doesNotMatch(c.value.replace(/0원/g, ''), /\d/, `${l.id} ${c.label}: 숫자 없음`);
+      if (c.label === '요금' && !/^내 컴퓨터에서 열면 0원$/.test(c.value)) assert.match(c.value, /공식 안내/, `${l.id}: 요금은 공식 안내`);
+    }
+  }
+  // 토큰은 AI와 코드를 주고받는 레슨(8-1 계획, 8-2 코드 받기)에서 적어요
+  for (const id of ['8-1', '8-2']) assert.ok(blocksOf(lessonOf(id), 'proscons')[0].cost.some((c) => c.label === '토큰'), id);
+  // 보안: 8-3은 로그인 권한, 8-4는 공개 주소
+  assert.ok(blocksOf(lessonOf('8-3'), 'proscons')[0].cons.some((c) => /권한/.test(c.title + c.body)));
+  assert.ok(blocksOf(lessonOf('8-4'), 'proscons')[0].cons.some((c) => /누구나/.test(c.title)));
+  // 화면: 장단점 칸이 그려져요
+  for (const l of CH8) assert.ok(renderToStaticMarkup(h(LessonV3View, { lesson: l, level: 'beginner' })).includes('v3-pc'), l.id);
+});
+
+test('8장 따라 하기: 실습 있는 레슨은 walkthrough(본문이나 실습), 단계마다 성공 모습, 막히는 단계에 막히면', () => {
+  for (const l of CH8) {
+    const walks = [...blocksOf(l, 'walkthrough'), ...(l.practice?.walkthrough ? [l.practice.walkthrough] : [])];
+    if (l.practice) assert.ok(walks.length >= 1, `${l.id}: 실습 있는 레슨은 따라 하기`);
+    for (const w of walks) {
+      assert.ok(w.goal && w.done && w.need.length >= 1, l.id);
+      assert.ok(w.steps.every((s) => s.see), `${l.id}: 단계마다 '이렇게 보이면 성공'`);
+      assert.ok(w.steps.some((s) => s.ifStuck), `${l.id}: '막히면'이 있는 단계`);
+      // 두루뭉술한 안내 금지
+      assert.doesNotMatch(JSON.stringify(w), /설정해 보세요|적당히|알아서/, l.id);
+    }
+  }
+  // 8-1은 실습 칸 안(practice.walkthrough), 8-2~8-4는 본문 소제목 안
+  assert.ok(lessonOf('8-1').practice.walkthrough);
+  const wt = renderToStaticMarkup(walkthroughView(lessonOf('8-1').practice.walkthrough));
+  assert.ok(wt.includes('v3-wt'));
+  for (const id of ['8-2', '8-3', '8-4'])
+    assert.ok(renderToStaticMarkup(h(LessonV3View, { lesson: lessonOf(id), level: 'beginner' })).includes('v3-wt'), id);
+});
+
+test('8장은 본문 v3 문단 규칙(소제목 문단·강조·덧붙임 120자 이하, 2문장까지)을 지킨다', () => {
+  for (const l of CH8) assert.deepEqual(v3BodyWarnings(l), [], l.id);
 });
 
 test('8장은 해요체이고, AI 서비스·모델 이름과 실데이터를 쓰지 않는다', () => {
