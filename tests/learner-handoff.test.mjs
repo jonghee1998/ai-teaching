@@ -371,7 +371,8 @@ for (const [file, status] of [
   test(`${path.basename(file)}: ${status} 직후 finishAuth(res.body)를 뒤에서 시작, 복구 코드 단계 유지, 확인 뒤 이동`, () => {
     const rest = callsBeforeAwait(file, `if (res.status === ${status}) {`, 'importing.current = finishAuth(res.body);');
     const block = rest.slice(0, rest.indexOf('return;'));
-    assert.match(block, /onSuccess\(f, res\.body\?\.recoveryCode, next\)/, '복구 코드 단계로 감');
+    const nextArg = file.includes('signup') ? 'afterSignupTarget\\(next\\)' : 'next';
+    assert.match(block, new RegExp(`onSuccess\\(f, res\\.body\\?\\.recoveryCode, ${nextArg}\\)`), '복구 코드 단계로 감');
     const text = src(file);
     assert.match(text, /const target = redirectTarget\(flow\);/);
     assert.match(text, /importing\.current\.then\(\(\) => window\.location\.assign\(target\)\)/, "'확인했어요' 뒤 target으로 이동");

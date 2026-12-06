@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
+import { EntryGate } from '../components/EntryGate';
 import { ImportResume } from '../components/ImportResume';
+import { ENTRY_GATE_ATTR, entryGateScript } from '../lib/entry-gate';
 import { KeyboardModality } from '../components/KeyboardModality';
 import { SITE_DESCRIPTION, TITLE_TEMPLATE, siteOrigin } from '../lib/seo';
 import { SITE_NAME } from '../lib/site';
@@ -50,11 +52,18 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ko" className={`${wanted.variable} ${pretendard.variable}`}>
+    // suppressHydrationWarning: 아래 인라인 스크립트가 하이드레이션 전에 <html data-entry-gate>를 붙일 수 있어요.
+    <html lang="ko" className={`${wanted.variable} ${pretendard.variable}`} suppressHydrationWarning>
+      <head>
+        {/* 첫 진입 게이트(lib/entry-gate.ts): 대상 경로이고 이 탭에 기억이 없을 때만 판정 전까지 본문을 숨겨요. JS가 꺼져 있으면 그대로 보여요. */}
+        <style>{`html[${ENTRY_GATE_ATTR}=pending] body{visibility:hidden}`}</style>
+        <script dangerouslySetInnerHTML={{ __html: entryGateScript() }} />
+      </head>
       <body>
         {children}
         <ImportResume />
         <KeyboardModality />
+        <EntryGate />
       </body>
     </html>
   );

@@ -4,6 +4,7 @@
 import { AI_IDS, type AiId, type Level, type RealAiId } from './curriculum.ts';
 import { formatAiQuery } from './lesson-view.ts';
 import { displayUnverified } from './unverified.ts';
+import { safeNext } from './safe-next.ts';
 import { validateProfile, type Profile, type ProfileEntry, type ProviderPlan, type Providers } from './providers.ts';
 
 /** 설문을 마치면 처음 여는 레슨 */
@@ -81,4 +82,19 @@ export function surveyProfile(
 export function surveyHref(level: Level, profile: Profile, lessonId: string = FIRST_LESSON_ID): string {
   const q = new URLSearchParams({ level, ai: formatAiQuery(profile) });
   return `/learn/${lessonId}?${q.toString()}`;
+}
+
+/**
+ * 설문을 마친 뒤 갈 주소. next(원래 가려던 곳)가 없거나 '/'·/start·위험한 값이면 surveyHref 그대로.
+ * /learn/…이면 그 주소의 level·ai 쿼리를 설문 값으로 덮어써요(레슨이 쿼리로 수준·AI를 골라요).
+ * 그 밖의 경로는 그대로 돌려줘요(설정은 이미 저장돼 있어요).
+ */
+export function surveyDoneHref(level: Level, profile: Profile, next: unknown): string {
+  const safe = safeNext(next);
+  if (safe === '/' || safe.startsWith('/start')) return surveyHref(level, profile);
+  if (!safe.startsWith('/learn/')) return safe;
+  const url = new URL(safe, 'https://survey.invalid');
+  url.searchParams.set('level', level);
+  url.searchParams.set('ai', formatAiQuery(profile));
+  return url.pathname + url.search + url.hash;
 }

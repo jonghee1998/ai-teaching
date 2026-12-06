@@ -213,6 +213,8 @@ export const UI_TEXT = {
     loginLede: '아이디와 비밀번호를 넣으면 하던 레슨으로 바로 가요.',
     loginSubmit: '로그인',
     forgot: '비밀번호를 잊었어요',
+    guestEntry: '로그인 없이 둘러볼게요',
+    guestEntryNote: '진도는 이 브라우저에만 저장돼요. 다음에 들어오면 다시 물어봐요.',
     signupLink: '회원가입',
     recoverTitle: '비밀번호 다시 만들기',
     recoverLede: '가입할 때 받은 복구 코드로 새 비밀번호를 정해요.',

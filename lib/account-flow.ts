@@ -45,6 +45,16 @@ export function redirectTarget(state: CodeFlow): string | null {
   return state.step === 'done' ? safeNext(state.next) : null;
 }
 
+/**
+ * 가입 직후 이동할 곳: 첫 설문(/start). 원래 가려던 곳(next)이 있으면 설문이 끝난 뒤 그리로 가도록
+ * /start?next=…로 붙여요. next가 '/'(빈 값·위험한 값 포함)이거나 이미 /start면 그냥 /start.
+ */
+export function afterSignupTarget(next: unknown): string {
+  const safe = safeNext(next);
+  if (safe === '/' || /^\/start(?:[/?#]|$)/.test(safe)) return '/start';
+  return `/start?next=${encodeURIComponent(safe)}`;
+}
+
 // ── API 오류 → 화면 문구 ──
 
 type ApiBody = { error?: unknown } | null | undefined;
