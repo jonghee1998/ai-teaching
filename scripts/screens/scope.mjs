@@ -3,7 +3,7 @@
 // decideScope는 순수 함수라 tests/screens-scope.test.mjs에서 브라우저·git 없이 검사해요.
 import { execFileSync } from 'node:child_process';
 import { A11Y_EXTRA_PAGES } from './a11y.mjs';
-import { PAGES } from './checks.mjs';
+import { HEADER_STATES, INLINE_FEEDBACK_PAGES, PAGES, SIZES, feedbackShots, homeFlows, updateFlows } from './checks.mjs';
 
 /** app/<이름>/** 가 곧바로 '/<이름>' 한 화면에 대응하는 이름(허용 목록) */
 export const SCOPED_APP_DIRS = ['login', 'signup', 'start', 'about', 'glossary', 'progress', 'recover', 'privacy', 'terms'];
@@ -122,4 +122,109 @@ export function resolveScope({ env = process.env, exec = defaultExec } = {}) {
   const needsDiff = !forceFull && baseRef !== '' && baseRef !== 'main' && baseRef !== 'refs/heads/main';
   const changedFiles = needsDiff ? getChangedFiles({ baseRef, exec }) : null;
   return decideScope({ baseRef, changedFiles, forceFull });
+}
+
+/** run.mjs 첫 줄: '[screens] 범위: full|scoped|none — <이유 또는 경로>' */
+export function scopeLine(scope) {
+  return `[screens] 범위: ${scope.mode} — ${scope.reason}`;
+}
+
+// ── 범위 → 돌릴 검사 묶음 ──
+
+/**
+ * run.mjs의 검사 묶음 이름. scoped 규칙(SCOPED_BUNDLE_RULES)이 없는 새 묶음은 기본으로 켜요(안전 쪽).
+ * - lessonHtml: 레슨 HTML 크기, allLessons: 레슨 전체 실습 블록 순회(둘 다 lessons의 레슨만)
+ * - firstLoad: 첫 화면 요청 수(고른 PAGES만)
+ * - sheet·homeFlows·updateFlows·feedback·headerStates·longName: 홈('/')을 고를 때만
+ * - loginRedirects·entryGate·saveUnavailable: 로그인('/login')을 고를 때만(saveUnavailable은 두 번째 서버)
+ * - inlineFeedback·errorFixture: 본문 의견 버튼·오류 화면 fixture(세 번째 서버) — full에서만
+ */
+export const BUNDLE_KEYS = [
+  'lessonHtml',
+  'allLessons',
+  'firstLoad',
+  'sheet',
+  'homeFlows',
+  'updateFlows',
+  'loginRedirects',
+  'entryGate',
+  'feedback',
+  'headerStates',
+  'longName',
+  'inlineFeedback',
+  'saveUnavailable',
+  'errorFixture',
+];
+
+const HOME_BUNDLE = (s) => s.pathnames.has('/');
+const LOGIN_BUNDLE = (s) => s.pathnames.has('/login');
+
+/** scoped일 때 묶음별로 켤지 정하는 규칙(s: {pathnames, pages, lessons}) */
+const SCOPED_BUNDLE_RULES = {
+  lessonHtml: (s) => s.lessons.length > 0,
+  allLessons: (s) => s.lessons.length > 0,
+  firstLoad: (s) => s.pages.length > 0,
+  sheet: HOME_BUNDLE,
+  homeFlows: HOME_BUNDLE,
+  updateFlows: HOME_BUNDLE,
+  feedback: HOME_BUNDLE,
+  headerStates: HOME_BUNDLE,
+  longName: HOME_BUNDLE,
+  loginRedirects: LOGIN_BUNDLE,
+  entryGate: LOGIN_BUNDLE,
+  saveUnavailable: LOGIN_BUNDLE,
+  // 이 화면들을 고르는 규칙이 없어요(app/error.tsx·not-found.tsx는 decideScope에서 full) → scoped에선 항상 꺼요.
+  inlineFeedback: () => false,
+  errorFixture: () => false,
+};
+
+/**
+ * 범위(decideScope 결과)로 돌릴 검사를 골라요. 순수 함수.
+ * 결과: {mode, pages, a11yPaths, lessons, bundles}
+ * - pages: 찍을 PAGES 항목, a11yPaths: 접근성 검사 경로(PAGES + A11Y_EXTRA_PAGES 중)
+ * - lessons: 레슨 id 목록, null이면 레슨 전부(full)
+ * - bundles: BUNDLE_KEYS별 켜짐(true)/꺼짐(false)
+ * full(또는 모르는 mode)이면 지금처럼 전부, none이면 아무것도 안 해요.
+ */
+export function selectChecks(scope, { pages = PAGES, extraPages = A11Y_EXTRA_PAGES, bundleKeys = BUNDLE_KEYS } = {}) {
+  const mode = scope?.mode;
+  if (mode === 'none') {
+    return { mode, pages: [], a11yPaths: [], lessons: [], bundles: Object.fromEntries(bundleKeys.map((k) => [k, false])) };
+  }
+  if (mode !== 'scoped') {
+    return {
+      mode: 'full',
+      pages: [...pages],
+      a11yPaths: knownPaths(pages, extraPages),
+      lessons: null,
+      bundles: Object.fromEntries(bundleKeys.map((k) => [k, true])),
+    };
+  }
+  const pathnames = new Set((scope.paths ?? []).map(pathnameOf));
+  const lessons = [...(scope.lessons ?? [])];
+  const picked = pages.filter((p) => pathnames.has(pathnameOf(p.path)));
+  const a11yPaths = knownPaths(pages, extraPages).filter((p) => pathnames.has(pathnameOf(p)));
+  const s = { pathnames, pages: picked, lessons };
+  const bundles = Object.fromEntries(bundleKeys.map((k) => [k, SCOPED_BUNDLE_RULES[k] ? SCOPED_BUNDLE_RULES[k](s) : true]));
+  return { mode, pages: picked, a11yPaths, lessons, bundles };
+}
+
+/**
+ * 고른 검사로 나와야 할 스크린샷 장수. 꺼진 묶음은 0장, PAGES는 SIZES.length × 고른 PAGES 수.
+ * full이면 예전 고정값(SIZES.length * PAGES.length 등)과 같아요. 순수 함수.
+ */
+export function expectedShotCounts(selection, { sizes = SIZES } = {}) {
+  const on = (k) => (selection.bundles[k] ? 1 : 0);
+  const n = sizes.length;
+  return {
+    pages: n * selection.pages.length,
+    sheet: n * on('sheet'),
+    diag: n * selection.pages.filter((p) => p.slug === 'start').length,
+    // 홈 진도 상태 수는 모듈 1 레슨 수와 상관없어요(진도 글자만 달라져요).
+    home: n * homeFlows(1).length * on('homeFlows'),
+    update: n * updateFlows().length * on('updateFlows'),
+    feedback: sizes.reduce((sum, s) => sum + feedbackShots(s.name).length, 0) * on('feedback'),
+    inline: n * Object.values(INLINE_FEEDBACK_PAGES).flat().filter((p) => p.shot).length * on('inlineFeedback'),
+    header: n * HEADER_STATES.length * on('headerStates'),
+  };
 }
