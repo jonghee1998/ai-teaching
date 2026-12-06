@@ -203,6 +203,16 @@ export const UI_TEXT = {
     /** 시크릿 키(secret) 두 칸 제목 */
     secretWhere: '넣는 곳',
     secretNever: '넣으면 안 되는 곳',
+    /** 부탁 바꿔 보기(askswitch) */
+    askswitch: {
+      /** 제목이 없을 때 버튼 묶음 이름(스크린 리더) */
+      group: '부탁 고르기',
+      prompt: '보낸 부탁',
+      answer: 'AI 답 예시',
+      foot: '실제 답은 AI·요금제마다 달라요',
+      /** 부탁을 바꿨을 때 스크린 리더에 알리는 한 줄 */
+      live: (label: string, prompt: string) => `지금 보는 부탁: ${label}. 보낸 부탁: ${prompt}. 아래 AI 답 예시가 바뀌었어요.`,
+    },
   },
   account: {
     login: '로그인',
