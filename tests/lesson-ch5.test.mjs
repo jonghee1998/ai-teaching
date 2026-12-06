@@ -487,3 +487,28 @@ test('5장은 키 같은 실데이터·연락처를 쓰지 않고, AI·모델 �
     assert.doesNotMatch(outsideByAi, /ChatGPT|Claude|Gemini|GPT-\d|Opus|Sonnet|Haiku|Copilot/, `${l.id}: AI·모델 이름(본문은 AI와 상관없이 써요)`);
   }
 });
+
+// 5장 본문이 '○장에서 다뤄요'처럼 다른 장을 가리키면, 그 장 레슨에 그 주제가 실제로 있어야 해요.
+// (예전에 5-9가 'Actions 설정은 9장에서'라고 했지만 9장에는 Actions가 없었어요.)
+const CROSS_REF_TOPICS = {
+  7: /PR|코딩 에이전트/,
+  8: /인터넷에 올리기|배포/,
+};
+const chapterText = (n) =>
+  readdirSync(new URL(`../content/lessons/${n}/`, import.meta.url))
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => bodyText(JSON.parse(read(`content/lessons/${n}/${f}`))))
+    .join('\n');
+
+test('5장이 가리키는 다른 장(○장)에는 그 주제가 실제로 있고, Actions는 이름과 쓰임만 소개한다(9장 안내 없음)', () => {
+  for (const l of CH5) {
+    for (const [, n] of bodyText(l).matchAll(/(\d+)장/g)) {
+      const ch = Number(n);
+      if (ch === 5) continue;
+      assert.ok(CROSS_REF_TOPICS[ch], `${l.id}: ${ch}장을 가리키는데 확인된 주제 목록에 없어요`);
+      assert.match(chapterText(ch), CROSS_REF_TOPICS[ch], `${l.id}: ${ch}장에 가리킨 주제가 없어요`);
+    }
+  }
+  assert.doesNotMatch(chapterText(9), /Actions|액션/, '9장에 Actions가 생기면 이 검사를 다시 봐요');
+  for (const id of ['5-8', '5-9']) assert.doesNotMatch(bodyText(lessonOf(id)), /9장/, `${id}: 9장에는 GitHub Actions 내용이 없어요`);
+});
