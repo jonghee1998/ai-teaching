@@ -268,7 +268,7 @@ export type LessonV3 = {
   why: string[];
   sections: LessonSection[];
   mistakes: Mistake[];
-  /** 해 보기(선택): 직접 해 봐야 이해되거나 바로 쓸모가 생길 때만. 없으면 '해 보기' 칸을 그리지 않아요 */
+  /** 실습(선택): 직접 해 봐야 이해되거나 바로 쓸모가 생길 때만. 없으면 '실습' 칸을 그리지 않아요 */
   practice?: PracticeV3;
   /** 체크(모든 수준 공통) 2~3개 */
   quiz: QuizItem[];

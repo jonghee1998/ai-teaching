@@ -1,6 +1,6 @@
 // 4장 레슨(4-1~4-6, 일상에 쓰기)을 형식 3으로 다시 쓴 결과 검사.
 // - 여섯 레슨 모두 형식 3 스키마·분량·금지 표현·구조(연속 문단·비문단 요소) 검사를 통과해요.
-// - 장 지침: 레슨마다 실제 일(요약, 엑셀 수식, 출처 검색, 그림 만들기, 음성 대화, 프롬프트 틀)을 해 보기로 둬요.
+// - 장 지침: 레슨마다 실제 일(요약, 엑셀 수식, 출처 검색, 그림 만들기, 음성 대화, 프롬프트 틀)을 실습으로 둬요.
 // - 그림을 만들지 않는 AI(Claude)는 AI별 차이 블록에 무료 대안(ChatGPT·Gemini 무료 요금제)을 적고 TODO(확인 필요)로 남겨요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -56,11 +56,11 @@ test('4장은 줄글만 잇지 않는다: 레슨마다 목록·단계·표·강�
   for (const l of CH4) assert.equal(l.sections.filter((s) => s.diagram).length, 0, l.id);
 });
 
-test('장 지침: 레슨마다 실제 일을 해 보기로 둔다(2~3단계·무료로 끝까지)', () => {
+test('장 지침: 레슨마다 실제 일을 실습으로 둔다(2~3단계·무료로 끝까지)', () => {
   const want = { '4-1': /요약/, '4-2': /수식/, '4-3': /출처/, '4-4': /그림/, '4-5': /말로/, '4-6': /\[자료\]/ };
   for (const l of CH4) {
     const p = l.practice;
-    assert.ok(p, `${l.id}: 해 보기 있음`);
+    assert.ok(p, `${l.id}: 실습 있음`);
     assert.ok(p.steps.length >= 2 && p.steps.length <= 3, l.id);
     assert.ok(p.prompt.trim() && p.check.trim(), l.id);
     assert.equal(p.minPlan, 'free', l.id);
@@ -78,7 +78,7 @@ test('그림 만들기(4-4): Claude 차이 블록에 무료 대안과 TODO(확�
   for (const l of CH4.filter((x) => x.id !== '4-4')) assert.equal(l.practice.byAi, undefined, l.id);
 });
 
-test('4장 해 보기 칸은 모든 수준에서 실수 다음에 그려진다', () => {
+test('4장 실습 칸은 모든 수준에서 실수 다음에 그려진다', () => {
   for (const l of CH4)
     for (const lv of LEVELS) {
       const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
@@ -144,7 +144,7 @@ test('4장은 지어낸 모델 이름·버튼 이름·요금 수치를 쓰지 �
   }
 });
 
-test('4-2 해 보기 메모의 점심 합계는 확인할 것에 적은 값(2만 5,500원)과 같다', () => {
+test('4-2 실습 메모의 점심 합계는 확인할 것에 적은 값(2만 5,500원)과 같다', () => {
   const p = lessonOf('4-2').practice;
   const memo = p.prompt.split('\n')[1];
   const lunch = memo

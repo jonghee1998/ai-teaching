@@ -1,6 +1,6 @@
 // 8장 레슨(8-1~8-4, 직접 만들기)을 형식 3으로 다시 쓴 결과 검사.
 // - 네 레슨 모두 형식 3 스키마·분량·금지 표현·구조(연속 문단·비문단 요소) 검사를 통과해요.
-// - 실습 중심 장: 만드는 순서는 번호 단계(steps)로 끊고, 네 레슨 모두 무료로 끝까지 가는 해 보기를 둬요.
+// - 실습 중심 장: 만드는 순서는 번호 단계(steps)로 끊고, 네 레슨 모두 무료로 끝까지 가는 실습을 둬요.
 // - 막히는 지점(오류 메시지 읽기·보이는 그대로 다시 묻기·캐시)은 본문 표와 자주 하는 실수로 다뤄요.
 // - 도식은 구조·흐름이 있는 8-3(올리기 흐름)·8-4(고치고 다시 올리기 cycle)에만 있어요.
 import { test } from 'node:test';
@@ -92,10 +92,10 @@ test('도식은 구조·흐름이 있는 8-3(올리기 flow)·8-4(고치고 다�
   for (const id of ['8-1', '8-2']) assert.equal(lessonOf(id).sections.filter((s) => s.diagram).length, 0, id);
 });
 
-test('해 보기: 네 레슨 모두 무료로 끝까지(2~3단계, minPlan free, AI별 차이 블록 없음)', () => {
+test('실습: 네 레슨 모두 무료로 끝까지(2~3단계, minPlan free, AI별 차이 블록 없음)', () => {
   for (const l of CH8) {
     const p = l.practice;
-    assert.ok(p, `${l.id}: 해 보기 있음`);
+    assert.ok(p, `${l.id}: 실습 있음`);
     assert.ok(p.steps.length >= 2 && p.steps.length <= 3, l.id);
     assert.ok(p.prompt.trim() && p.check.trim(), l.id);
     assert.equal(p.minPlan, 'free', l.id);

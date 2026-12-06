@@ -16,7 +16,7 @@ export function expectedPracticeBlocks(lesson, level, aiQuery, providers, picked
   if (!profile) return [];
   // 형식 3(format 3)은 실습이 모든 수준에 하나예요.
   const practice = lesson.format === 3 ? lesson.practice : lesson.byLevel[level].practice;
-  // 형식 3의 해 보기는 선택이에요. 없으면 실습 칸이 없으니 블록도 0개예요.
+  // 형식 3의 실습은 선택이에요. 없으면 실습 칸이 없으니 블록도 0개예요.
   if (!practice) return [];
   const choice = practiceChoice(practice, profile, providers, picked);
   const item = choice.item;

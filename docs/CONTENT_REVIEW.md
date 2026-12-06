@@ -102,7 +102,7 @@ _생성: 2026-12-05 · `npm run content:check` · 이 표시 사이는 도구가
 
 | 필드 | 앞뒤 글 |
 | --- | --- |
-| `practice.byAi.claude.note` | Claude는 대화창에서 그림 파일을 만들지 않아요. TODO(확인 필요) 이 해 보기는 ChatGPT나 Gemini의 무료 요… |
+| `practice.byAi.claude.note` | Claude는 대화창에서 그림 파일을 만들지 않아요. TODO(확인 필요) 이 실습은 ChatGPT나 Gemini의 무료 요… |
 
 </details>
 

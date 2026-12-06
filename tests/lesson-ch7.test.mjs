@@ -1,8 +1,8 @@
 // 7장 레슨(7-1~7-6, 코딩 에이전트 원리)을 형식 3으로 다시 쓴 결과 검사.
 // - 여섯 레슨 모두 형식 3 스키마·분량·금지 표현·구조(연속 문단·비문단 요소) 검사를 통과해요.
 // - 장 지침: 작동 순서(읽기→계획→수정→테스트→PR)는 7-2에 번호 단계와 도식으로, 클라우드 vs 로컬은 7-3에 비교 표로 둬요.
-// - 제품·요금제별 차이는 7-3 해 보기의 AI별 차이 블록에만 두고, 요금제 포함 여부는 TODO(확인 필요)로 남겨요.
-// - 해 보기는 선택: 바로 써먹는 7-2~7-5에만 있고, 개념 레슨 7-1과 안전 원칙 레슨 7-6에는 없어요.
+// - 제품·요금제별 차이는 7-3 실습의 AI별 차이 블록에만 두고, 요금제 포함 여부는 TODO(확인 필요)로 남겨요.
+// - 실습은 선택: 바로 써먹는 7-2~7-5에만 있고, 개념 레슨 7-1과 안전 원칙 레슨 7-6에는 없어요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -76,14 +76,14 @@ test('장 지침: 클라우드 vs 로컬은 7-3 비교 표로 둔다', () => {
   assert.ok(table.rows.length >= 3);
 });
 
-test('해 보기는 선택: 7-2~7-5만 있고 2~3단계·무료로 끝까지, 7-1·7-6은 없다', () => {
+test('실습은 선택: 7-2~7-5만 있고 2~3단계·무료로 끝까지, 7-1·7-6은 없다', () => {
   for (const l of CH7) {
     const p = l.practice;
     if (l.id === '7-1' || l.id === '7-6') {
-      assert.equal(p, undefined, `${l.id}: 해 보기 없음`);
+      assert.equal(p, undefined, `${l.id}: 실습 없음`);
       continue;
     }
-    assert.ok(p, `${l.id}: 해 보기 있음`);
+    assert.ok(p, `${l.id}: 실습 있음`);
     assert.ok(p.steps.length >= 2 && p.steps.length <= 3, l.id);
     assert.ok(p.prompt.trim() && p.check.trim(), l.id);
     assert.equal(p.minPlan, 'free', l.id);
@@ -97,12 +97,12 @@ test('제품·요금제 차이는 7-3 AI별 차이 블록에만, 요금제 포�
   assert.match(by.claude.note, /Claude Code/);
   for (const ai of ['chatgpt', 'claude', 'gemini']) {
     assert.ok(by[ai].note.includes(TODO), ai);
-    assert.equal(by[ai].paidOnly, undefined, `${ai}: 해 보기 자체는 무료로 돼요`);
+    assert.equal(by[ai].paidOnly, undefined, `${ai}: 실습 자체는 무료로 돼요`);
   }
   for (const l of CH7.filter((x) => x.id !== '7-3')) assert.equal(l.practice?.byAi, undefined, l.id);
 });
 
-test('7장 해 보기 칸은 있는 레슨에만 그려지고, 용어 풀이는 왕초보만 본다', () => {
+test('7장 실습 칸은 있는 레슨에만 그려지고, 용어 풀이는 왕초보만 본다', () => {
   for (const l of CH7)
     for (const lv of LEVELS) {
       const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
