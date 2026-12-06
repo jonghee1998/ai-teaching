@@ -75,6 +75,7 @@ import {
 } from './a11y.mjs';
 import { gzipSync } from 'node:zlib';
 import { STATUS_TEXT } from '../../lib/status-text.ts';
+import { ENTRY_GATE_ATTR, ENTRY_PASS_KEY } from '../../lib/entry-gate.ts';
 
 const ROOT = process.cwd();
 // --quality: 접근성·성능 점검만 돌려요(개발 중 빠르게 보기). CI는 플래그 없이 전부 돌려요.
@@ -89,6 +90,23 @@ const fail = (msg) => {
   console.log(`  ✗ ${msg}`);
 };
 const check = (cond, msg) => (cond ? ok(msg) : fail(msg));
+
+/**
+ * 첫 진입 게이트(lib/entry-gate.ts)를 건너뛰는 컨텍스트: 페이지마다 문서 스크립트보다 먼저 sessionStorage에 'guest' 기억을 넣어요.
+ * 기존 비로그인·가짜 로그인 검사는 모두 이 헬퍼로 열어요(EntryGate가 /api/auth/me를 더 부르지 않아 요청 수도 그대로예요).
+ * 게이트 자체는 checkEntryGate·checkSaveUnavailableGuest가 기억 없는 browser.newContext로 따로 확인해요.
+ */
+async function newPassContext(browser, opts) {
+  const context = await browser.newContext(opts);
+  await context.addInitScript((key) => {
+    try {
+      window.sessionStorage.setItem(key, 'guest');
+    } catch {
+      /* 막혀 있으면 게이트 검사에서 드러나요 */
+    }
+  }, ENTRY_PASS_KEY);
+  return context;
+}
 
 function readLesson(id) {
   const [mod] = id.split('-');
@@ -914,7 +932,7 @@ async function checkHomeFlows(browser, base, size, homeShots) {
   for (const flow of homeFlows(module1Total())) {
     const label = `${size.name} 홈 진도 · ${flow.label}`;
     console.log(`\n${label}`);
-    const context = await browser.newContext({
+    const context = await newPassContext(browser, {
       viewport: { width: size.width, height: size.height },
       isMobile: size.name === 'mobile',
       hasTouch: size.name === 'mobile',
@@ -998,7 +1016,7 @@ async function checkUpdateFlows(browser, base, size, updateShots) {
   for (const flow of updateFlows()) {
     const label = `${size.name} 내용 변경 · ${flow.label}`;
     console.log(`\n${label}`);
-    const context = await browser.newContext({
+    const context = await newPassContext(browser, {
       viewport: { width: size.width, height: size.height },
       isMobile: size.name === 'mobile',
       hasTouch: size.name === 'mobile',
@@ -1094,7 +1112,7 @@ async function openFeedback(page, entry) {
 }
 
 async function checkFeedbackEntries(browser, base, size, shots) {
-  const context = await browser.newContext({
+  const context = await newPassContext(browser, {
     viewport: { width: size.width, height: size.height },
     isMobile: size.name === 'mobile',
     hasTouch: size.name === 'mobile',
@@ -1248,7 +1266,7 @@ async function checkInlineOn(page, size, label, headerWant) {
 
 // 서버 세 개(기본·저장 준비 중·오류 fixture)의 본문 '의견 보내기' 검사. bases[그룹]이 없으면(서버를 못 띄움) 그 화면은 실패로 남겨요.
 async function checkInlineFeedback(browser, size, bases, shots) {
-  const context = await browser.newContext({
+  const context = await newPassContext(browser, {
     viewport: { width: size.width, height: size.height },
     isMobile: size.name === 'mobile',
     hasTouch: size.name === 'mobile',
@@ -1349,7 +1367,7 @@ async function checkInlineFeedback(browser, size, bases, shots) {
 async function checkHeaderStates(browser, base, size, shots) {
   const desktop = size.name === 'desktop';
   for (const state of HEADER_STATES) {
-    const context = await browser.newContext({
+    const context = await newPassContext(browser, {
       viewport: { width: size.width, height: size.height },
       isMobile: !desktop,
       hasTouch: !desktop,
@@ -1489,6 +1507,132 @@ async function checkLoginRedirects(context, base, size) {
   await page.close();
 }
 
+// ── 첫 진입 게이트(lib/entry-gate.ts·components/EntryGate.tsx) ──
+// 기억 없는 새 컨텍스트(newPassContext가 아님)로 확인해요. 실패 라벨 앞머리 '게이트'로 헬퍼 누락(기존 검사 쪽 실패)과 구분해요.
+const GUEST_BUTTON = 'button[data-guest-entry]';
+
+function gateContext(browser, size) {
+  return browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.name === 'mobile', hasTouch: size.name === 'mobile' });
+}
+
+const hasGateAttr = (page) => page.evaluate((a) => document.documentElement.hasAttribute(a), ENTRY_GATE_ATTR);
+
+async function visible(page, selector) {
+  try {
+    await page.locator(selector).first().waitFor({ state: 'visible', timeout: WAIT_MS });
+    return await page.locator(selector).first().isVisible();
+  } catch {
+    return false;
+  }
+}
+
+/** 이동이 끝난 뒤 잠깐 더 기다려 늦게 /login으로 가지 않는지 봐요. */
+async function settle(page) {
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.waitForTimeout(500);
+}
+
+async function checkEntryGate(browser, base, size) {
+  const lessons = allLessons();
+  const first = `/learn/${lessons[0].id}?level=beginner`;
+  const other = `/learn/${lessons[1].id}`;
+  for (const from of ['/', first]) {
+    const label = `${size.name} 게이트 ${from}`;
+    console.log(`\n${label}`);
+    const context = await gateContext(browser, size);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(`pageerror: ${err?.message ?? err}`));
+    let stage = '로그인 화면 도착';
+    try {
+      await page.goto(base + from, { waitUntil: 'domcontentloaded' });
+      await page.waitForURL((u) => u.pathname === '/login', { timeout: WAIT_MS }).catch(() => {});
+      const url = page.url();
+      check(isLoginRedirect(url, `/login?next=${encodeURIComponent(from)}`), `${label}: /login?next=${from} 도착 (도착 ${url.replace(base, '')})`);
+      await settle(page);
+      check(!(await hasGateAttr(page)), `${label}: /login에서 html[${ENTRY_GATE_ATTR}] 속성 없음 (속성 남음이면 실패)`);
+      check(await visible(page, '#login-id'), `${label}: 로그인 폼 보임`);
+      check(await visible(page, GUEST_BUTTON), `${label}: 게스트 버튼 보임`);
+      await noHorizontalScroll(page, size, `${label}(로그인 화면)`);
+      stage = '게스트 버튼';
+      await page.locator(GUEST_BUTTON).first().click();
+      const want = new URL(from, base);
+      await page.waitForURL((u) => u.pathname === want.pathname && u.search === want.search, { timeout: WAIT_MS }).catch(() => {});
+      await settle(page);
+      const back = new URL(page.url());
+      check(back.pathname + back.search === from, `${label}: 게스트 버튼 → ${from} 도착 (도착 ${back.pathname + back.search})`);
+      check(!(await hasGateAttr(page)), `${label}: 게스트 뒤 html[${ENTRY_GATE_ATTR}] 속성 없음`);
+      check(await visible(page, 'main'), `${label}: 게스트 뒤 본문 보임`);
+      const pass = await page.evaluate((k) => sessionStorage.getItem(k), ENTRY_PASS_KEY);
+      check(pass === 'guest', `${label}: 탭 기억 'guest' (${pass})`);
+      stage = '다른 레슨 이동';
+      await page.goto(base + other, { waitUntil: 'domcontentloaded' });
+      await settle(page);
+      const moved = new URL(page.url());
+      check(moved.pathname === other, `${label}: 다른 레슨 ${other}은 /login으로 안 감 (도착 ${moved.pathname + moved.search})`);
+      check(!(await hasGateAttr(page)), `${label}: 다른 레슨에서 html[${ENTRY_GATE_ATTR}] 속성 없음`);
+      check(await visible(page, 'main'), `${label}: 다른 레슨 본문 보임`);
+      check(errors.length === 0, `${label}: 페이지 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
+    } catch (err) {
+      fail(`${label}: ${stage} 단계에서 확인 실패 (${err?.message ?? err})`);
+    } finally {
+      await context.close();
+    }
+  }
+  // 예외 경로: 기억 없이도 이동 없음·속성 없음
+  const context = await gateContext(browser, size);
+  const page = await context.newPage();
+  try {
+    for (const path of ['/terms', '/privacy']) {
+      const label = `${size.name} 게이트 예외 ${path}`;
+      console.log(`\n${label}`);
+      try {
+        await page.goto(base + path, { waitUntil: 'domcontentloaded' });
+        await settle(page);
+        const at = new URL(page.url()).pathname;
+        check(at === path, `${label}: 이동 없음 (도착 ${at})`);
+        check(!(await hasGateAttr(page)), `${label}: html[${ENTRY_GATE_ATTR}] 속성 없음`);
+        check(await visible(page, 'main'), `${label}: 본문 보임`);
+      } catch (err) {
+        fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+      }
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+// DATABASE_URL 빈 값 서버의 /login(저장 준비 중 안내)에서도 게스트 버튼으로 빠져나갈 수 있는지 확인해요.
+async function checkSaveUnavailableGuest(browser, base, size) {
+  const label = `${size.name} 게이트 저장 준비 중 /login?next=/`;
+  console.log(`\n${label}`);
+  if (!base) {
+    fail(`${label}: 서버를 띄우지 못해 확인하지 못했어요`);
+    return;
+  }
+  const context = await gateContext(browser, size);
+  const page = await context.newPage();
+  try {
+    await page.goto(base + '/login?next=/', { waitUntil: 'networkidle' });
+    const want = STATUS_TEXT.saveUnavailable.title;
+    const h1 = ((await page.locator('h1').first().textContent()) ?? '').trim();
+    check(h1 === want, `${label}: 제목 '${want}' (${h1})`);
+    check(await visible(page, GUEST_BUTTON), `${label}: 게스트 버튼 보임`);
+    await noHorizontalScroll(page, size, label);
+    await page.locator(GUEST_BUTTON).first().click();
+    await page.waitForURL((u) => u.pathname === '/', { timeout: WAIT_MS }).catch(() => {});
+    await settle(page);
+    const at = new URL(page.url()).pathname;
+    check(at === '/', `${label}: 게스트 버튼 → / 도착, 다시 /login으로 안 감 (도착 ${at})`);
+    check(!(await hasGateAttr(page)), `${label}: / 에서 html[${ENTRY_GATE_ATTR}] 속성 없음`);
+    check(await visible(page, 'main'), `${label}: / 본문 보임`);
+  } catch (err) {
+    fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+  } finally {
+    await context.close();
+  }
+}
+
 // ── 접근성(4단계 공개 전 마무리) ──
 // 페이지마다 lang·제목 순서·그림 대체 텍스트·컨트롤 이름·글자 대비를 재고, Tab으로 옮겨 다니며 포커스 표시를 봐요.
 // 새 페이지(깨끗한 상태)로 열어 다른 검사와 섞이지 않게 해요. 캡처는 하지 않아요.
@@ -1535,7 +1679,7 @@ async function checkA11y(context, base, size) {
 async function checkFirstLoad(browser, base, size) {
   const rows = [];
   for (const p of PAGES) {
-    const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.name === 'mobile', hasTouch: size.name === 'mobile' });
+    const context = await newPassContext(browser, { viewport: { width: size.width, height: size.height }, isMobile: size.name === 'mobile', hasTouch: size.name === 'mobile' });
     const page = await context.newPage();
     let count = 0;
     page.on('request', () => count++);
@@ -1691,7 +1835,7 @@ async function main() {
     for (const size of SIZES) {
       console.log(`\n${size.name} 첫 화면 요청 수`);
       await checkFirstLoad(browser, base, size);
-      const a11yContext = await browser.newContext({
+      const a11yContext = await newPassContext(browser, {
         viewport: { width: size.width, height: size.height },
         isMobile: size.name === 'mobile',
         hasTouch: size.name === 'mobile',
@@ -1700,7 +1844,7 @@ async function main() {
       await a11yContext.close();
     }
     for (const size of QUALITY_ONLY ? [] : SIZES) {
-      const context = await browser.newContext({
+      const context = await newPassContext(browser, {
         viewport: { width: size.width, height: size.height },
         isMobile: size.name === 'mobile',
         hasTouch: size.name === 'mobile',
@@ -1751,6 +1895,7 @@ async function main() {
       await checkHomeFlows(browser, base, size, homeShots);
       await checkUpdateFlows(browser, base, size, updateShots);
       await checkLoginRedirects(context, base, size);
+      await checkEntryGate(browser, base, size);
       await checkFeedbackEntries(browser, base, size, feedbackShotFiles);
       await checkHeaderStates(browser, base, size, headerShots);
       console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
@@ -1788,6 +1933,7 @@ async function main() {
         }
       }
       for (const size of SIZES) await checkInlineFeedback(browser, size, bases, inlineShots);
+      for (const size of SIZES) await checkSaveUnavailableGuest(browser, bases.saveUnavailable, size);
     }
   } catch (err) {
     fail(`실행 오류: ${err?.message ?? err}`);

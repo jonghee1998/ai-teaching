@@ -7,6 +7,7 @@
 import type { Level } from './curriculum.ts';
 import type { ProfileEntry } from './providers.ts';
 import type { ResetResult } from './progress-store.ts';
+import { browserSession, clearEntryPass, type SessionLike } from './entry-gate.ts';
 import {
   IMPORT_WAIT_MS,
   browserStorage,
@@ -97,9 +98,17 @@ export async function confirmAndResetProgress(
   return store.resetProgress(owner);
 }
 
-/** 로그아웃·탈퇴 응답을 받은 뒤 불러요. 200일 때만 브라우저 학습 기록을 지우고 true(실패 응답이면 그대로 남겨요). */
-export function clearAfterSignOut(status: number, storage: KeyValueStorage | null = browserStorage()): boolean {
+/**
+ * 로그아웃·탈퇴 응답을 받은 뒤 불러요. 200일 때만 브라우저 학습 기록과 이 탭의 첫 진입 기억(sessionStorage)을 지우고 true
+ * (실패 응답이면 그대로 남겨요).
+ */
+export function clearAfterSignOut(
+  status: number,
+  storage: KeyValueStorage | null = browserStorage(),
+  session: SessionLike | null = browserSession(),
+): boolean {
   if (status !== 200) return false;
   clearLearnerBrowserData(storage);
+  clearEntryPass(session);
   return true;
 }
