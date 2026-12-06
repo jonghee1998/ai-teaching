@@ -25,8 +25,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (await currentUser()) redirect(next);
   return (
     <AccountShell>
+      {/* 첫 진입 화면이라 맨 위에 사이트 아이콘을 둬요(장식이라 alt 빈 값). */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="entry-mark" src="/apple-icon.png" alt="" width={56} height={56} />
       <LoginForm next={next} />
-      <GuestEntry next={next} />
+      <p className="or-rule"><span>{UI_TEXT.account.loginOr}</span></p>
+      <GuestEntry next={next} quiet />
     </AccountShell>
   );
 }

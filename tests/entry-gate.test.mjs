@@ -179,6 +179,10 @@ test('layout·EntryGate·로그인 화면 연결', () => {
   assert.match(gate, /return \(\) => \{\s*alive = false;\s*release\(\);/);
   const login = readFileSync('app/login/page.tsx', 'utf8');
   assert.match(login, /<SaveUnavailable guestNext=\{next\} \/>/);
-  assert.match(login, /<LoginForm next=\{next\} \/>\s*<GuestEntry next=\{next\} \/>/);
+  assert.match(login, /<LoginForm next=\{next\} \/>[\s\S]*?<GuestEntry next=\{next\} quiet \/>/);
+  assert.match(login, /className="entry-mark"/);
+  assert.match(login, /className="or-rule"/);
+  assert.equal(UI_TEXT.account.loginTitle, 'AI를 제대로 쓰는 법');
+  assert.ok(UI_TEXT.account.loginOr);
   assert.ok(UI_TEXT.account.guestEntry && UI_TEXT.account.guestEntryNote);
 });

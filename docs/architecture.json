@@ -391,7 +391,7 @@
             ],
             [
               "/login",
-              "아이디·비밀번호 → POST /api/auth/login → 성공하면 브라우저 기록 이관을 시작(소유자 고정, 3초까지만 기다림)하고 next로 이동. 401은 이유를 가리지 않고 같은 문구, 429는 '잠시 뒤 다시 해 주세요'. 첫 진입 게이트(lib/entry-gate.ts·components/EntryGate.tsx): 홈·레슨 등에 탭 기억(sessionStorage ait:entry-pass)이 없고 GET /api/auth/me가 200 {user:null}이면 여기로 보냄(오류·1500ms 시간 초과는 fail-open). 폼 아래(DB 없음이면 준비 중 안내 위) '로그인 없이 둘러볼게요'가 guest 기억을 쓰고 next로 이동"
+              "아이디·비밀번호 → POST /api/auth/login → 성공하면 브라우저 기록 이관을 시작(소유자 고정, 3초까지만 기다림)하고 next로 이동. 401은 이유를 가리지 않고 같은 문구, 429는 '잠시 뒤 다시 해 주세요'. 첫 진입 게이트(lib/entry-gate.ts·components/EntryGate.tsx): 홈·레슨 등에 탭 기억(sessionStorage ait:entry-pass)이 없고 GET /api/auth/me가 200 {user:null}이면 여기로 보냄(오류·1500ms 시간 초과는 fail-open). 폼 아래(DB 없음이면 준비 중 안내 위) '로그인 없이 둘러볼게요'가 guest 기억을 쓰고 next로 이동. 첫 진입 화면이라 맨 위 사이트 아이콘·첫 방문용 제목('AI를 제대로 쓰는 법'), 게스트 버튼은 '또는' 구분선 아래·안내는 sub 13px 한 줄(GuestEntry quiet)"
             ],
             [
               "/recover",
