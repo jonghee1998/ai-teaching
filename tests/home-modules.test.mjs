@@ -8,7 +8,7 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ModuleIntroView } from '../components/ModuleIntroView.ts';
-import { moduleStats } from '../lib/home.ts';
+import { moduleStats, chapterMeta } from '../lib/home.ts';
 import { v3ReadingMinutes } from '../lib/lesson-view.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
 
@@ -29,10 +29,22 @@ test('moduleStats: 장마다 레슨 수와 읽는 시간(형식 3 메타의 합)
     const s = stats.get(m.id);
     assert.ok(s, `${m.id}장 통계 없음`);
     assert.equal(s.lessons, mine.length);
-    assert.equal(s.minutes, Math.round(mine.reduce((a, l) => a + v3ReadingMinutes(l), 0)));
+    assert.equal(s.minutes, mine.reduce((a, l) => a + v3ReadingMinutes(l), 0));
     assert.ok(Number.isInteger(s.minutes) && s.minutes >= 2 * mine.length);
   }
   assert.equal(moduleStats([]).size, 0);
+});
+
+test('chapterMeta: 레슨 N개 · 약 M분', () => {
+  assert.equal(chapterMeta(7, 54), '레슨 7개 · 약 54분');
+});
+
+test('ModuleIntroView 소스: 제목 → promise → 메타 → children 순서, module.promise·chapterMeta 사용', () => {
+  const v = src('components/ModuleIntroView.ts');
+  assert.match(v, /module\.promise/);
+  assert.match(v, /chapterMeta\(/);
+  const order = ["'h3'", "'promise'", "'mmeta'", 'children,'].map((k) => v.indexOf(k, v.indexOf('return h(')));
+  assert.ok(order.every((i) => i >= 0) && order.every((x, i) => i === 0 || x > order[i - 1]), String(order));
 });
 
 test('UI_TEXT.home.moduleMeta: 레슨 N개 · 약 M분', () => {

@@ -4,8 +4,7 @@
 
 import { createElement as h, type ReactNode } from 'react';
 import type { Module } from '../lib/curriculum.ts';
-import type { ModuleStats } from '../lib/home.ts';
-import { UI_TEXT } from '../lib/ui-text.ts';
+import { chapterMeta, type ModuleStats } from '../lib/home.ts';
 
 export function ModuleIntroView({
   module,
@@ -21,7 +20,7 @@ export function ModuleIntroView({
     { className: 'what' },
     h('h3', null, module.title),
     h('p', { className: 'promise' }, module.promise),
-    stats ? h('p', { className: 'mmeta' }, UI_TEXT.home.moduleMeta(stats.lessons, stats.minutes)) : null,
+    stats ? h('p', { className: 'mmeta' }, chapterMeta(stats.lessons, stats.minutes)) : null,
     children,
   );
 }
