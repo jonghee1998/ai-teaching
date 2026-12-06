@@ -147,6 +147,53 @@ test('10장 updates: 형식 3 개편(진도 유지) major 기록, summary에 진
   }
 });
 
+// 2026-12-06 10장 다듬기: 8장처럼 인터넷 공개(배포)는 필수가 아니고, 정리한 것은 GitHub 비공개 저장소에 올려 둬요.
+const beginnerText = (l) => JSON.stringify(v3Sections(l, 'beginner').map((x) => x.section));
+
+test('10장 다듬기: 배포는 필수가 아니고, 정리한 것은 GitHub 비공개 저장소에 올린다', () => {
+  const b1 = beginnerText(lessonOf('10-1'));
+  assert.match(b1, /배포\(5-12\)는 필수가 아니고/, '10-1: 배포는 선택');
+  assert.match(b1, /8장처럼/, '10-1: 웹페이지라면 8장처럼 내 컴퓨터와 GitHub에서 열어요');
+  assert.match(b1, /GitHub 비공개 저장소/, '10-1: 마지막에 저장소에 올린다는 안내');
+  const l4 = lessonOf('10-4');
+  const b4 = beginnerText(l4);
+  assert.match(b4, /README\.md/);
+  assert.match(b4, /배포\(5-12\)는 하지 않아도 돼요/, '10-4: 배포는 하지 않아도 돼요');
+  const save = blocksOf(l4, 'steps')[0];
+  assert.ok(save, '10-4: 올리는 순서는 번호 단계');
+  assert.ok(save.items.some((s) => s.includes('커밋') && s.includes('push')), save.items.join(' / '));
+  const checklist = blocksOf(l4, 'list').find((b) => b.items.every((it) => typeof it === 'string'));
+  assert.ok(checklist.items.some((it) => it.includes('비공개 저장소에 push')), '자기 점검에 push 확인');
+  assert.match(l4.practice.steps[0], /비공개 저장소에 push/);
+  // '프로젝트 기능'(3-4)과 졸업 프로젝트를 구별해 줘요(조금 더)
+  assert.match(JSON.stringify(lessonOf('10-1').sections.find((s) => s.levels)), /3-4의 프로젝트 기능/);
+  // 배포를 해야 끝난다고 말하는 문장이 없어요
+  for (const l of CH10) assert.doesNotMatch(JSON.stringify({ ...l, updates: undefined }), /배포(해야|를 해야|까지 해야)/, l.id);
+});
+
+test('10장 다듬기 updates(2026-12-06): 10-4는 major(summary에 진도 유지), 10-1~10-3은 minor', () => {
+  const u4 = lessonOf('10-4').updates.filter((x) => x.date === '2026-12-06');
+  assert.equal(u4.length, 1);
+  assert.equal(u4[0].level, 'major');
+  assert.ok(u4[0].summary.some((s) => s.includes('끝낸 진도는 그대로예요')));
+  for (const id of ['10-1', '10-2', '10-3'])
+    assert.deepEqual(
+      lessonOf(id).updates.filter((x) => x.date === '2026-12-06').map((x) => x.level),
+      ['minor'],
+      id,
+    );
+});
+
+test("10장 학습자 화면에는 '해 보기'가 없다", () => {
+  for (const l of CH10) {
+    assert.doesNotMatch(JSON.stringify({ ...l, updates: undefined }), /해 ?보기/, l.id);
+    for (const lv of LEVELS) {
+      const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
+      assert.doesNotMatch(html, /해 ?보기/, `${l.id} ${lv}`);
+    }
+  }
+});
+
 test('10장은 해요체이고, 지어낸 모델 이름·실데이터를 쓰지 않는다', () => {
   for (const l of CH10) {
     const text = JSON.stringify({ ...l, updates: undefined });

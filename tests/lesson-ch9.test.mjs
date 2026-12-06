@@ -166,12 +166,59 @@ test('9장 updates: 형식 3 개편(진도 유지) major 기록, summary에 진�
   }
 });
 
+// 2026-12-06 9장 다듬기: 처음 듣는 사람 기준으로, 6·7장 용어를 레슨 번호로 가리키며 이어요.
+const beginnerText = (l) => JSON.stringify(v3Sections(l, 'beginner').map((x) => x.section));
+
+test('9장 다듬기: 초보 본문이 에이전트(6-4)·하네스(6-5)·PR(7-2)을 레슨 번호로 가리키며 잇는다', () => {
+  const b1 = beginnerText(lessonOf('9-1'));
+  assert.match(b1, /6-4에서 본 에이전트/, '9-1: 예약 실행을 에이전트와 이어요');
+  assert.match(b1, /Actions\(5-8\)/, '9-1: GitHub Actions에서도 예약을 만나요');
+  const b2 = beginnerText(lessonOf('9-2'));
+  assert.match(b2, /2-2/, '9-2: 컨텍스트 창은 2-2를 가리켜요');
+  assert.match(b2, /6-5에서 본 하네스/, '9-2: 서브에이전트를 쓸 수 있는지는 하네스가 정해요');
+  const b3 = beginnerText(lessonOf('9-3'));
+  assert.match(b3, /7-2에서 본 PR/, '9-3: 검수 자리는 PR');
+  assert.match(b3, /7-2의 테스트/, '9-3: 자동 검사는 7-2의 테스트를 저절로 돌리는 것');
+  assert.match(beginnerText(lessonOf('9-4')), /6-6의 승인 요청과 7-2의 PR/, '9-4: 사람 확인 자리');
+  // 왜 나누는지(컨텍스트 창)가 서브에이전트 정의보다 먼저
+  const titles = v3Sections(lessonOf('9-2'), 'beginner').map((x) => x.section.title);
+  assert.ok(titles.findIndex((t) => t.includes('처음 조건을 잊어요')) < titles.findIndex((t) => t.includes('떼어 맡겨요')), titles.join(' / '));
+  // 왕초보 용어 풀이에 이 장이 기대는 앞 장 용어를 둬요
+  const words = (id) => lessonOf(id).sections.flatMap((s) => (s.terms ?? []).map((t) => t.word));
+  assert.ok(words('9-1').includes('에이전트'), '9-1 에이전트');
+  assert.ok(words('9-2').includes('하네스'), '9-2 하네스');
+  assert.ok(words('9-3').includes('PR(풀 리퀘스트)'), '9-3 PR');
+});
+
+test('9장 다듬기 updates(2026-12-06): 9-1~9-3은 major(summary에 진도 유지), 9-4는 minor', () => {
+  for (const id of ['9-1', '9-2', '9-3']) {
+    const u = lessonOf(id).updates.filter((x) => x.date === '2026-12-06');
+    assert.equal(u.length, 1, id);
+    assert.equal(u[0].level, 'major', id);
+    assert.match(u[0].note, /9장 다듬기\(진도 유지\)/, id);
+    assert.ok(u[0].summary.some((s) => s.includes('끝낸 진도는 그대로예요')), id);
+  }
+  const u4 = lessonOf('9-4').updates.filter((x) => x.date === '2026-12-06');
+  assert.deepEqual(u4.map((x) => x.level), ['minor']);
+});
+
+test("9장 학습자 화면에는 '해 보기'가 없다(실습 칸 이름은 '실습')", () => {
+  for (const l of CH9) {
+    assert.doesNotMatch(JSON.stringify({ ...l, updates: undefined }), /해 ?보기/, l.id);
+    for (const lv of LEVELS) {
+      const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
+      assert.doesNotMatch(html, /해 ?보기/, `${l.id} ${lv}`);
+    }
+  }
+});
+
 test('9장은 해요체이고, 지어낸 모델·제품 이름·실데이터를 쓰지 않는다', () => {
   for (const l of CH9) {
     const text = JSON.stringify({ ...l, updates: undefined });
     assert.doesNotMatch(text, /(합니다|습니다|입니다|됩니다)[.?]/, `${l.id}: 해요체`);
     assert.doesNotMatch(text, /GPT-\d|Claude|Gemini|ChatGPT|Codex|Opus|Sonnet|Haiku|Flash|Pro\b|Plus\b/, `${l.id}: 특정 모델·제품·요금제 이름`);
-    assert.doesNotMatch(text, /ai-orchestrator|github/i, `${l.id}: 사례는 실명 없이`);
+    // GitHub(제품 이름)는 5-8·5-9에서 배운 Actions를 가리킬 때 써요(2026-12-06). 실제 저장소 이름은 쓰지 않아요.
+    assert.doesNotMatch(text, /ai-orchestrator|github\.com/i, `${l.id}: 사례는 실명 없이`);
     assert.doesNotMatch(text, /\d{2,3}-\d{3,4}-\d{4}|@[a-z0-9-]+\.[a-z]|https?:\/\//i, `${l.id}: 연락처·실제 주소`);
   }
 });
