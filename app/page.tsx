@@ -1,18 +1,19 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import Link from 'next/link';
+import { HomeLessons } from '../components/HomeLessons';
 import { HomeNews } from '../components/HomeNews';
 import { HomeStart, ModuleCount } from '../components/HomeProgress';
 import { Icon } from '../components/Icon';
 import { PageFrame } from '../components/PageFrame';
 import type { Module } from '../lib/curriculum';
-import { firstLessonByModule, plainText } from '../lib/home';
+import { firstLessonByModule, lessonsByModule } from '../lib/home';
 import { loadLessons } from '../lib/lesson-files';
 import { SITE_NAME } from '../lib/site';
 import { UI_TEXT, chapterLabel } from '../lib/ui-text';
 
 // 홈(정적): 한 줄 소개, '시작하기'(/start) 또는 '이어서 하기', 10개 모듈 목록.
-// 레슨 파일이 있는 모듈은 그 모듈의 첫 레슨으로 링크해요.
+// 모듈마다 레슨 제목 목록(시안 A): 처음 3개 + '나머지 N개 레슨' 펼치기(HomeLessons). 쉼표 요약(curriculum summary)은 화면에 안 써요.
 // 진도 부분(HomeStart·ModuleCount)은 클라이언트에서 저장값·진도를 읽어 바꿔요(정적 HTML에는 '시작하기').
 // '새 소식'(HomeNews)도 클라이언트에서 진도·학습 시작 시각을 읽은 뒤에만 그려요(정적 HTML에는 없음).
 
@@ -39,6 +40,7 @@ export default function Home() {
   const titles = loadLessonTitles();
   const lessonIds = Object.keys(titles);
   const first = firstLessonByModule(lessonIds);
+  const byModule = lessonsByModule(titles);
   // 새 소식 판정에 쓸 레슨(추가 표시가 있는 것만): 클라이언트가 진도·startedAt을 읽은 뒤 판정해요.
   const newsLessons = loadLessons()
     .filter((l) => l.updates?.some((u) => u.level === 'added'))
@@ -88,30 +90,34 @@ export default function Home() {
       <HomeStart lessonIds={lessonIds} titles={titles} arrow={<Icon name="arrow-right" />} />
       <HomeNews lessons={newsLessons} titles={titles} arrow={<Icon name="caret-right" />} />
 
-      <section className="modules" aria-labelledby="modules-title">
+      <section className="modules home-modules" aria-labelledby="modules-title">
         <div className="sec">
           <h2 id="modules-title">{t.modulesTitle}</h2>
         </div>
         <p className="sec-lede">{t.modulesLede}</p>
         <ol>
           {modules.map((m) => {
-            const lesson = first.get(m.id);
+            const list = byModule.get(m.id);
             return (
-              <li key={m.id} className={lesson ? 'open' : undefined}>
+              <li key={m.id} className={list ? 'open' : undefined}>
                 <b className="num">{chapterLabel(m.id)}</b>
                 <div className="what">
                   <h3>{m.title}</h3>
-                  <p>{plainText(m.summary)}</p>
-                  {lesson ? <ModuleCount module={m.id} lessonIds={lessonIds} /> : null}
+                  {list ? (
+                    <>
+                      <HomeLessons
+                        module={m.id}
+                        lessons={list}
+                        lessonIds={lessonIds}
+                        caretDown={<Icon name="caret-down" />}
+                        caretUp={<Icon name="caret-up" />}
+                      />
+                      <ModuleCount module={m.id} lessonIds={lessonIds} />
+                    </>
+                  ) : (
+                    <p className="soon">{t.soon}</p>
+                  )}
                 </div>
-                {lesson ? (
-                  <Link className="go" href={`/learn/${lesson}`} prefetch={false} aria-label={`${chapterLabel(m.id)} ${m.title} — ${t.openLesson}`}>
-                    {t.openLesson}
-                    <Icon name="caret-right" />
-                  </Link>
-                ) : (
-                  <span className="soon">{t.soon}</span>
-                )}
               </li>
             );
           })}

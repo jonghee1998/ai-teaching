@@ -311,11 +311,30 @@ async function checkBottomTabs(page, size, label) {
   check(problems.length === 0, `${label}: 하단 탭 4칸(아이콘+글자, 44px 이상) 화면 안 (${problems.join(', ') || cells.map((c) => c.label).join('·')})`);
 }
 
-async function checkHome(page, label) {
+async function checkHome(page, label, sizeName) {
   const n = await page.locator('section.modules > ol > li').count();
   check(n === 10, `${label}: 홈 모듈 항목 10개 (${n}개)`);
   const about = await page.locator('main a[href="/about"]').count();
   check(about === 1, `${label}: 소개 페이지 링크 (${about}개)`);
+  // 시안 A: 장마다 레슨 3개 + '나머지 N개 레슨' 단추(접힘). 1장 단추를 키보드(Enter)로 펼쳐 전부 보이고 '접기'가 되는지 봐요.
+  // 390은 1장을 펼친 채로 찍고(펼친 장 하나 포함), 1280은 다시 접어 처음 모습으로 찍어요.
+  const rows = await page.locator('section.home-modules .ml-list').evaluateAll((els) => els.map((e) => e.querySelectorAll('li').length));
+  check(rows.length > 0 && rows.every((r) => r <= 3), `${label}: 장마다 레슨 3개까지 보임 (${rows.join(',')})`);
+  const total1 = readdirSync(join(ROOT, 'content/lessons', '1')).filter((f) => f.endsWith('.json')).length;
+  const btn = page.locator('button.ml-more[aria-controls="home-lessons-1"]');
+  if (total1 <= 3) return;
+  check((await btn.getAttribute('aria-expanded')) === 'false', `${label}: 1장 '나머지' 단추 aria-expanded=false`);
+  await btn.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('button.ml-more[aria-controls="home-lessons-1"]')?.getAttribute('aria-expanded') === 'true', null, { timeout: WAIT_MS }).catch(() => {});
+  const open = await page.locator('#home-lessons-1 li').count();
+  check((await btn.getAttribute('aria-expanded')) === 'true' && open === total1, `${label}: 1장 펼치면 레슨 ${total1}개 (${open}개)`);
+  check(((await btn.textContent()) ?? '').includes('접기'), `${label}: 펼친 뒤 단추 '접기'`);
+  if (sizeName !== 'mobile') {
+    await btn.click();
+    const closed = await page.locator('#home-lessons-1 li').count();
+    check((await btn.getAttribute('aria-expanded')) === 'false' && closed === 3, `${label}: 다시 접으면 3개 (${closed}개)`);
+  }
 }
 
 async function checkAbout(page, label) {
@@ -2060,7 +2079,7 @@ async function main() {
         await checkLoginLink(page, label);
         if (p.v3Guide) await swapInV3Guide(page, label);
         await noHorizontalScroll(page, size, label);
-        if (p.slug === 'home') await checkHome(page, label);
+        if (p.slug === 'home') await checkHome(page, label, size.name);
         if (size.name === 'mobile' && (p.slug === 'home' || p.lesson === '1-3')) await checkBottomTabs(page, size, label);
         if (p.slug === 'start') await checkStart(page, label);
         if (p.slug === 'about') await checkAbout(page, label);
