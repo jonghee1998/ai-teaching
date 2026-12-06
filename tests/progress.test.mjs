@@ -42,9 +42,14 @@ const LESSON_IDS = fs
   .map((f) => f.slice(0, -5));
 const MODULES = JSON.parse(src('content/curriculum.json')).map((m) => ({ id: m.id, title: m.title }));
 const M1_TOTAL = LESSON_IDS.filter((id) => id.startsWith('1-')).length;
-// 채점 검사용 세 문제: 기초 장(1~4장)은 체크를 0~1개만 두므로, 체크 3문제가 있는 8-1(형식 3, 모든 수준 공통)의 문제를 빌려 써요.
+// 채점 검사용 세 문제: 레슨 내용(체크 개수)은 장별 개편으로 자주 바뀌므로, 채점 로직 검사는 레슨 파일에 기대지 않고 고정 문제를 써요.
+// (2026-12-07: 1~4장 개편(#224)이 문제를 빌려 오던 레슨을 8-1로 옮긴 뒤 8·9장 개편(#227)이 8-1 체크를 2개로 줄여 main이 깨짐)
 // 아래 quizKey('1-3', …)는 저장 키 모양만 보는 값이라 그대로 둬요.
-const QUIZ = JSON.parse(src('content/lessons/8/8-1.json')).quiz;
+const QUIZ = [
+  { q: '문제 1', choices: ['가', '나', '다'], answer: 0 },
+  { q: '문제 2', choices: ['가', '나', '다'], answer: 1 },
+  { q: '문제 3', choices: ['가', '나', '다', '라'], answer: 3 },
+];
 
 const T = (d, h = 0) => new Date(Date.UTC(2026, 0, d, h)).toISOString();
 const UUID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
