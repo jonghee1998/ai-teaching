@@ -18,9 +18,9 @@
 | `lead_compare` | 객체(선택) | **부탁 비교** `{ rows: [{ label, note, text, tone }] }` — 줄 2~3개, `tone`은 `plain`(흰 바탕)·`good`(옅은 코발트), 넷 다 비어 있지 않은 글자, 다른 키는 오류. 도입 문단 바로 뒤 `.v3-ask`: 줄마다 작은 머리말(`label`) + 오른쪽 작은 회색 설명(`note`) + 실제로 AI에 보낼 문장(`text`). 예: 넓은 부탁/좁은 부탁 |
 | `aside` | 글자(선택) | **덧붙임** 한 줄. 목차 아래 `.v3-aside`: 첫 문장은 진하게, 나머지는 14px 회색. 문장 ≤ 3(분량 검사) |
 | `sections` | 배열(1개 이상, 수준마다 보이는 것 ≤ 4는 분량 검사) | 소제목 본문. 항목 `{ title, paragraphs, diagram?, levels?, terms? }` — `paragraphs`는 블록 목록(아래) |
-| `mistakes` | 2~3개 | 자주 하는 실수 `{ title(굵은 한 줄), body(짧은 설명) }` |
-| `practice` | 객체(선택) | 실습. 아래. 없으면 '실습' 칸을 그리지 않고 체크로 넘어간다 |
-| `quiz` | 2~3개 | 체크. 모든 수준 공통. 종류 규칙은 새 형식과 같다(`situation` 꼭 1개, 종류마다 많아야 1개) |
+| `mistakes` | 0~3개 | 자주 하는 실수 `{ title(굵은 한 줄), body(짧은 설명) }`. **0개면 '자주 하는 실수' 칸을 그리지 않고** '이해 안 돼요' 줄만 본문 끝(`.v3-stuck`)에 둔다 |
+| `practice` | 객체(선택) | 실습. 아래. 없으면 '실습' 칸을 그리지 않고 체크로 넘어간다. 선택 `walkthrough`(따라 하기, 아래 블록과 같은 모양에서 `type`만 뺀 것)는 실습 칸 안 공통 단계 뒤·'확인할 것' 앞에 그린다 |
+| `quiz` | 0~3개 | 체크. 모든 수준 공통. 1개 이상이면 종류 규칙은 새 형식과 같다(`situation` 꼭 1개, 종류마다 많아야 1개). **0개면 '체크' 칸을 그리지 않는다**(진도는 그대로 끝까지 보면 완료 — `LessonTracker`) |
 
 - **소제목** `sections[]`: `title`·`paragraphs`(비어 있지 않은 블록 배열) 필수. 다른 키는 오류.
   - **본문 블록** `paragraphs[]`(타입 `SectionBlock`, 검사 `checkBlock`): 문자열은 문단으로 읽는다(예전 파일 그대로). 객체는 `type`으로 고른다. 블록마다 정해진 키 말고는 오류.
@@ -33,6 +33,10 @@
     | `callout` | `{ type, tone, text }` — `tone`은 `remember`(기억할 것)·`caution`(주의) | 강조 한 줄 `.v3-callout`: 한쪽 색 띠·머리말 없이 옅은 면(기억할 것 옅은 코발트, 주의 미색) + 첫 문장 굵게(한 문장이면 전체). '주의'는 스크린 리더에만 앞말 |
     | `pair` | `{ type, left, right }` — 칸마다 `{ label, title, items }`(글자, 항목 1~5개), 다른 키는 오류 | 두 칸 비교 `.v3-pair`: 굵은(먹색) 윗선 + 가운데 가는 세로선. 칸마다 작은 회색 머리말 → 굵은 제목 → 항목. 왼쪽(빼는 쪽) 항목은 흐린 글자 + 취소선, 오른쪽(남기는 쪽) 제목은 코발트. 390에서도 두 칸이고, 제목·항목 중 12자(`PAIR_STACK_CHARS`)보다 긴 것이 있으면 767px 이하에서 세로로 접는다 |
     | `flow` | `{ type, steps }` — 글자 2~5개 | 흐름 `.v3-flow`: 단계 이름 사이 가는 화살표 아이콘, 이름마다 옅은 코발트 밑줄. 상자·아이콘 타일 없음 |
+    | `proscons` | `{ type, pros, cons, cost? }` — `pros`·`cons`는 1~4개 `{ title, body }`, `cost`(선택)는 1~4칸 `{ label, value }`(토큰·대기 시간·요금 같은 항목) | 장단점 `.v3-pc`: pair와 같은 결(먹색 윗선 + 가운데 가는 세로선, 아이콘 상자 없음)의 두 칸 '좋은 점'(코발트 제목)·'조심할 점'(먹색 제목), 항목은 굵은 한 줄 + 설명. 아래 `cost`는 가는 윗선의 한 줄 표(`<dl>`, 칸마다 작은 회색 이름 + 값). 767px 이하에서는 늘 위아래로 접는다. 요금·한도 숫자는 지어내지 않고 '공식 요금표 확인'처럼 쓴다 |
+    | `walkthrough` | `{ type, goal, need, steps, done }` — `need`는 글자 1~8개, `steps`는 2~10개 `{ do, see?, ifStuck? }`, `goal`·`done`은 글자 | 따라 하기 `.v3-wt`: 먹색 윗선 → 목표 한 줄(굵게) → '준비물' 목록 → 번호 단계(각 단계 아래 작은 회색 줄 '이렇게 보이면 성공'(`see`)·'막히면'(`ifStuck`)) → '끝난 모습'(`done`, 옅은 코발트 면). 실습 칸 안(`practice.walkthrough`)에도 둘 수 있다 |
+    | `checklist` | `{ type, title, items }` — 항목 2~10개 `{ text, note? }` | 준비물·가입할 곳 목록 `.v3-cl`: 굵은 제목 + 줄마다 체크 상자 모양(꾸밈, `aria-hidden`) + 글자 + 작은 회색 설명. 누르거나 저장하지 않는다 |
+    | `secret` | `{ type, name, where, never }` — `where`·`never`는 글자 1~5개 | 시크릿 키 `.v3-secret`: 키 이름(고정폭 `code`) 아래 pair 결 두 칸 '넣는 곳'(코발트 제목)·'넣으면 안 되는 곳'(황토 제목). 12자보다 긴 항목이 있으면 767px 이하에서 위아래로 접는다. 키 값은 가짜로만 쓴다 |
     | `diagram` | `{ type }` | 이 소제목 `diagram`을 그릴 자리. 하나까지, `diagram`이 있어야 하고 글 블록이 하나 이상 있어야 한다 |
   - `diagram`: 구조·흐름을 설명할 때만. 형식은 아래 '도식'과 같고, 화면은 `{ type: 'diagram' }` 자리에, 자리 블록이 없으면 이 소제목 블록들 아래에 그린다(page가 서버에서 소제목 자리별로 그려 넘긴다).
   - `levels`: 이 수준들에서만 보인다(네 수준 중 하나 이상, 중복 금지). 없으면 모든 수준. 보통·숙련자용 '조금 더' 소제목에 쓴다.
@@ -40,9 +44,10 @@
   - 수준별 계산은 `lib/lesson-view.ts` `v3Sections(lesson, level)`.
 - **실습** `practice`(선택 — 직접 해 봐야 이해되거나 바로 쓸모가 생길 때만, 개념 설명 레슨에는 두지 않는다. 없으면 화면에 '실습' 칸이 없다): 새 형식 실습과 같은 규칙(공통 `steps`·`prompt`·`check`, 선택 `byAi` 차이 블록, `minPlan`·`load`·`freeAlt`)에 더해 공통 `steps`는 **2~3개**. `common`(실습 소개)·`material`(예시 자료)·`selfCheck`는 **쓰면 오류**이고 화면도 그리지 않는다(`v3Practice`). 화면은 기존 실습 칸(고른 AI 하나·탭·'지금 ○○ 기준이에요' 한 줄) 그대로, 제목만 '실습'.
 - **쓰지 않는 필드**: `summary`(3줄 요약)·레슨 머리 `diagram`·`byLevel`은 쓰면 오류. 화면에도 lede·3줄 요약·'차근차근 알아봐요'·알아두기·예시 자료 칸이 없다.
-- **화면 순서**(레슨 본문 v3, 2026-12-06 — [design/README.md](design/README.md) '레슨 본문 v3'): 제목 → 메타 한 줄(`LessonMeta`: '<장 제목> · 읽는 데 N분 · 실습 있음|없음', N은 `v3ReadingMinutes` — 도입·부탁 비교·덧붙임·소제목(모든 수준)·용어 풀이·실수 글자 수(공백·굵게 표시 제외) ÷ 500 올림, 최소 2분) → 도입 문단(`why`) → 부탁 비교(`lead_compare`, 있을 때만) → 목차(이 수준에 보이는 소제목 링크, 누르면 그 소제목 `sec-<자리>-title`로 이동) → 덧붙임(`aside`, 있을 때만) → 소제목 본문(도식은 그 소제목 안) → 자주 하는 실수('이해 안 돼요' 줄 포함) → 실습(있을 때만) → 체크(`QuizSection`, 제목만 '체크'). '이 레슨에서 알게 되는 것'·'왜 중요한가요' 칸 이름과 제목 위 작은 라벨(레슨 번호·진도 점)은 그리지 않는다. '자주 하는 실수'·'실습'·'체크'는 칸 제목을 둔다. `tests/lesson-v3.test.mjs`·`tests/lesson-v3-render.test.mjs`가 렌더해 순서와 없는 칸을 확인한다.
+- **장마다 다른 구성**(2026-12-06): 체크·자주 하는 실수는 0~3개, 실습은 선택이라 장 성격에 맞게 칸을 뺄 수 있다([CONTENT_GUIDE.md](CONTENT_GUIDE.md) '장 성격별 구성'). 소제목이 이 수준에 1개뿐이면 목차를 그리지 않는다. `tests/lesson-v3-guide.test.mjs`가 확인한다.
+- **화면 순서**(레슨 본문 v3, 2026-12-06 — [design/README.md](design/README.md) '레슨 본문 v3'): 제목 → 메타 한 줄(`LessonMeta`: '<장 제목> · 읽는 데 N분 · 실습 있음|없음', N은 `v3ReadingMinutes` — 도입·부탁 비교·덧붙임·소제목(모든 수준)·용어 풀이·실수 글자 수(공백·굵게 표시 제외) ÷ 500 올림, 최소 2분) → 도입 문단(`why`) → 부탁 비교(`lead_compare`, 있을 때만) → 목차(이 수준에 보이는 소제목이 2개 이상일 때만, 링크를 누르면 그 소제목 `sec-<자리>-title`로 이동) → 덧붙임(`aside`, 있을 때만) → 소제목 본문(도식은 그 소제목 안) → 자주 하는 실수(있을 때만, '이해 안 돼요' 줄 포함 — 없으면 그 줄만) → 실습(있을 때만) → 체크(있을 때만, `QuizSection`, 제목만 '체크'). '이 레슨에서 알게 되는 것'·'왜 중요한가요' 칸 이름과 제목 위 작은 라벨(레슨 번호·진도 점)은 그리지 않는다. '자주 하는 실수'·'실습'·'체크'는 칸 제목을 둔다. `tests/lesson-v3.test.mjs`·`tests/lesson-v3-render.test.mjs`가 렌더해 순서와 없는 칸을 확인한다.
 - **검색 설명**: `lessonDescription`은 형식 3이면 `why[0]`을 쓴다. 퀴즈 수 상한(`lib/lesson-catalog.ts`)은 형식 3이면 공통 `quiz` 수를 네 수준에 똑같이 쓴다.
-- **분량·금지 표현 검사**(`lessonStyleProblems`): 알게 되는 것 ≤ 4(`V3_LEARN_MAX`), 수준마다 보이는 소제목 ≤ 4(`V3_SECTIONS_MAX`), 문단(`why`·`aside`·소제목 문단·강조 한 줄·실수 `body`)당 문장 ≤ 3(`V3_PARAGRAPH_MAX_SENTENCES`), 소제목 안 이어지는 문단(문자열·`p`) ≤ 2(`V3_MAX_CONSECUTIVE_PARAGRAPHS`), 레슨 소제목 본문 전체의 문단 외 요소(`list`·`steps`·`table`·`callout`·`pair`·`flow`·도식 — 소제목 `diagram`은 자리 블록이 없어도 하나로 센다, 알게 되는 것·실수 목록은 세지 않음) ≥ 2(`V3_MIN_NON_PARAGRAPH`, `v3StructureProblems`), 이모지 0, `!` 0(프롬프트 제외), 금지 비유·칭찬 단어 0(용어 풀이 포함), '볼까요?' 레슨당 ≤ 1.
+- **분량·금지 표현 검사**(`lessonStyleProblems`): 알게 되는 것 ≤ 4(`V3_LEARN_MAX`), 수준마다 보이는 소제목 ≤ 4(`V3_SECTIONS_MAX`), 문단(`why`·`aside`·소제목 문단·강조 한 줄·실수 `body`)당 문장 ≤ 3(`V3_PARAGRAPH_MAX_SENTENCES`), 소제목 안 이어지는 문단(문자열·`p`) ≤ 2(`V3_MAX_CONSECUTIVE_PARAGRAPHS`), 레슨 소제목 본문 전체의 문단 외 요소(`list`·`steps`·`table`·`callout`·`pair`·`flow`·`proscons`·`walkthrough`·`checklist`·`secret`·도식 — 소제목 `diagram`은 자리 블록이 없어도 하나로 센다, 알게 되는 것·실수 목록은 세지 않음) ≥ 2(`V3_MIN_NON_PARAGRAPH`, `v3StructureProblems`), 이모지 0, `!` 0(프롬프트 제외), 금지 비유·칭찬 단어 0(용어 풀이 포함), '볼까요?' 레슨당 ≤ 1.
 - **본문 v3 문단 검사**(`v3BodyWarnings`, 2026-12-06): 소제목 문단(문자열·`p`)·강조 한 줄·`aside`가 120자 이하(`V3_BODY_PARAGRAPH_MAX_CHARS`, 공백 포함·`**` 제외)이고 2문장까지(`V3_BODY_PARAGRAPH_MAX_SENTENCES`, 3문장 이상 금지). `why`는 빠진다. 본문 v3로 다시 쓴 레슨(`V3_BODY_LESSONS`, 지금 8-1)은 `lessonStyleProblems` 오류, 나머지 형식 3 레슨은 경고만(`npm run content:v3-warnings`, 장별 개편 때 고침). 작성 규칙은 [CONTENT_GUIDE.md](CONTENT_GUIDE.md) '본문 v3'.
 
 ## 새 형식과 옛 형식

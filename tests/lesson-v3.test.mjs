@@ -44,21 +44,25 @@ test('확정 본보기 1-1 픽스처는 형식 3 스키마와 분량·금지 표
   assert.deepEqual(lessonStyleProblems(l), []);
 });
 
-test('형식 3 필드 개수: 알게 되는 것 2~4·왜 중요한가요 1~2·실수 2~3·공통 단계 2~3·체크 2~3', () => {
+test('형식 3 필드 개수: 알게 되는 것 2~4·왜 중요한가요 1~2·실수 0~3·공통 단계 2~3·체크 0~3', () => {
   assert.deepEqual([...V3_LIMITS.learn], [2, 4]);
   hasError(errorsOf((l) => (l.learn = ['하나'])), /learn/);
   hasError(errorsOf((l) => (l.learn = ['1', '2', '3', '4', '5'])), /learn/);
   hasError(errorsOf((l) => (l.learn = ['하나', '  '])), /learn/);
   hasError(errorsOf((l) => (l.why = [])), /why/);
   hasError(errorsOf((l) => (l.why = ['가.', '나.', '다.'])), /why/);
-  hasError(errorsOf((l) => (l.mistakes = l.mistakes.slice(0, 1))), /mistakes/);
+  assert.deepEqual(errorsOf((l) => (l.mistakes = [])), [], '실수 0개는 통과');
+  assert.deepEqual(errorsOf((l) => (l.mistakes = l.mistakes.slice(0, 1))), [], '실수 1개는 통과');
+  hasError(errorsOf((l) => (l.mistakes = '실수')), /mistakes/);
   hasError(errorsOf((l) => l.mistakes.push({ title: '넷.', body: '넷.' }, { title: '다섯.', body: '다섯.' })), /mistakes/);
   hasError(errorsOf((l) => (l.mistakes[0].body = '')), /mistakes\[0\]/);
   hasError(errorsOf((l) => (l.practice.steps = ['하나만 해요.'])), /practice\.steps.*2~3개/);
   hasError(errorsOf((l) => l.practice.steps.push('넷째 단계예요.')), /practice\.steps.*2~3개/);
   hasError(errorsOf((l) => (l.practice.check = '')), /practice\.check/);
-  hasError(errorsOf((l) => (l.quiz = l.quiz.slice(0, 1))), /quiz는 2~3개/);
-  hasError(errorsOf((l) => l.quiz.push({ ...l.quiz[1], kind: 'misconception', q: '셋째?' }, { ...l.quiz[1], kind: 'misconception', q: '넷째?' })), /quiz는 2~3개/);
+  assert.deepEqual(errorsOf((l) => (l.quiz = [])), [], '체크 0개는 통과(종류 규칙 없음)');
+  assert.deepEqual(errorsOf((l) => (l.quiz = l.quiz.slice(0, 1))), [], '체크 1개(상황 판단)는 통과');
+  hasError(errorsOf((l) => (l.quiz = l.quiz.slice(1, 2))), /situation/);
+  hasError(errorsOf((l) => l.quiz.push({ ...l.quiz[1], kind: 'misconception', q: '셋째?' }, { ...l.quiz[1], kind: 'misconception', q: '넷째?' })), /quiz는 0~3개/);
   hasError(errorsOf((l) => (l.quiz[0].kind = 'apply')), /situation/);
   hasError(errorsOf((l) => (l.quiz[0].why = '짧아요')), /why/);
 });
@@ -248,8 +252,8 @@ test('LessonBody는 형식 3을 LessonV3View로 그리고 실습·체크 제목�
   const body = read('app/learn/[lesson]/LessonBody.tsx');
   assert.match(body, /if \(isLessonV3\(lesson\)\)/);
   assert.match(body, /<LessonV3View\b/);
-  assert.match(body, /practice=\{v3Practice\(lesson\.practice\)\}[^\n]*title=\{t3\.practice\}/);
-  assert.match(body, /quiz=\{lesson\.quiz\}[^\n]*title=\{t3\.quiz\}/);
+  assert.match(body, /practice=\{v3Practice\(lesson\.practice\)\}\s*profile=\{profile\}\s*providers=\{providers\}\s*title=\{t3\.practice\}/);
+  assert.match(body, /lesson\.quiz\.length > 0 \? \(\s*<QuizSection [^\n]*quiz=\{lesson\.quiz\}[^\n]*title=\{t3\.quiz\}/);
   assert.match(body, /levelView\(lesson, level\)/);
   const quiz = read('app/learn/[lesson]/QuizSection.tsx');
   assert.match(quiz, /title = t\.quiz/);

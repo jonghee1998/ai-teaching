@@ -166,7 +166,7 @@
             ],
             [
               "레슨·퀴즈·용어",
-              "저장소 파일 · content/curriculum.json(모듈 목록) · content/lessons/<모듈>/<id>.json(레슨, 검사 lib/curriculum.ts · 새 형식 format 2는 공통 실습 + AI별 차이 블록, 분량·금지 표현 검사 lib/lesson-style.ts, 1장 1-1~1-4가 새 형식 — 옛 형식은 2~10장 개편 때 없앰 · 형식 3 format 3(2026-12-05 확정 구성: learn·why·sections·mistakes·practice(선택)·quiz를 한 번만, 소제목 본문은 블록 p·list·steps·table(2~5열)·callout·pair(두 칸 비교)·flow(흐름)·diagram, 선택 필드 lead_compare(부탁 비교)·aside(덧붙임) — 2026-12-06 레슨 본문 v3, 도식 종류는 아이콘 도식 compare·flow·layers·cycle + 안내 도식 screen(2026-12-06: 실제 캡처·로고 없이 가짜 화면 틀 + 번호 설명 목록, components/Diagram.tsx · 배치 lib/diagram-layout.ts screenLayout), 수준 차이는 sections[].levels·왕초보 용어 풀이, 화면 LessonV3View))"
+              "저장소 파일 · content/curriculum.json(모듈 목록) · content/lessons/<모듈>/<id>.json(레슨, 검사 lib/curriculum.ts · 새 형식 format 2는 공통 실습 + AI별 차이 블록, 분량·금지 표현 검사 lib/lesson-style.ts, 1장 1-1~1-4가 새 형식 — 옛 형식은 2~10장 개편 때 없앰 · 형식 3 format 3(2026-12-05 확정 구성: learn·why·sections·mistakes(0~3)·practice(선택, walkthrough 선택)·quiz(0~3 — 0개면 칸 없음)를 한 번만, 소제목 본문은 블록 p·list·steps·table(2~5열)·callout·pair(두 칸 비교)·flow(흐름)·proscons(장단점 + 한 줄 표)·walkthrough(따라 하기)·checklist(준비물)·secret(시크릿 키)·diagram — 2026-12-06 장마다 다른 구성, 선택 필드 lead_compare(부탁 비교)·aside(덧붙임) — 2026-12-06 레슨 본문 v3, 도식 종류는 아이콘 도식 compare·flow·layers·cycle + 안내 도식 screen(2026-12-06: 실제 캡처·로고 없이 가짜 화면 틀 + 번호 설명 목록, components/Diagram.tsx · 배치 lib/diagram-layout.ts screenLayout), 수준 차이는 sections[].levels·왕초보 용어 풀이, 화면 LessonV3View))"
             ],
             [
               "계정·진도",

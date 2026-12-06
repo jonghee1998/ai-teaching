@@ -67,8 +67,8 @@ function withAllBlocks() {
   return l;
 }
 
-test('블록 종류는 8가지(pair·flow 포함 — 렌더는 lesson-v3-render 테스트)이고 문자열은 문단(p)으로 읽는다', () => {
-  assert.deepEqual([...SECTION_BLOCK_TYPES], ['p', 'list', 'steps', 'table', 'callout', 'pair', 'flow', 'diagram']);
+test('블록 종류는 12가지(pair·flow·proscons·walkthrough·checklist·secret 포함 — 렌더는 lesson-v3-render·lesson-v3-guide 테스트)이고 문자열은 문단(p)으로 읽는다', () => {
+  assert.deepEqual([...SECTION_BLOCK_TYPES], ['p', 'list', 'steps', 'table', 'callout', 'pair', 'flow', 'proscons', 'walkthrough', 'checklist', 'secret', 'diagram']);
   assert.equal(blockType('문단이에요.'), 'p');
   assert.deepEqual(
     withAllBlocks().sections[1].paragraphs.map(blockType),
@@ -153,7 +153,7 @@ test('실습은 선택: practice가 없으면 스키마를 통과하고 실습 �
   hasError(errorsOf((x) => (x.practice = '실습')), /practice: 객체가 아닙니다/);
   // LessonBody는 practice가 있을 때만 실습 칸(PracticeSection)을 넘겨요
   const body = read('app/learn/[lesson]/LessonBody.tsx');
-  assert.match(body, /practice=\{lesson\.practice \? <PracticeSection [^\n]*: null\}/);
+  assert.match(body, /practice=\{\s*lesson\.practice \? \(\s*<PracticeSection\b[\s\S]*?\) : null\s*\}/);
 });
 
 test(`형식 3 구조 검사: 소제목 안 연속 문단 ≤ ${V3_MAX_CONSECUTIVE_PARAGRAPHS}, 본문 문단 외 요소 ≥ ${V3_MIN_NON_PARAGRAPH}`, () => {

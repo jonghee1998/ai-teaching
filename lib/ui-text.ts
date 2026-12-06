@@ -190,6 +190,19 @@ export const UI_TEXT = {
     termLabel: '용어 풀이',
     /** 본문 강조 한 줄(callout) 종류. 화면에는 머리말 없이 면 색으로만 나누고, 스크린 리더에만 앞말로 읽혀요 */
     callout: { remember: '기억할 것', caution: '주의' },
+    /** 장단점(proscons) 두 칸 제목과 아래 한 줄 표 이름(스크린 리더) */
+    pros: '좋은 점',
+    cons: '조심할 점',
+    cost: '드는 것',
+    /** 따라 하기(walkthrough) */
+    need: '준비물',
+    walkSteps: '따라 하기 단계',
+    see: '이렇게 보이면 성공',
+    ifStuck: '막히면',
+    done: '끝난 모습',
+    /** 시크릿 키(secret) 두 칸 제목 */
+    secretWhere: '넣는 곳',
+    secretNever: '넣으면 안 되는 곳',
   },
   account: {
     login: '로그인',
