@@ -3,9 +3,13 @@
 // - 순서: 5-1 코드 → 5-2 실행 → 5-3 VS Code → 5-4 터미널 → 5-5 실행 방법 비교 → 5-6 VS Code에서 종류별 실행
 //   → 5-7 Git → 5-8 GitHub(왜·화면·낱말) → 5-9 GitHub에 올리고 GitHub에서 실행 → 5-10 API → 5-11 DB → 5-12 배포(선택).
 // - 앞 레슨에서 설명하지 않은 개념을 쓰지 않아요: 5-1~5-4에는 Git·GitHub·API가 없고, 5-7(Git)에는 GitHub가 없어요.
-// - screen 안내 도식: 5-3 VS Code 화면, 5-7 VS Code 소스 제어 화면, 5-8 GitHub 저장소 화면.
+// - screen 안내 도식: 5-2 브라우저(file:/// 주소), 5-3 VS Code 화면, 5-4 VS Code 터미널 칸, 5-7 VS Code 소스 제어 화면, 5-8 GitHub 저장소 화면.
 // - 5-9는 로컬 실행과 Codespaces 실행 비교 표, '내 컴퓨터를 꺼도' 강조, 두 곳에서 같은 파일을 실행하는 실습을 둬요.
 // - 진도는 되돌리지 않아요: 5-1~5-6은 id 그대로 updates에 2026-12-06 major, 새 5-7~5-12는 added 하나.
+// 2026-12-06 5-1~5-6 다듬기('개발 첫걸음 = 쉽고 자세히', run #225 Step 1):
+// - 실제 코드 몇 줄(목록 머리말), 실제 파일 이름, 화면 구조 screen 도식(5-2 브라우저·5-4 터미널 칸 추가)을 붙여요.
+// - 실습은 practice.walkthrough(준비물 → 단계(성공 모습·막히면) → 끝난 모습), 체크는 개념 확인 1~2문제,
+//   5-5는 설치 없이·내 컴퓨터에서 돌리기 장단점(proscons). 본문 문단은 본문 v3 규칙(120자·2문장)도 지켜요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -14,7 +18,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { LessonV3View } from '../app/learn/[lesson]/LessonV3View.ts';
 import { LEVELS, isLessonV3, validateLesson } from '../lib/curriculum.ts';
 import { glossaryIds } from '../lib/glossary.ts';
-import { lessonStyleProblems, v3StructureProblems } from '../lib/lesson-style.ts';
+import { lessonStyleProblems, v3BodyWarnings, v3StructureProblems } from '../lib/lesson-style.ts';
 import { sortLessonIds } from '../lib/lesson-page.ts';
 import { v3Sections } from '../lib/lesson-view.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
@@ -30,7 +34,8 @@ const GLOSSARY = JSON.parse(read('content/glossary.json'));
 const GLOSSARY_IDS = glossaryIds(GLOSSARY);
 const ICONS = loadIconNames();
 const T3 = UI_TEXT.lessonV3;
-const NON_PARAGRAPH = ['list', 'steps', 'table', 'callout'];
+const NON_PARAGRAPH = ['list', 'steps', 'table', 'callout', 'pair', 'flow', 'proscons', 'walkthrough', 'checklist', 'secret'];
+const PRACTICE_IDS = ['5-2', '5-3', '5-4', '5-5', '5-6'];
 const blocksOf = (l, type) => l.sections.flatMap((s) => s.paragraphs.filter((b) => typeof b === 'object' && b.type === type));
 const screenOf = (l) => l.sections.find((s) => s.diagram?.kind === 'screen');
 /** 학습자에게 보이는 레슨 글(변경 기록 updates는 예전 제목을 그대로 남겨서 빼요) */
@@ -134,9 +139,9 @@ test('5장은 줄글만 잇지 않는다: 레슨마다 목록·단계·표·강�
   }
 });
 
-test('도식은 screen 안내 도식 셋뿐: 5-3 VS Code, 5-7 소스 제어, 5-8 GitHub 저장소(모든 수준, 단순화한 그림이라고 밝힘)', () => {
+test('도식은 screen 안내 도식뿐: 5-2 브라우저, 5-3 VS Code, 5-4 터미널 칸, 5-7 소스 제어, 5-8 GitHub 저장소(모든 수준, 단순화한 그림이라고 밝힘)', () => {
   const withDiagram = CH5.filter((l) => l.sections.some((s) => s.diagram)).map((l) => l.id);
-  assert.deepEqual(withDiagram, ['5-3', '5-7', '5-8']);
+  assert.deepEqual(withDiagram, ['5-2', '5-3', '5-4', '5-7', '5-8']);
   for (const id of withDiagram) {
     const l = lessonOf(id);
     assert.equal(l.sections.filter((s) => s.diagram).length, 1, id);
@@ -145,32 +150,51 @@ test('도식은 screen 안내 도식 셋뿐: 5-3 VS Code, 5-7 소스 제어, 5-8
     assert.equal(s.levels, undefined, `${id}: 도식은 모든 수준에 보여요`);
     assert.ok(s.paragraphs.some((b) => b.type === 'diagram'), `${id}: 도식 자리 블록`);
     assert.match(s.diagram.caption, /실제 화면이 아니라/, `${id}: 캡션`);
-    assert.match(s.paragraphs.find((b) => typeof b === 'string'), /실제 화면이 아니라/, `${id}: 단순화한 그림이라고 밝혀요`);
+    assert.ok(
+      s.paragraphs.some((b) => typeof b === 'string' && /실제 화면이 아니라/.test(b)),
+      `${id}: 단순화한 그림이라고 밝혀요`,
+    );
   }
 });
 
-test('5-1: 언어 표(파일 이름 끝 칸)와 코드 한 줄 나눠 읽기', () => {
+test('5-1: 실제 파이썬 코드 세 줄, 언어 표(파일 이름 끝 칸), .txt와 .html 비교, 코드 한 줄 나눠 읽기', () => {
   const l = lessonOf('5-1');
   const [table] = blocksOf(l, 'table');
   assert.equal(table.head.at(-1), '파일 이름 끝');
   assert.deepEqual(table.rows.map((r) => r.at(-1)), ['.html', '.js', '.py']);
-  const [list] = blocksOf(l, 'list');
-  assert.deepEqual(list.items.map((it) => it.head), ['print', '( )', '" "']);
+  const lists = blocksOf(l, 'list');
+  const code = lists.find((b) => b.items.some((it) => it.head === 'print(price / people)'));
+  assert.ok(code, '실제 코드 세 줄');
+  assert.deepEqual(code.items.map((it) => it.head), ['price = 9000', 'people = 3', 'print(price / people)']);
+  assert.match(code.items[2].text, /3000\.0/, '실행 결과까지');
+  const print = lists.find((b) => b.items.some((it) => it.head === 'print'));
+  assert.deepEqual(print.items.map((it) => it.head), ['print', '( )', '" "']);
+  const [pair] = blocksOf(l, 'pair');
+  assert.deepEqual([pair.left.title, pair.right.title], ['할일.txt', '할일.html']);
+  assert.match(bodyText(l), /SyntaxError/);
   assert.ok(l.terms.includes('file-extension') && l.terms.includes('syntax'));
 });
 
-test('5-2: 누가 코드를 읽나(브라우저·파이썬·서버) 표, HTML을 메모장으로 만들어 브라우저로 여는 실습', () => {
+test('5-2: 누가 코드를 읽나 표, HTML 네 줄 읽기, 브라우저 screen 도식(file:/// 주소), 메모장→브라우저 따라 하기', () => {
   const l = lessonOf('5-2');
   const [table] = blocksOf(l, 'table');
   assert.deepEqual(table.rows.map((r) => r[0]), ['브라우저', '파이썬 프로그램', '서버']);
+  const [html] = blocksOf(l, 'list');
+  assert.deepEqual(html.items.map((it) => it.head), ['<h1>오늘 할 일</h1>', '<ul>', '<li>우유 사기</li>', '</ul>']);
+  const d = screenOf(l).diagram;
+  assert.match(d.title, /브라우저/);
+  assert.deepEqual(d.areas.map((a) => a.label), ['탭', '주소 칸', '그려진 페이지']);
+  assert.match(d.areas[1].note, /file:\/\/\//);
   const p = l.practice;
   assert.match(p.steps.join(' '), /메모장/);
   assert.match(p.steps.join(' '), /\.html/);
   assert.match(p.steps.join(' '), /브라우저/);
   assert.match(p.prompt, /HTML/);
+  const w = JSON.stringify(p.walkthrough);
+  for (const want of [/코드연습/, /모든 파일/, /연습\.html\.txt/, /일반 텍스트/, /file:\/\/\//, /새로고침/]) assert.match(w, want);
 });
 
-test('5-3: VS Code 화면 구조를 screen 안내 도식으로(파일 목록·편집 칸·터미널 칸·확장), 설치 단계와 폴더 열기 실습', () => {
+test('5-3: VS Code 화면 구조를 screen 안내 도식으로(파일 목록·편집 칸·터미널 칸·확장), 설치부터 저장·브라우저까지 따라 하기', () => {
   const l = lessonOf('5-3');
   const s = l.sections.find((x) => x.diagram);
   assert.ok(s, '도식 있는 소제목');
@@ -181,27 +205,34 @@ test('5-3: VS Code 화면 구조를 screen 안내 도식으로(파일 목록·�
   const labels = s.diagram.areas.map((a) => a.label);
   for (const want of ['파일 목록', '편집 칸', '터미널 칸']) assert.ok(labels.includes(want), want);
   assert.ok(labels.some((x) => x.includes('확장')), '확장 자리');
-  assert.match(s.paragraphs.find((b) => typeof b === 'string'), /실제 화면이 아니라/, '단순화한 그림이라고 밝혀요');
-  const [steps] = blocksOf(l, 'steps');
-  assert.match(steps.items.join(' '), /code\.visualstudio\.com/);
-  assert.match(steps.items.join(' '), /폴더/);
+  const [flow] = blocksOf(l, 'flow');
+  assert.deepEqual(flow.steps, ['설치', '폴더 열기', '새 파일', '저장']);
   assert.match(bodyText(l), /무료/);
   assert.match(bodyText(l), /Windows/);
   assert.match(bodyText(l), /Mac/);
-  assert.match(l.practice.steps.join(' '), /Open Folder|폴더 열기/);
+  const w = l.practice.walkthrough.steps.map((x) => x.do + (x.see ?? '') + (x.ifStuck ?? '')).join(' ');
+  for (const want of [/code\.visualstudio\.com/, /Open Folder\(폴더 열기\)/, /I trust the authors/, /소개\.html/, /Ctrl\+S/, /동그라미/, /Reveal in Finder/])
+    assert.match(w, want);
 });
 
-test('5-4: 터미널을 VS Code 안에서 여는 단계, 위치 명령 표, 멈춰야 하는 명령 목록', () => {
+test('5-4: 터미널을 VS Code 안에서 여는 단계, 터미널 칸 screen 도식, 위치 명령 표(mkdir 포함), 멈춰야 하는 명령, 폴더 오가기 따라 하기', () => {
   const l = lessonOf('5-4');
   const [steps] = blocksOf(l, 'steps');
   assert.match(steps.items.join(' '), /New Terminal|새 터미널/);
+  const d = screenOf(l).diagram;
+  assert.match(d.title, /터미널/);
+  for (const want of ['탭 줄', '위치 줄', '결과']) assert.ok(d.areas.some((a) => a.label === want), want);
   const [table] = blocksOf(l, 'table');
-  assert.deepEqual(table.rows.map((r) => r[0]), ['pwd', 'ls', 'cd 폴더이름']);
+  assert.deepEqual(table.rows.map((r) => r[0]), ['pwd', 'ls', 'cd 폴더이름', 'mkdir 폴더이름']);
+  const [danger] = blocksOf(l, 'list');
+  assert.deepEqual(danger.items.map((it) => it.head), ['rm, del', 'sudo', 'curl … | sh', '> 파일이름']);
   assert.match(l.practice.steps.join(' '), /pwd/);
   assert.match(l.practice.steps.join(' '), /내 이름/, '경로에 보이는 내 이름을 가리라는 안내');
+  const w = l.practice.walkthrough.steps.map((x) => x.do).join(' ');
+  for (const want of [/pwd/, /ls/, /mkdir 자료/, /cd 자료/, /cd \.\./]) assert.match(w, want);
 });
 
-test('5-5: 실행 방법 여섯 가지 비교 표(설치·내 컴퓨터 켜 두기·내 파일·남에게 보여 주기)와 처음 추천 순서', () => {
+test('5-5: 실행 방법 여섯 가지 비교 표, 설치 없이·내 컴퓨터에서 돌리기 장단점(숫자를 지어내지 않음), 처음 추천 순서', () => {
   const l = lessonOf('5-5');
   const [table] = blocksOf(l, 'table');
   assert.deepEqual(table.head, ['방법', '설치', '내 컴퓨터 켜 두기', '내 파일 쓰기', '남에게 보여 주기']);
@@ -211,6 +242,18 @@ test('5-5: 실행 방법 여섯 가지 비교 표(설치·내 컴퓨터 켜 두�
   assert.match(table.rows[3][0], /5-6/);
   assert.match(table.rows[5][0], /7장/);
   assert.match(table.rows[4][2], /꺼도/, 'GitHub 쪽에서 돌리면 내 컴퓨터를 꺼도 돼요');
+  // 장단점: 설치 없이(소제목 2) · 내 컴퓨터에서(소제목 3), 아래 한 줄 표에 설치·비용, 요금·한도 숫자는 쓰지 않아요
+  const pcs = blocksOf(l, 'proscons');
+  assert.equal(pcs.length, 2);
+  assert.match(l.sections[1].title, /설치 없이/);
+  assert.match(l.sections[2].title, /내 컴퓨터/);
+  for (const [i, pc] of pcs.entries()) {
+    assert.ok(pc.pros.length >= 2 && pc.cons.length >= 2, `${i}: 좋은 점·조심할 점 둘 이상`);
+    const labels = pc.cost.map((c) => c.label);
+    assert.ok(labels.includes('설치') && labels.includes('비용'), `${i}: ${labels}`);
+    for (const c of pc.cost) assert.doesNotMatch(c.value, /\d|원|\$/, `${i}: 숫자·요금을 지어내지 않아요 — ${c.value}`);
+  }
+  assert.match(pcs[0].cost.find((c) => c.label === '비용').value, /공식 안내 확인/);
   const [steps] = blocksOf(l, 'steps');
   assert.equal(steps.items.length, 3, '처음엔 무엇부터: 추천 순서');
   // 배포·올리기는 필수가 아니라 선택
@@ -221,9 +264,10 @@ test('5-5: 실행 방법 여섯 가지 비교 표(설치·내 컴퓨터 켜 두�
   for (const [ai, b] of Object.entries(byAi)) assert.match(b.note, /TODO\(확인 필요\)/, ai);
   assert.equal(l.practice.minPlan, 'free');
   assert.ok(Object.values(byAi).every((b) => b.paidOnly === undefined), '미리보기가 없으면 파일로 여는 단계로 넘어가요');
+  assert.match(JSON.stringify(l.practice.walkthrough), /나눠내기\.html/);
 });
 
-test('5-6: 종류별 소제목(HTML·파이썬·자바스크립트·명령 읽기), 종류마다 번호 단계(3개 이상), 자주 나는 오류, 파이썬 평균 실습', () => {
+test('5-6: 종류별 소제목(HTML·파이썬·자바스크립트·명령 읽기), 종류마다 번호 단계(3개 이상), 실행할 코드 세 줄, 자주 나는 오류, 파이썬 평균 따라 하기', () => {
   const l = lessonOf('5-6');
   assert.deepEqual(
     l.sections.map((s) => s.title.slice(0, 1)),
@@ -236,14 +280,45 @@ test('5-6: 종류별 소제목(HTML·파이썬·자바스크립트·명령 읽�
   assert.match(l.sections[1].paragraphs.find((b) => b.type === 'steps').items.join(' '), /python3/, 'Mac은 python3');
   assert.match(l.sections[2].paragraphs.find((b) => b.type === 'steps').items.join(' '), /node /);
   assert.match(text, /npm/);
-  const [list] = blocksOf(l, 'list');
-  assert.deepEqual(list.items.map((it) => it.head), ['어느 폴더에서', '무엇을 설치하나', '무엇을 실행하나']);
+  const lists = blocksOf(l, 'list');
+  const code = lists.find((b) => b.items.some((it) => it.head.startsWith('scores =')));
+  assert.deepEqual(code.items.map((it) => it.head), ['scores = [72, 85, 90, 64, 88]', 'average = sum(scores) / len(scores)', 'print("평균:", average)']);
+  const read = lists.find((b) => b.items.some((it) => it.head === '어느 폴더에서'));
+  assert.deepEqual(read.items.map((it) => it.head), ['어느 폴더에서', '무엇을 설치하나', '무엇을 실행하나']);
   const mistakes = l.mistakes.map((m) => m.title + m.body).join(' ');
   assert.match(mistakes, /찾을 수 없음/);
   assert.match(mistakes, /파일 없음|No such file/);
   assert.match(l.practice.prompt, /평균/);
   assert.match(l.practice.steps.join(' '), /python 평균\.py/);
   assert.match(l.practice.check, /79\.8/);
+  const w = l.practice.walkthrough;
+  assert.match(w.steps[0].do, /python --version/);
+  assert.ok(w.steps.some((s) => /79\.8/.test(s.see ?? '')), '성공 모습: 평균: 79.8');
+  assert.ok(w.steps.some((s) => /85\.8/.test(s.see ?? '')), '숫자를 고치면 결과도 바뀌어요');
+});
+
+test('5-1~5-6 실습: 손으로 해 보는 5-2~5-6은 따라 하기(준비물 → 단계(성공 모습·막히면) → 끝난 모습)를 쓴다', () => {
+  for (const id of PRACTICE_IDS) {
+    const w = lessonOf(id).practice?.walkthrough;
+    assert.ok(w, `${id}: practice.walkthrough`);
+    assert.ok(w.goal.trim() && w.done.trim(), id);
+    assert.ok(w.need.length >= 2, `${id}: 준비물 2개 이상`);
+    assert.ok(w.steps.length >= 4, `${id}: 단계 4개 이상(자세히)`);
+    assert.ok(w.steps.filter((s) => s.see).length >= w.steps.length - 1, `${id}: 단계마다 성공 모습`);
+    assert.ok(w.steps.some((s) => s.ifStuck), `${id}: 막히는 단계에 '막히면'`);
+  }
+  assert.equal(lessonOf('5-1').practice, undefined, '5-1은 개념 레슨이라 실습 없음');
+});
+
+test('5-1~5-6은 본문 v3 문단 규칙(120자·2문장)을 지키고, 체크는 개념 확인 1~2문제(상황 판단 포함)', () => {
+  for (const id of OLD_IDS) {
+    const l = lessonOf(id);
+    assert.deepEqual(v3BodyWarnings(l), [], id);
+    assert.ok(l.quiz.length >= 1 && l.quiz.length <= 2, `${id}: 체크 ${l.quiz.length}문제`);
+    assert.ok(l.quiz.some((q) => q.kind === 'situation'), `${id}: 상황 판단`);
+    assert.equal(new Set(l.quiz.map((q) => q.kind)).size, l.quiz.length, `${id}: 종류 겹치지 않음`);
+    assert.ok(l.mistakes.length >= 2 && l.mistakes.length <= 3, `${id}: 자주 하는 실수 2~3`);
+  }
 });
 
 test('5-7: Git만 다루고 GitHub 설명이 없다, 되돌리기가 AI 코딩에서 필요한 이유와 VS Code 소스 제어 screen 도식', () => {
@@ -441,10 +516,11 @@ test('5장 용어: 왕초보 용어 풀이의 낱말은 용어사전에 있고 �
   assert.match(GLOSSARY.find((t) => t.id === 'codespaces').short, /GitHub 쪽 컴퓨터/);
 });
 
-test('5장 체크: 레슨마다 3문제(상황 판단 포함, 종류 겹치지 않음), 보기 3개, 해설에 오답 이유까지', () => {
+test('5장 체크: 5-1~5-6은 1~2문제, 5-7~5-12는 3문제(상황 판단 포함, 종류 겹치지 않음), 보기 3개, 해설에 오답 이유까지', () => {
   for (const l of CH5) {
-    assert.equal(l.quiz.length, 3, `${l.id}: 3문제`);
-    assert.deepEqual(l.quiz.map((q) => q.kind).sort(), ['apply', 'misconception', 'situation'], l.id);
+    if (OLD_IDS.includes(l.id)) assert.ok(l.quiz.length >= 1 && l.quiz.length <= 2, `${l.id}: 개념 확인 1~2문제`);
+    else assert.deepEqual(l.quiz.map((q) => q.kind).sort(), ['apply', 'misconception', 'situation'], l.id);
+    assert.ok(l.quiz.some((q) => q.kind === 'situation'), `${l.id}: 상황 판단`);
     const answers = new Set(l.quiz.map((q) => q.answer));
     assert.ok(answers.size >= 2, `${l.id}: 정답 위치가 한쪽에 몰리지 않아요`);
     for (const q of l.quiz) {
@@ -454,7 +530,7 @@ test('5장 체크: 레슨마다 3문제(상황 판단 포함, 종류 겹치지 �
   }
 });
 
-test('5장 updates: 5-1~5-6은 예전 기록에 2026-12-06 major(진도 유지)를 더하고, 새 5-7~5-12는 added 하나', () => {
+test('5장 updates: 5-1~5-6은 예전 기록에 2026-12-06 major 두 번(5장 개편·5장 다듬기, 진도 유지)을 더하고, 새 5-7~5-12는 added 하나', () => {
   for (const id of OLD_IDS) {
     const l = lessonOf(id);
     assert.deepEqual(
@@ -462,12 +538,14 @@ test('5장 updates: 5-1~5-6은 예전 기록에 2026-12-06 major(진도 유지)�
       [
         ['2026-12-05', 'major'],
         ['2026-12-06', 'major'],
+        ['2026-12-06', 'major'],
       ],
       l.id,
     );
     const last = l.updates.at(-1);
+    assert.match(last.note, /^5장 다듬기\(진도 유지\)/, l.id);
     assert.ok(last.summary.some((s) => s.includes('끝낸 진도는 그대로예요')), l.id);
-    assert.ok(last.summary.some((s) => s.includes(l.title)), `${l.id}: 새 제목을 summary에`);
+    assert.ok(last.summary.some((s) => s.includes(l.title)), `${l.id}: 제목을 summary에`);
   }
   for (const id of NEW_IDS) {
     const l = lessonOf(id);
