@@ -147,6 +147,18 @@ test('10장 updates: 형식 3 개편(진도 유지) major 기록, summary에 진
   }
 });
 
+test('10장은 8장처럼 인터넷 공개(배포)를 필수로 두지 않는다(2026-12-06)', () => {
+  const where = blocksOf(lessonOf('10-1'), 'table').find((t) => t.head[0] === '결과물을 두는 곳');
+  assert.ok(where, '10-1: 결과물을 두는 곳 표');
+  assert.deepEqual(where.rows.map((r) => r[2]), ['필수', '권장', '선택']);
+  assert.match(where.rows[2][0], /배포/);
+  assert.match(JSON.stringify(lessonOf('10-4').sections[0]), /배포\(5-12\)는 하지 않아도 졸업이에요/);
+  // 졸업 점검 목록에 공개·배포가 들어가지 않아요
+  const checklist = blocksOf(lessonOf('10-4'), 'list').find((b) => b.items.every((it) => typeof it === 'string'));
+  assert.ok(checklist.items.every((it) => !/배포|공개/.test(it)));
+  for (const id of IDS) assert.ok(lessonOf(id).updates.some((u) => u.date === '2026-12-06'), id);
+});
+
 test('10장은 해요체이고, 지어낸 모델 이름·실데이터를 쓰지 않는다', () => {
   for (const l of CH10) {
     const text = JSON.stringify({ ...l, updates: undefined });
