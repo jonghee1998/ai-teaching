@@ -1,8 +1,8 @@
 // 6장 레슨(6-1~6-6, AI에게 손 달아주기)을 형식 3으로 다시 쓴 결과 검사.
 // - 여섯 레슨 모두 형식 3 스키마·분량·금지 표현·구조(연속 문단·비문단 요소) 검사를 통과해요.
 // - 채팅 AI가 도구를 쓰는 구조(모델 → 앱 → 도구·외부 서비스)는 6-1에 흐름 도식과 번호 단계로 둬요.
-// - 커넥터·스킬·플러그인의 AI별 이름·위치는 6-2·6-3 해 보기의 AI별 차이 블록에만, 확실하지 않은 곳은 TODO(확인 필요)로 둬요.
-// - 해 보기는 선택: 바로 써먹는 6-1~6-4에만 있고, 개념 레슨 6-5(하네스)·6-6(샌드박스)에는 없어요.
+// - 커넥터·스킬·플러그인의 AI별 이름·위치는 6-2·6-3 실습의 AI별 차이 블록에만, 확실하지 않은 곳은 TODO(확인 필요)로 둬요.
+// - 실습은 선택: 바로 써먹는 6-1~6-4에만 있고, 개념 레슨 6-5(하네스)·6-6(샌드박스)에는 없어요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -74,10 +74,10 @@ test('6-1: 모델 → 앱 → 도구·외부 서비스 구조를 흐름 도식�
   for (const x of CH6.filter((y) => !['6-1', '6-4'].includes(y.id))) assert.equal(x.sections.filter((y) => y.diagram).length, 0, x.id);
 });
 
-test('해 보기는 선택: 6-1~6-4에는 2~3단계로 있고, 개념 레슨 6-5·6-6에는 없다', () => {
+test('실습은 선택: 6-1~6-4에는 2~3단계로 있고, 개념 레슨 6-5·6-6에는 없다', () => {
   for (const id of ['6-1', '6-2', '6-3', '6-4']) {
     const p = lessonOf(id).practice;
-    assert.ok(p, `${id}: 해 보기 있음`);
+    assert.ok(p, `${id}: 실습 있음`);
     assert.ok(p.steps.length >= 2 && p.steps.length <= 3, id);
     assert.ok(p.prompt.trim() && p.check.trim(), id);
     assert.equal(p.minPlan, 'free', id);
@@ -87,12 +87,12 @@ test('해 보기는 선택: 6-1~6-4에는 2~3단계로 있고, 개념 레슨 6-5
     for (const lv of LEVELS) {
       const html = renderToStaticMarkup(h(LessonV3View, { lesson: lessonOf(id), level: lv }));
       assert.ok(html.includes(`id="mistakes-title">${T3.mistakes}<`), `${id} ${lv}`);
-      assert.ok(!html.includes('practice-title'), `${id} ${lv}: 해 보기 칸 없음`);
+      assert.ok(!html.includes('practice-title'), `${id} ${lv}: 실습 칸 없음`);
     }
   }
 });
 
-test('6-2·6-3: 커넥터·스킬·플러그인의 AI별 이름·위치는 해 보기 차이 블록에만, 확실하지 않은 곳은 TODO(확인 필요)', () => {
+test('6-2·6-3: 커넥터·스킬·플러그인의 AI별 이름·위치는 실습 차이 블록에만, 확실하지 않은 곳은 TODO(확인 필요)', () => {
   for (const id of ['6-2', '6-3']) {
     const l = lessonOf(id);
     const { byAi } = l.practice;
@@ -108,7 +108,7 @@ test('6-2·6-3: 커넥터·스킬·플러그인의 AI별 이름·위치는 해 �
   const p2 = lessonOf('6-2').practice;
   for (const b of Object.values(p2.byAi)) assert.equal(b.paidOnly, true);
   assert.ok(p2.freeAlt.includes('무료'));
-  // 6-3 해 보기는 연습용 가짜 스킬 설명서로 숨은 지시를 찾아요(실제 주소 없음).
+  // 6-3 실습은 연습용 가짜 스킬 설명서로 숨은 지시를 찾아요(실제 주소 없음).
   const p3 = lessonOf('6-3').practice;
   assert.match(p3.prompt, /연습용 가짜 스킬/);
   assert.match(p3.prompt, /\(바깥 주소\)/);

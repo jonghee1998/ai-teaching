@@ -1,14 +1,14 @@
 // 레슨 도식(Diagram)을 화면 배치로 바꾸는 순수 함수. JSX·파일 읽기 없음.
 // 그리기는 components/Diagram.tsx. 시안: docs/design/comp-lesson-diagram.html
 
-import type { Diagram, DiagramKind, DiagramNode } from './curriculum.ts';
+import type { DiagramKind, DiagramNode, IconDiagram as Diagram, ScreenArea, ScreenDiagram } from './curriculum.ts';
 import { UI_TEXT } from './ui-text.ts';
 
-/** compare·flow만 전용 배치가 있고, layers·cycle은 목록으로 나열해요(대체 표시). */
-export type DiagramMode = 'compare' | 'flow' | 'list';
+/** compare·flow·screen은 전용 배치가 있고, layers·cycle은 목록으로 나열해요(대체 표시). */
+export type DiagramMode = 'compare' | 'flow' | 'list' | 'screen';
 
 export function diagramMode(kind: DiagramKind): DiagramMode {
-  return kind === 'compare' || kind === 'flow' ? kind : 'list';
+  return kind === 'compare' || kind === 'flow' || kind === 'screen' ? kind : 'list';
 }
 
 export type CompareColumn = {
@@ -64,4 +64,40 @@ export function trackTemplate(count: number, track: string, gap: string): string
 /** 캡션 앞 이름. 예: '1-3' → '도식 1.3', 없으면 '도식' */
 export function diagramLabel(lessonId?: string): string {
   return lessonId ? `${UI_TEXT.diagram.label} ${lessonId.replace(/-/g, '.')}` : UI_TEXT.diagram.label;
+}
+
+/** screen 도식 칸 하나의 자리. mark는 화면 틀 번호이자 아래 설명 목록 번호(areas 순서, 1부터)예요. */
+export type ScreenSlot = {
+  mark: number;
+  area: ScreenArea;
+  /** CSS grid-column·grid-row 값. 예: '2 / span 2' */
+  gridColumn: string;
+  gridRow: string;
+};
+
+export type ScreenLayout = {
+  cols: number;
+  rows: number;
+  /** grid-template-columns 값. cols 비율이 있으면 그 비율(fr), 없으면 같은 너비 */
+  colTemplate: string;
+  slots: ScreenSlot[];
+};
+
+/** screen 도식을 격자 자리로. 열·행 수는 칸이 쓰는 가장 먼 자리까지예요. */
+export function screenLayout(d: Pick<ScreenDiagram, 'cols' | 'areas'>): ScreenLayout {
+  const span = (n: number | undefined) => Math.max(n ?? 1, 1);
+  const cols = Math.max(1, ...d.areas.map((a) => a.col + span(a.colSpan)));
+  const rows = Math.max(1, ...d.areas.map((a) => a.row + span(a.rowSpan)));
+  const weights = d.cols && d.cols.length === cols ? d.cols : Array.from({ length: cols }, () => 1);
+  return {
+    cols,
+    rows,
+    colTemplate: weights.map((w) => `minmax(0, ${w}fr)`).join(' '),
+    slots: d.areas.map((area, i) => ({
+      mark: i + 1,
+      area,
+      gridColumn: `${area.col + 1} / span ${span(area.colSpan)}`,
+      gridRow: `${area.row + 1} / span ${span(area.rowSpan)}`,
+    })),
+  };
 }

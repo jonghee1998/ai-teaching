@@ -1,7 +1,7 @@
 // 10장 레슨(10-1~10-4, 졸업 프로젝트)을 형식 3으로 다시 쓴 결과 검사.
 // - 네 레슨 모두 형식 3 스키마·분량·금지 표현·구조(연속 문단·비문단 요소) 검사를 통과해요.
 // - 장 흐름(문제 고르기 → 쪼개기 → AI에 맡기기 → 검증 → 정리)은 10-1에 번호 단계로 둬요.
-// - 실습 중심: 네 레슨 모두 해 보기가 있고, 하나의 내 프로젝트로 이어져요(일반 대화만, 무료).
+// - 실습 중심: 네 레슨 모두 실습이 있고, 하나의 내 프로젝트로 이어져요(일반 대화만, 무료).
 // - 자기 점검 체크리스트는 10-4에 점 목록으로 둬요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,10 +78,10 @@ test('10-4: 자기 점검 체크리스트를 점 목록으로 두고, 정리할 
   assert.ok(blocksOf(l, 'table')[0].rows.some((r) => /\d+분/.test(r[1])), '돌아보기는 숫자로');
 });
 
-test('10장은 실습 중심: 네 레슨 모두 해 보기가 2~3단계로 있고, 일반 대화만 써서 무료·AI별 차이 블록 없음', () => {
+test('10장은 실습 중심: 네 레슨 모두 실습이 2~3단계로 있고, 일반 대화만 써서 무료·AI별 차이 블록 없음', () => {
   for (const l of CH10) {
     const p = l.practice;
-    assert.ok(p, `${l.id}: 해 보기 있음`);
+    assert.ok(p, `${l.id}: 실습 있음`);
     assert.ok(p.steps.length >= 2 && p.steps.length <= 3, l.id);
     assert.ok(p.prompt.trim() && p.check.trim(), l.id);
     assert.equal(p.minPlan, 'free', l.id);

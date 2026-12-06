@@ -41,7 +41,7 @@ export function PracticeSection({
   practice: Practice;
   profile: Profile | null;
   providers: Providers;
-  /** 칸 제목(없으면 기본 '내 AI에서 해 보기') */
+  /** 칸 제목(없으면 기본 '내 AI로 실습') */
   title?: string;
 }) {
   const [picked, setPicked] = useState<string | null>(null);

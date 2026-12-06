@@ -108,6 +108,39 @@ test("위쪽 바 HTML: '내 AI' 라벨·미선택 알약·'바꾸기'(데스크�
   assert.match(lesson, /aria-haspopup="dialog"[^>]*data-ai-sheet-entry="practice">고르기<\/button>/);
 });
 
+test("칸 이름은 '실습': 레슨·홈·소개·진도·시작 HTML에 '해 보기'가 없고, 실습이 있는 레슨은 칸 제목이 '실습'", { skip }, () => {
+  const pages = ['index.html', 'about.html', 'progress.html', 'start.html', ...lessons.map((l) => `learn/${l.id}.html`)];
+  for (const p of pages) {
+    const html = unescape(readApp(p));
+    assert.doesNotMatch(html, /해 ?보기/, `${p}에 '해 보기'가 남아 있어요`);
+  }
+  const withPractice = lessons.filter((l) => l.practice);
+  assert.ok(withPractice.length > 0);
+  for (const l of withPractice) {
+    const html = readApp(`learn/${l.id}.html`);
+    const title = html.match(/<h2 id="practice-title">([^<]*)<\/h2>/)?.[1];
+    assert.equal(title, l.format === 3 ? '실습' : '내 AI로 실습', `${l.id} 실습 칸 제목`);
+  }
+});
+
+test('안내 도식(screen): 레슨 정적 HTML에 화면 틀(aria-hidden, 칸마다 번호 + 이름표)과 같은 순서의 번호 설명 목록이 있어요', { skip }, () => {
+  const withScreen = lessons.flatMap((l) => (l.sections ?? []).filter((s) => s.diagram?.kind === 'screen').map((s) => [l, s.diagram]));
+  assert.ok(withScreen.length > 0, 'screen 도식을 쓰는 레슨(5-3)이 있어요');
+  for (const [l, d] of withScreen) {
+    const html = unescape(readApp(`learn/${l.id}.html`));
+    const fig = html.slice(html.indexOf('<div class="dg dg-screen">'));
+    assert.ok(fig.length > 0 && html.includes('<figure class="dg-fig dg-fig-screen">'), `${l.id}: screen 도식`);
+    assert.match(fig, /^<div class="dg dg-screen"><div class="scr" aria-hidden="true"><div class="scr-bar"><b>/, `${l.id}: 화면 틀은 그림이라 aria-hidden`);
+    assert.ok(fig.includes(`<b>${d.title}</b>`), `${l.id}: 위쪽 바 글자`);
+    const areaLabels = [...fig.matchAll(/<div class="scr-area"[^>]*><span class="scr-num">(\d+)<\/span><b>([^<]*)<\/b><\/div>/g)].map((m) => [m[1], m[2]]);
+    assert.deepEqual(areaLabels, d.areas.map((a, i) => [String(i + 1), a.label]), `${l.id}: 칸 번호·이름표`);
+    const list = fig.slice(fig.indexOf('<ol class="scr-list">'), fig.indexOf('</ol>'));
+    const items = [...list.matchAll(/<li><span class="scr-num" aria-hidden="true">(\d+)<\/span><span class="scr-txt"><b>([^<]*)<\/b> (?:<!-- -->)?([^<]*)<\/span><\/li>/g)].map((m) => [m[1], m[2], m[3]]);
+    assert.deepEqual(items, d.areas.map((a, i) => [String(i + 1), a.label, a.note]), `${l.id}: 번호 설명 목록`);
+    assert.doesNotMatch(fig.slice(0, fig.indexOf('</figure>')), /<svg|<img/, `${l.id}: 아이콘·그림 없이 글자만`);
+  }
+});
+
 test('용어(/glossary)·내 진도(/progress)는 정적 HTML로 만들어져요', { skip }, () => {
   const glossary = JSON.parse(readFileSync(new URL('content/glossary.json', root), 'utf8'));
   const g = readApp('glossary.html');

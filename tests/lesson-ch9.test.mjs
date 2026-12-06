@@ -2,7 +2,7 @@
 // - 네 레슨 모두 형식 3 스키마·분량·금지 표현·구조(연속 문단·비문단 요소) 검사를 통과해요.
 // - 구독 하나로 되는 방법(서브에이전트·새 대화 검수)이 먼저, 여러 AI를 섞는 오케스트레이터는 9-3 '조금 더'에만 있어요.
 // - 사례(이 사이트를 만드는 방식)는 실명·실데이터 없이, 지어낸 모델·요금제 이름 없이 써요.
-// - 해 보기는 선택: 바로 써먹는 9-1~9-3에만 있고, 판단 레슨 9-4에는 없어요.
+// - 실습은 선택: 바로 써먹는 9-1~9-3에만 있고, 판단 레슨 9-4에는 없어요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -95,10 +95,10 @@ test('구독 하나로 되는 방법이 먼저: 오케스트레이터는 9-3 조
   assert.doesNotMatch(beginner, /오케스트레이터/);
 });
 
-test('해 보기는 선택: 9-1~9-3에는 2~3단계로 있고, 판단 레슨 9-4에는 없다', () => {
+test('실습은 선택: 9-1~9-3에는 2~3단계로 있고, 판단 레슨 9-4에는 없다', () => {
   for (const id of ['9-1', '9-2', '9-3']) {
     const p = lessonOf(id).practice;
-    assert.ok(p, `${id}: 해 보기 있음`);
+    assert.ok(p, `${id}: 실습 있음`);
     assert.ok(p.steps.length >= 2 && p.steps.length <= 3, id);
     assert.ok(p.prompt.trim() && p.check.trim(), id);
     assert.equal(p.minPlan, 'free', `${id}: 일반 대화만으로 해요`);
@@ -109,7 +109,7 @@ test('해 보기는 선택: 9-1~9-3에는 2~3단계로 있고, 판단 레슨 9-4
   for (const lv of LEVELS) {
     const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
     assert.ok(html.includes(`id="mistakes-title">${T3.mistakes}<`), lv);
-    assert.ok(!html.includes('practice-title'), `${lv}: 해 보기 칸 없음`);
+    assert.ok(!html.includes('practice-title'), `${lv}: 실습 칸 없음`);
   }
 });
 

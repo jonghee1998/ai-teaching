@@ -16,7 +16,7 @@ export function expectedPracticeBlocks(lesson, level, aiQuery, providers, picked
   if (!profile) return [];
   // 형식 3(format 3)은 실습이 모든 수준에 하나예요.
   const practice = lesson.format === 3 ? lesson.practice : lesson.byLevel[level].practice;
-  // 형식 3의 해 보기는 선택이에요. 없으면 실습 칸이 없으니 블록도 0개예요.
+  // 형식 3의 실습은 선택이에요. 없으면 실습 칸이 없으니 블록도 0개예요.
   if (!practice) return [];
   const choice = practiceChoice(practice, profile, providers, picked);
   const item = choice.item;
@@ -45,6 +45,10 @@ export const PAGES = [
   { slug: 'start', path: '/start' },
   { slug: 'lesson-1-3', path: '/learn/1-3?level=beginner&ai=chatgpt:free', lesson: '1-3' },
   { slug: 'lesson-3-1', path: '/learn/3-1?level=advanced&ai=claude:pro', lesson: '3-1' },
+  // 안내 도식(screen): 화면 구조를 가짜 화면 틀 + 번호 설명으로 그려요(5-3 VS Code, 5-7 소스 제어, 5-8 GitHub 저장소).
+  { slug: 'lesson-5-3', path: '/learn/5-3?level=beginner&ai=chatgpt:free', lesson: '5-3', screenDiagram: true },
+  { slug: 'lesson-5-7', path: '/learn/5-7?level=beginner&ai=chatgpt:free', lesson: '5-7', screenDiagram: true },
+  { slug: 'lesson-5-8', path: '/learn/5-8?level=beginner&ai=chatgpt:free', lesson: '5-8', screenDiagram: true },
   // AI를 둘 고르면 실습 칸 맨 위에 AI 고르기 탭이 생기고 실습은 하나만 보여요(처음엔 처음 고른 AI).
   { slug: 'lesson-1-3-two-ai', path: '/learn/1-3?level=beginner&ai=chatgpt:free,claude:free', practiceTabs: ['ChatGPT', 'Claude'] },
   // 계정 화면은 DB 없이 보이는 '입력 폼 상태'만 찍어요(복구 코드 표시 상태는 API·DB가 필요).

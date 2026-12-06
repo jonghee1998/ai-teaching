@@ -1,6 +1,6 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 20장(용어·내 진도·AI 둘 고른 레슨 포함) + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 26장(용어·내 진도·AI 둘 고른 레슨·안내 도식 레슨 5-3·5-7·5-8 포함) + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
 //       + 의견 시트 5장(feedback-*: 데스크톱 상단 바·레슨 버튼, 모바일 하단 메뉴·상단 바 모바일 버튼·레슨 버튼)
 //       + 404·오류 화면 4장(*-not-found·*-error: 본문 '의견 보내기' 검사 뒤).
 // 본문 '의견 보내기'(inline) 검사는 서버 세 개로 해요: 기본 서버(/about·404), DATABASE_URL을 빈 값으로 띄운 두 번째 서버
@@ -585,6 +585,39 @@ async function checkDiagram(page, label, sizeName) {
   const dir = layoutDirection(boxes);
   const want = expectedDirection(sizeName);
   check(dir === want, `${label}: 도식 ${want === 'horizontal' ? '가로' : '세로'} 배치 (판정 ${dir}, 칸 ${boxes.length}개)`);
+}
+
+// 안내 도식(screen, 5-3·5-7·5-8 — PAGES의 screenDiagram): 화면 틀의 칸 수 = 번호 설명 줄 수 = 레슨 데이터 칸 수, 번호가 1부터 차례로,
+// 틀과 칸이 화면 폭 안에 있고 칸 안 이름표가 잘리거나 넘치지 않아요(390·1280 모두).
+async function checkScreenDiagram(page, label, size, lessonId) {
+  const want = readLesson(lessonId).sections.find((s) => s.diagram?.kind === 'screen').diagram.areas.map((a) => a.label);
+  const got = await page.locator('figure.dg-fig .dg-screen').first().evaluate((el) => {
+    const frame = el.querySelector('.scr');
+    const r = frame.getBoundingClientRect();
+    const areas = [...el.querySelectorAll('.scr-area')].map((a) => {
+      const b = a.querySelector('b');
+      const ar = a.getBoundingClientRect();
+      return {
+        mark: a.querySelector('.scr-num')?.textContent ?? '',
+        label: b?.textContent ?? '',
+        fits: b ? b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= ar.right + 1 : false,
+        width: Math.round(ar.width),
+      };
+    });
+    const items = [...el.querySelectorAll('.scr-list > li')].map((li) => ({
+      mark: li.querySelector('.scr-num')?.textContent ?? '',
+      label: li.querySelector('.scr-txt b')?.textContent ?? '',
+    }));
+    return { left: r.left, right: r.right, hidden: frame.getAttribute('aria-hidden'), areas, items };
+  });
+  const marks = got.areas.map((a) => a.mark);
+  check(JSON.stringify(got.areas.map((a) => a.label)) === JSON.stringify(want), `${label}: 화면 틀 칸 ${want.join('·')} (${got.areas.map((a) => a.label).join('·')})`);
+  check(JSON.stringify(got.items.map((i) => i.label)) === JSON.stringify(want), `${label}: 번호 설명 목록 ${got.items.length}줄이 칸과 같은 순서`);
+  check(JSON.stringify(marks) === JSON.stringify(want.map((_, i) => String(i + 1))) && JSON.stringify(got.items.map((i) => i.mark)) === JSON.stringify(marks), `${label}: 번호 1~${want.length}가 틀과 목록에 같게 (${marks.join(',')})`);
+  check(got.hidden === 'true', `${label}: 화면 틀은 그림이라 aria-hidden (${got.hidden})`);
+  check(got.left >= 0 && got.right <= size.width, `${label}: 화면 틀이 화면 폭 안 (${Math.round(got.left)}~${Math.round(got.right)} / ${size.width})`);
+  const bad = got.areas.filter((a) => !a.fits || a.width < 40);
+  check(bad.length === 0, `${label}: 칸 안 이름표가 잘리지 않음${bad.length ? ` (${bad.map((a) => `${a.label} ${a.width}px`).join(', ')})` : ''}`);
 }
 
 // AI 둘을 고른 레슨: 실습 칸 맨 위 탭(고른 AI 순서) + 실습 하나, 탭을 바꾸면 그 AI로, 새로고침해도 기억해요.
@@ -1583,7 +1616,7 @@ function allLessons() {
   return out;
 }
 
-// 13개 레슨 x 수준 x AI 쿼리를 열어 실습 블록(수·제목·via·안내)과 TODO 없음을 검사해요. 스크린샷은 찍지 않아요.
+// 모든 레슨(content/lessons에서 읽음) x 수준 x AI 쿼리를 열어 실습 블록(수·제목·via·안내)과 TODO 없음을 검사해요. 스크린샷은 찍지 않아요.
 async function checkAllLessons(page, base, sizeName) {
   const providers = JSON.parse(readFileSync(join(ROOT, 'content/providers.json'), 'utf8'));
   const queries = ['chatgpt:free,claude:free,gemini:free', 'none'];
@@ -1730,6 +1763,7 @@ async function main() {
         if (p.slug === 'progress') await checkProgress(page, label, size.name);
         if (p.account) await checkAccountForm(page, label, p.account);
         if (p.lesson === '3-1') await checkLesson31(page, label, size.name);
+        if (p.screenDiagram) await checkScreenDiagram(page, label, size, p.lesson);
         if (p.practiceTabs) await page.locator('section.practice .pr-pick').first().waitFor({ state: 'visible', timeout: WAIT_MS }).catch(() => {});
         if (p.lesson === '1-3') {
           // 스크린샷은 지시한 주소(beginner) 상태로 먼저 찍고, 그다음 네 수준을 바꿔 가며 확인해요.

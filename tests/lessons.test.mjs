@@ -10,7 +10,7 @@ import { loadIconNames } from './helpers/icons.mjs';
 import { bareV2, goodV2 } from './helpers/lesson-v2.mjs';
 
 /** 이번까지 꼭 있어야 하는 레슨 id */
-const REQUIRED_LESSON_IDS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2', '3-3', '3-4', '3-5', '4-1', '4-2', '4-3', '4-4', '4-5', '4-6', '5-1', '5-2', '5-3', '5-4', '5-5', '5-6', '6-1', '6-2', '6-3', '6-4', '6-5', '6-6'];
+const REQUIRED_LESSON_IDS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2', '3-3', '3-4', '3-5', '4-1', '4-2', '4-3', '4-4', '4-5', '4-6', '5-1', '5-2', '5-3', '5-4', '5-5', '5-6', '5-7', '5-8', '5-9', '5-10', '5-11', '5-12', '6-1', '6-2', '6-3', '6-4', '6-5', '6-6'];
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const LESSON_DIR = join(ROOT, 'content', 'lessons');
@@ -156,18 +156,18 @@ test('빈 steps·prompt가 있으면 어느 레슨·수준·AI인지 알려 준�
   ]);
 });
 
-test('2-3(환각) 레슨은 형식 3이고, 해 보기에서 출처를 받아 직접 확인하게 한다(예시 자료 칸 없음)', () => {
+test('2-3(환각) 레슨은 형식 3이고, 실습에서 출처를 받아 직접 확인하게 한다(예시 자료 칸 없음)', () => {
   const l = LESSONS.find((x) => x.data.id === '2-3');
   assert.ok(l, "레슨 '2-3'이 없습니다");
   assert.equal(l.data.format, 3);
   const p = l.data.practice;
-  assert.ok(p, '2-3: 해 보기가 있어야 해요');
+  assert.ok(p, '2-3: 실습이 있어야 해요');
   assert.equal(p.material, undefined);
   assert.match(p.prompt, /출처/);
   assert.match(p.check, /출처/);
 });
 
-test('3장(3-1~3-5)은 형식 3이고, 3-1 해 보기는 나쁜 요청과 좋은 요청을 함께 보내 비교한다', () => {
+test('3장(3-1~3-5)은 형식 3이고, 3-1 실습은 나쁜 요청과 좋은 요청을 함께 보내 비교한다', () => {
   for (const id of ['3-1', '3-2', '3-3', '3-4', '3-5']) {
     const l = LESSONS.find((x) => x.data.id === id);
     assert.ok(l, `레슨 '${id}'가 없습니다`);
@@ -177,10 +177,10 @@ test('3장(3-1~3-5)은 형식 3이고, 3-1 해 보기는 나쁜 요청과 좋은
   assert.ok(p.prompt.includes('나쁜') && p.prompt.includes('좋은'), '3-1 프롬프트에 나쁜 요청·좋은 요청');
 });
 
-test('3-1·3-2·3-3 해 보기는 일반 대화만 쓰므로 무료로 된다(minPlan free, AI별 차이 블록 없음)', () => {
+test('3-1·3-2·3-3 실습은 일반 대화만 쓰므로 무료로 된다(minPlan free, AI별 차이 블록 없음)', () => {
   for (const id of ['3-1', '3-2', '3-3']) {
     const p = LESSONS.find((x) => x.data.id === id).data.practice;
-    assert.ok(p, `${id}: 해 보기 있음`);
+    assert.ok(p, `${id}: 실습 있음`);
     assert.equal(p.minPlan, 'free', `${id}: minPlan이 free가 아닙니다`);
     assert.equal(p.byAi, undefined, `${id}: AI마다 다른 점이 없어 차이 블록 없음`);
   }
@@ -200,7 +200,7 @@ test('2·3모듈 레슨의 학습자용 문장은 해요체다(합니다·습니
   assert.deepEqual(found, []);
 });
 
-test('3-3(긴 자료) 해 보기는 예시 자료 칸 없이 프롬프트 안에 짧은 지어낸 메모를 쓴다', () => {
+test('3-3(긴 자료) 실습은 예시 자료 칸 없이 프롬프트 안에 짧은 지어낸 메모를 쓴다', () => {
   const p = LESSONS.find((x) => x.data.id === '3-3').data.practice;
   assert.equal(p.material, undefined);
   assert.equal(p.common, undefined);
@@ -208,7 +208,7 @@ test('3-3(긴 자료) 해 보기는 예시 자료 칸 없이 프롬프트 안에
   assert.match(p.prompt, /근거/);
 });
 
-/** 형식 3 해 보기에서 paidOnly 차이 블록인데 note·steps에 TODO(확인 필요)가 없는 곳 목록 */
+/** 형식 3 실습에서 paidOnly 차이 블록인데 note·steps에 TODO(확인 필요)가 없는 곳 목록 */
 function paidOnlyWithoutTodo(data) {
   const out = [];
   for (const ai of AI_IDS) {
@@ -227,7 +227,7 @@ test('3-4(메모리·프로젝트)는 AI별 이름·위치를 차이 블록에 �
   assert.match(p.byAi.gemini.note, /Gem/);
   assert.deepEqual(paidOnlyWithoutTodo(l), []);
   assert.ok(isFilled(p.freeAlt), '3-4: paidOnly 블록이 있는데 freeAlt가 없습니다');
-  // 본문(소제목)에는 AI별 기능 이름을 쓰지 않아요(차이는 해 보기 블록에만).
+  // 본문(소제목)에는 AI별 기능 이름을 쓰지 않아요(차이는 실습 블록에만).
   assert.doesNotMatch(JSON.stringify(l.sections), /ChatGPT|Claude|Gemini|Gem\b/);
 });
 
@@ -237,6 +237,6 @@ test('paidOnly 블록에 TODO가 없으면 어느 레슨·AI인지 알려 준다
   assert.deepEqual(paidOnlyWithoutTodo(l), ['3-4 · claude']);
 });
 
-test('3-5(사용량)는 개념 레슨이라 해 보기가 없다', () => {
+test('3-5(사용량)는 개념 레슨이라 실습이 없다', () => {
   assert.equal(LESSONS.find((x) => x.data.id === '3-5').data.practice, undefined);
 });

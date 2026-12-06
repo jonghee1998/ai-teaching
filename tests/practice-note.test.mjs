@@ -46,7 +46,7 @@ test('expectedPracticeBlocks: 확인 안 된 요금제 제목은 plan 이유를 
 });
 
 test('3-4 AI별 차이 블록: 기능 이름·위치 TODO가 note에만 있어도 content', () => {
-  // 3장 형식 3 개편 뒤 메모리·프로젝트의 AI별 이름·위치·무료 여부는 해 보기 byAi.<AI>.note에 TODO로 남아 있어요.
+  // 3장 형식 3 개편 뒤 메모리·프로젝트의 AI별 이름·위치·무료 여부는 실습 byAi.<AI>.note에 TODO로 남아 있어요.
   const lesson = read('lessons/3/3-4.json');
   for (const ai of ['chatgpt', 'claude', 'gemini']) {
     const b = lesson.practice.byAi[ai];
@@ -81,7 +81,7 @@ test('여러 AI는 탭(practiceAis 순서) + 고른 블록 하나이고 via 없�
   assert.deepEqual(expectedPracticeBlocks(lesson, 'beginner', 'zzz', providers), []);
 });
 
-test('expectedPracticeBlocks: 해 보기가 없는 형식 3 레슨(2-1 개념 레슨)은 블록 0개(화면 검사가 멈추지 않음)', () => {
+test('expectedPracticeBlocks: 실습이 없는 형식 3 레슨(2-1 개념 레슨)은 블록 0개(화면 검사가 멈추지 않음)', () => {
   const lesson = read('lessons/2/2-1.json');
   assert.equal(lesson.practice, undefined);
   for (const q of ['chatgpt:free,claude:free,gemini:free', 'none'])
