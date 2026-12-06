@@ -42,9 +42,9 @@ const LESSON_IDS = fs
   .map((f) => f.slice(0, -5));
 const MODULES = JSON.parse(src('content/curriculum.json')).map((m) => ({ id: m.id, title: m.title }));
 const M1_TOTAL = LESSON_IDS.filter((id) => id.startsWith('1-')).length;
-const LESSON_13 = JSON.parse(src('content/lessons/1/1-3.json'));
-// 1-3은 형식 3이라 체크(quiz)가 모든 수준 공통이에요(3문제).
-const QUIZ = LESSON_13.quiz;
+// 채점 검사용 세 문제: 기초 장(1~4장)은 체크를 0~1개만 두므로, 체크 3문제가 있는 8-1(형식 3, 모든 수준 공통)의 문제를 빌려 써요.
+// 아래 quizKey('1-3', …)는 저장 키 모양만 보는 값이라 그대로 둬요.
+const QUIZ = JSON.parse(src('content/lessons/8/8-1.json')).quiz;
 
 const T = (d, h = 0) => new Date(Date.UTC(2026, 0, d, h)).toISOString();
 const UUID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

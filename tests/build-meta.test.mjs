@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { displayUnverified } from '../lib/unverified.ts';
+import { LEVELS } from '../lib/curriculum.ts';
 
 const root = new URL('../', import.meta.url);
 const APP = new URL('.next/server/app/', root);
@@ -130,7 +131,9 @@ test("레슨 본문 v3: 형식 3 정적 HTML은 제목 바로 아래 메타 한 
     const html = unescape(readApp(`learn/${l.id}.html`));
     const metaLine = new RegExp(`<h1>${l.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</h1><p class="v3-meta">${l.module}장 [^<]+ · 읽는 데 \\d+분 · 실습 ${l.practice ? '있음' : '없음'}</p>`);
     assert.match(html, metaLine, `${l.id}: 메타 한 줄`);
-    assert.ok(html.includes('<nav class="v3-toc"'), `${l.id}: 목차`);
+    // 목차는 소제목이 2개 이상일 때만 그려요(짧은 기초 레슨은 소제목 1개도 돼요 — 예: 2-4).
+    const manySections = LEVELS.some((lv) => l.sections.filter((s) => !s.levels || s.levels.includes(lv)).length >= 2);
+    assert.equal(html.includes('<nav class="v3-toc"'), manySections, `${l.id}: 목차`);
     for (const s of ['이 레슨에서 알게 되는 것', '왜 중요한가요', 'class="eyeline"', 'class="dots"']) assert.ok(!html.includes(s), `${l.id}: '${s}'가 남아 있어요`);
   }
 });
