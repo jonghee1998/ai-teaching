@@ -23,12 +23,36 @@
 
 | `DATABASE_URL` | Vercel(Neon Marketplace 연결 시 자동) · 서버 비밀 — 미확인(진행 단계 5에서 연결) | 계정·세션·진도 저장, `lib/save-availability.ts`(로그인·가입·복구·내 정보 화면의 연결 여부 판정), `scripts/content-check.mjs`(`npm run content:check` 레슨별 피드백 수 — 실행하는 곳에 있을 때만 읽기) | 없으면 로그인·가입·복구·내 정보 화면이 '지금은 저장 기능을 준비 중이에요' 안내로 바뀜(레슨 열람·브라우저 저장은 그대로). 틀리면 로그인·진도 저장 실패 |
 | `ADMIN_LOGIN_IDS` | Vercel · 서버(쉼표로 구분한 관리자 아이디) — 미확인. 발급 스크립트를 돌리는 운영자 컴퓨터에도 같은 값 | `/admin`·관리자 API 접근 판정(`lib/admin.ts` — 이 목록에 있고 `users.admin_issued_at`이 채워진 계정만 관리자), 공개 가입 예약(`app/api/auth/signup` — 목록의 아이디는 금칙어와 같은 문구로 거부), 운영자 발급 스크립트 `scripts/admin-account.mjs`(목록에 있는 아이디만 발급) | 아무도 관리자가 아님(관리자 화면·API 404), 가입 예약 없음 |
-| `GITHUB_BASE_REF`·`SCREENS_FULL` | `GITHUB_BASE_REF`: GitHub Actions가 pull_request 이벤트에서 자동으로 줌(직접 설정 안 함). `SCREENS_FULL`: 선택, `1`이면 전체 검사(직접 설정할 때만) | `scripts/screens/scope.mjs resolveScope` — 화면 검사 범위(스텝 PR은 바뀐 화면만, main으로 가는 PR은 전체). run.mjs 연결은 다음 스텝 | 비었거나 `main`이거나 git 비교가 실패하면 전체 검사(안전 쪽) |
+| `GITHUB_BASE_REF`·`SCREENS_FULL` | `GITHUB_BASE_REF`: GitHub Actions가 pull_request 이벤트에서 자동으로 줌(직접 설정 안 함). `SCREENS_FULL`: 선택, `1`이면 전체 검사(직접 설정할 때만) | `scripts/screens/scope.mjs resolveScope` ← `scripts/screens/run.mjs` 시작(`npm run screens`, CI screens 잡) — 화면 검사 범위(스텝 PR은 바뀐 화면만, main으로 가는 PR은 전체). 아래 '화면 검사 범위' 절 | 비었거나 `main`이거나 git 비교가 실패하면 전체 검사(안전 쪽) |
 | `VERCEL_PROJECT_PRODUCTION_URL` | Vercel 시스템 변수(자동, 직접 설정 안 함) · 빌드 | `lib/seo.ts siteOrigin` — 메타 정보 기준 주소(`metadataBase`)·canonical·sitemap·robots의 절대 주소 | 배포별 주소(`VERCEL_URL`) → `http://localhost:3000` 순서로 대신 씀(공유 미리보기·사이트맵 주소가 운영 도메인이 아니게 됨) |
 
 배포는 Vercel 프로젝트 `ai-teaching`의 Git 연결(미확인 — 진행 단계 5에서 연결). 연결·환경변수·운영 공개 순서는 [docs/DEPLOY.md](DEPLOY.md)를 따릅니다.
 
 아이콘(`components/Icon.tsx`)은 서버에서 `@phosphor-icons/core` SVG 파일을 읽으므로, 쓰는 굵기(regular·duotone·bold·light·fill — fill은 하단 탭의 지금 탭 표시, run #131 Step 2)의 폴더를 `next.config.ts` outputFileTracingIncludes에 넣어 배포 묶음에 포함합니다. 새 굵기를 쓰면 이 목록에도 더합니다.
+
+## 화면 검사 범위
+
+**한 줄 요약: 평소(스텝 PR)엔 바뀐 화면만, main으로 갈 때만 전체를 찍어요.**
+
+CI screens 잡(`npm run build && npm run screens`)의 `scripts/screens/run.mjs`는 서버를 띄우기 전에 `scripts/screens/scope.mjs`로 범위를 정하고, 첫 줄에 `[screens] 범위: full|scoped|none — <이유 또는 경로>`를 찍습니다. `npm ci`·Playwright 설치·`npm run build`는 범위와 상관없이 항상 돕니다.
+
+- **full(전체)**: base가 `main`인 최종 PR·채팅 PR, base를 모를 때, `SCREENS_FULL=1`, `scripts/screens/**`를 고친 PR, 바뀐 파일 중 하나라도 공용 파일(`lib/**`·`components/**`·`app/globals.css`·`app/layout.tsx`·API·`app/error.tsx`·`app/not-found.tsx` 등)일 때, git 비교가 실패할 때. 지금까지와 똑같이 전부 검사합니다.
+- **scoped(바뀐 화면만)**: 스텝 PR(base `orch/run-<N>`)에서 바뀐 파일이 모두 한 화면에 대응할 때(`app/page.tsx` → `/`, `app/<login·signup·start·about·glossary·progress·recover·privacy·terms>/**` → 그 화면, `app/learn/**` → 검사 목록의 레슨 화면, `content/lessons/<장>/<레슨>.json` → 그 레슨). 실제로는 레슨 JSON·한 페이지 파일 변경 정도입니다.
+- **none(찍을 화면 없음)**: `docs/**`·`tests/**`·`*.md`만 바뀌었을 때. 서버를 띄우지 않고 `[screens] 찍을 화면 없음`을 찍고 통과(종료 코드 0)합니다.
+
+scoped일 때 묶음별 동작(`scope.mjs selectChecks` — 표에 없는 새 묶음은 기본으로 켬):
+
+| 묶음 | scoped에서 |
+| --- | --- |
+| PAGES 순회(두 크기 1280×800·390×844, 항목별 검사 그대로)·첫 화면 요청 수 | 고른 경로에 맞는 PAGES 항목만 |
+| 접근성 | 고른 경로에 맞는 PAGES·A11Y_EXTRA_PAGES 경로만 |
+| 레슨 HTML 크기·레슨 전체 실습 블록 순회 | 고른 레슨만(없으면 건너뜀) |
+| 게이트·로그인 이동·저장 준비 중(두 번째 서버) | `/login`을 고를 때만 |
+| `/start` 흐름(수준 진단 등) | `/start`를 고를 때만(PAGES 순회 안) |
+| '내 AI' 시트·홈 진도·내용 변경 표시·의견 진입점·위쪽 바·긴 이름 | `/`를 고를 때만 |
+| 본문 의견 버튼·오류 화면 fixture(next build 한 번 더·세 번째 서버) | full에서만 |
+
+스크린샷 장수 검사는 고른 묶음 기준(`expectedShotCounts` — 꺼진 묶음 0장, PAGES는 두 크기 × 고른 PAGES 수)이고, full이면 예전 고정값과 같습니다. 로컬에서 전체를 돌리려면 `SCREENS_FULL=1`을 주거나 `GITHUB_BASE_REF` 없이 실행합니다(base가 없으면 전체).
 
 ## DB 마이그레이션과 학습 기록 API
 
