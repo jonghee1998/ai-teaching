@@ -146,9 +146,17 @@ export function emphasizeFirst(text: string, whole = false): EmphasisPart[] {
   return [{ text, strong: whole }];
 }
 
-/** 형식 3 실습을 화면에 넘길 모양으로: 실습 소개·예시 자료·selfCheck 칸은 그리지 않아요(파일에 있어도 지워요). */
+/**
+ * 형식 3 실습을 화면에 넘길 모양으로: 실습 소개·예시 자료·selfCheck 칸은 그리지 않아요(파일에 있어도 지워요).
+ * 따라 하기(walkthrough)도 빼요 — LessonBody가 LessonV3View의 walkthroughView로 그려 실습 칸 안(공통 단계 뒤)에 넣어요.
+ */
 export function v3Practice(practice: LessonV3['practice']): Practice {
-  const { common: _c, material: _m, selfCheck: _s, ...rest } = practice as Practice & { common?: unknown; material?: unknown; selfCheck?: unknown };
+  const { common: _c, material: _m, selfCheck: _s, walkthrough: _w, ...rest } = practice as Practice & {
+    common?: unknown;
+    material?: unknown;
+    selfCheck?: unknown;
+    walkthrough?: unknown;
+  };
   return rest as Practice;
 }
 

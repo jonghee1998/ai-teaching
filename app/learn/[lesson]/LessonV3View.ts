@@ -3,12 +3,14 @@
 // 화면 기준: docs/design/README.md '레슨 본문 v3'(시안 docs/design/comp-lesson-v3.html) · DESIGN.md '레슨 형식 3'
 //
 // 그리는 순서(제목 h1과 그 아래 메타 한 줄(LessonMeta)은 page가 그려요)
-//   도입 문단(why — 이름표 없이, 첫 문장 굵게) → 부탁 비교(lead_compare, 있을 때만) → 목차(소제목 링크) → 덧붙임(aside, 있을 때만)
-//   → 소제목 본문(도식은 그 소제목 안) → 자주 하는 실수 → 실습(있을 때만) → 체크
+//   도입 문단(why — 이름표 없이, 첫 문장 굵게) → 부탁 비교(lead_compare, 있을 때만) → 목차(소제목 링크, 소제목 2개 이상일 때만) → 덧붙임(aside, 있을 때만)
+//   → 소제목 본문(도식은 그 소제목 안) → 자주 하는 실수(있을 때만) → 실습(있을 때만) → 체크(있을 때만)
 // '이 레슨에서 알게 되는 것'·'왜 중요한가요' 칸 이름은 그리지 않아요. learn 목록은 목차가 대신해요.
 // 소제목 본문은 블록 목록이에요(문자열 = 문단): p 문단(첫 문장 굵게) · list 점 목록 · steps 번호 단계 ·
 //   table 표(머리행 + 2~5열, 좁은 화면은 줄마다 카드) · callout 강조 한 줄(옅은 면 + 첫 문장 굵게) ·
-//   pair 두 칸 비교 · flow 흐름(단계 이름 사이 가는 화살표) · diagram 도식 자리. 도식 자리 블록이 없으면 도식은 블록들 아래에 그려요.
+//   pair 두 칸 비교 · flow 흐름(단계 이름 사이 가는 화살표) · proscons 장단점 두 칸 + 한 줄 표 ·
+//   walkthrough 따라 하기(준비물 → 단계 → 끝난 모습) · checklist 준비물 목록(체크 상자 모양, 저장 안 함) ·
+//   secret 시크릿 키 넣는 곳·넣으면 안 되는 곳 · diagram 도식 자리. 도식 자리 블록이 없으면 도식은 블록들 아래에 그려요.
 // 형식 3에는 3줄 요약·알아두기·예시 자료 칸이 없어요.
 // 수준별 차이는 소제목의 levels(그 수준에서만 보임)와 왕초보용 용어 풀이 한 줄(v3Sections)뿐이에요.
 //
@@ -19,7 +21,7 @@
 // - quiz: '체크'(QuizSection)
 
 import { createElement as h, type ReactNode } from 'react';
-import type { LessonV3, Level, PairSide, SectionBlock } from '../../../lib/curriculum.ts';
+import type { LessonV3, Level, PairSide, ProsCons, SecretBlock, SectionBlock, Walkthrough } from '../../../lib/curriculum.ts';
 import { emphasizeFirst, v3MetaLine, v3Sections } from '../../../lib/lesson-view.ts';
 import { UI_TEXT } from '../../../lib/ui-text.ts';
 import { displayUnverified } from '../../../lib/unverified.ts';
@@ -69,6 +71,69 @@ const para = (text: string, key: number) => h('p', { key }, ...emph(text));
 
 /** 소제목 목차의 링크 대상(소제목 h2 id) */
 export const sectionTitleId = (index: number) => `sec-${index}-title`;
+
+/** 이 글자 수보다 긴 글이 있는지(두 칸 블록을 좁은 화면에서 세로로 접을지) */
+const anyLong = (texts: string[]) => texts.some((t) => u(t).length > PAIR_STACK_CHARS);
+
+/** 장단점: 두 칸 '좋은 점·조심할 점'(pair 결 — 굵은 윗선·가는 세로선, 아이콘 상자 없음) + 아래 한 줄 표(cost) */
+function prosCons(b: ProsCons, key?: number): ReactNode {
+  const side = (title: string, items: ProsCons['pros'], cls: string) =>
+    h(
+      'div',
+      { className: cls },
+      h('p', { className: 'v3-pc-h' }, title),
+      h('ul', null, ...items.map((it, i) => h('li', { key: i }, h('b', null, u(it.title)), ' ', h('span', null, u(it.body))))),
+    );
+  return h(
+    'div',
+    { key, className: 'v3-pc' },
+    h('div', { className: 'v3-pc-cols' }, side(T.pros, b.pros, 'v3-pc-pros'), side(T.cons, b.cons, 'v3-pc-cons')),
+    b.cost && b.cost.length > 0
+      ? h(
+          'dl',
+          { className: 'v3-pc-cost', 'aria-label': T.cost },
+          ...b.cost.map((c, i) => h('div', { key: i }, h('dt', null, u(c.label)), h('dd', null, u(c.value)))),
+        )
+      : null,
+  );
+}
+
+/** 따라 하기: 목표 한 줄 → 준비물 목록 → 번호 단계(아래 작은 회색 줄 '이렇게 보이면 성공'·'막히면') → 끝난 모습. 실습 칸 안에서도 써요. */
+export function walkthroughView(w: Walkthrough, key?: number): ReactNode {
+  const sub = (cls: string, label: string, text: string | undefined) =>
+    text ? h('p', { className: `v3-wt-sub ${cls}` }, h('b', null, label), ' ', u(text)) : null;
+  return h(
+    'div',
+    { key, className: 'v3-wt' },
+    h('p', { className: 'v3-wt-goal' }, ...emph(w.goal, true)),
+    h('div', { className: 'v3-wt-need' }, h('p', { className: 'v3-wt-h' }, T.need), h('ul', null, ...w.need.map((n, i) => h('li', { key: i }, u(n))))),
+    h(
+      'ol',
+      { className: 'v3-wt-steps', 'aria-label': T.walkSteps },
+      ...w.steps.map((s, i) =>
+        h('li', { key: i }, h('p', { className: 'v3-wt-do' }, u(s.do)), sub('v3-wt-see', T.see, s.see), sub('v3-wt-stuck', T.ifStuck, s.ifStuck)),
+      ),
+    ),
+    h('p', { className: 'v3-wt-done' }, h('b', null, T.done), ' ', u(w.done)),
+  );
+}
+
+/** 시크릿 키: 키 이름 + 두 칸 '넣는 곳·넣으면 안 되는 곳'(pair 결) */
+function secretView(b: SecretBlock, key: number): ReactNode {
+  const side = (title: string, items: string[], cls: string) =>
+    h('div', { className: cls }, h('p', { className: 'v3-secret-h' }, title), h('ul', null, ...items.map((it, i) => h('li', { key: i }, u(it)))));
+  return h(
+    'div',
+    { key, className: 'v3-secret' },
+    h('p', { className: 'v3-secret-name' }, h('code', null, u(b.name))),
+    h(
+      'div',
+      { className: anyLong([...b.where, ...b.never]) ? 'v3-secret-cols v3-secret-stack' : 'v3-secret-cols' },
+      side(T.secretWhere, b.where, 'v3-secret-where'),
+      side(T.secretNever, b.never, 'v3-secret-never'),
+    ),
+  );
+}
 
 function pairSide(side: PairSide, cls: string): ReactNode {
   return h(
@@ -141,6 +206,31 @@ function block(b: SectionBlock, key: number, diagram: ReactNode): ReactNode {
         { key, className: 'v3-flow' },
         ...b.steps.map((s, i) => h('li', { key: i }, i > 0 ? icon(ARROW_RIGHT_LIGHT_PATH) : null, h('span', null, u(s)))),
       );
+    case 'proscons':
+      return prosCons(b, key);
+    case 'walkthrough':
+      return walkthroughView(b, key);
+    case 'checklist':
+      // 체크 상자 모양(꾸밈)이지만 누르거나 저장하지 않아요 — 그냥 목록이에요.
+      return h(
+        'div',
+        { key, className: 'v3-cl' },
+        h('p', { className: 'v3-cl-t' }, u(b.title)),
+        h(
+          'ul',
+          null,
+          ...b.items.map((it, i) =>
+            h(
+              'li',
+              { key: i },
+              h('span', { className: 'v3-cl-box', 'aria-hidden': 'true' }),
+              h('span', null, u(it.text), it.note ? h('small', null, u(it.note)) : null),
+            ),
+          ),
+        ),
+      );
+    case 'secret':
+      return secretView(b, key);
     case 'diagram':
       return diagram ?? null;
     default:
@@ -173,7 +263,8 @@ export function LessonV3View({ lesson, level, diagrams, stuck, practice, quiz }:
             ),
           )
         : null,
-      sections.length > 0
+      // 목차는 소제목이 둘 이상일 때만(하나면 바로 아래라 목차가 할 일이 없어요)
+      sections.length > 1
         ? h(
             'nav',
             { className: 'v3-toc', 'aria-label': T.toc },
@@ -204,18 +295,24 @@ export function LessonV3View({ lesson, level, diagrams, stuck, practice, quiz }:
           : null,
       ),
     ),
-    h(
-      'section',
-      { className: 'v3-mistakes', 'aria-labelledby': 'mistakes-title' },
-      head('mistakes-title', T.mistakes),
-      h(
-        'ul',
-        null,
-        ...lesson.mistakes.map((m, i) => h('li', { key: i }, h('b', null, u(m.title)), ' ', u(m.body))),
-      ),
-      stuck ?? null,
-    ),
+    // 자주 하는 실수가 없으면 칸을 그리지 않고 '이해 안 돼요' 줄만 본문 끝에 둬요.
+    lesson.mistakes.length > 0
+      ? h(
+          'section',
+          { className: 'v3-mistakes', 'aria-labelledby': 'mistakes-title' },
+          head('mistakes-title', T.mistakes),
+          h(
+            'ul',
+            null,
+            ...lesson.mistakes.map((m, i) => h('li', { key: i }, h('b', null, u(m.title)), ' ', u(m.body))),
+          ),
+          stuck ?? null,
+        )
+      : stuck
+        ? h('div', { className: 'v3-stuck' }, stuck)
+        : null,
     practice ?? null,
-    quiz ?? null,
+    // 체크가 없는 레슨(quiz 0개)은 '체크' 칸을 그리지 않아요. 진도는 끝까지 보면 완료예요(LessonTracker).
+    lesson.quiz.length > 0 ? (quiz ?? null) : null,
   );
 }

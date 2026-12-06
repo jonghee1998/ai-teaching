@@ -1658,6 +1658,213 @@ button.feedback {
   height: 16px;
   fill: var(--faint);
 }
+/* 장단점(proscons)·시크릿 키(secret): pair와 같은 결 — 굵은(먹색) 윗선, 두 칸 사이 가는 세로선. 아이콘 상자·한쪽 색 띠 없음 */
+.lv3 .v3-pc,
+.lv3 .v3-secret {
+  margin: 6px 0 24px;
+  max-width: 38em;
+}
+.lv3 .v3-pc-cols,
+.lv3 .v3-secret-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border-top: 1px solid var(--ink);
+}
+.lv3 .v3-pc-cols > div,
+.lv3 .v3-secret-cols > div {
+  min-width: 0;
+  padding: 12px 16px 8px 0;
+  border-right: 1px solid var(--rule);
+}
+.lv3 .v3-pc-cols > div + div,
+.lv3 .v3-secret-cols > div + div {
+  padding: 12px 0 8px 16px;
+  border-right: 0;
+}
+.lesson .lv3 .v3-pc p,
+.lesson .lv3 .v3-secret p,
+.lesson .lv3 .v3-wt p,
+.lesson .lv3 .v3-cl p {
+  margin: 0;
+  max-width: none;
+}
+.lesson .lv3 .v3-pc .v3-pc-h,
+.lesson .lv3 .v3-secret .v3-secret-h {
+  margin: 0 0 6px;
+  font: 700 16.5px/1.35 var(--hf);
+  color: var(--ink);
+}
+.lesson .lv3 .v3-pc-pros .v3-pc-h,
+.lesson .lv3 .v3-secret-where .v3-secret-h {
+  color: var(--spot);
+}
+.lesson .lv3 .v3-secret-never .v3-secret-h {
+  color: var(--noteink);
+}
+.lv3 .v3-pc ul,
+.lv3 .v3-secret ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.lv3 .v3-pc li {
+  margin: 0 0 10px;
+}
+.lv3 .v3-pc li b {
+  display: block;
+  font-weight: 700;
+  color: var(--ink);
+}
+.lv3 .v3-pc li span {
+  color: var(--text);
+}
+.lv3 .v3-secret li {
+  margin: 0 0 4px;
+}
+/* 장단점 아래 한 줄 표(토큰·대기 시간·요금 등): 가는 윗선, 칸마다 작은 이름 + 값 */
+.lv3 .v3-pc-cost {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
+  gap: 0 16px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--rule);
+}
+.lv3 .v3-pc-cost dt {
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--sub);
+}
+.lv3 .v3-pc-cost dd {
+  margin: 2px 0 6px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+/* 시크릿 키 이름: 코드 글자(키 이름은 실제로 쓰는 글자라 고정폭) */
+.lesson .lv3 .v3-secret .v3-secret-name {
+  margin: 0 0 8px;
+}
+.lv3 .v3-secret-name code {
+  font: 600 15px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* 따라 하기: 목표(굵게) → 준비물 → 번호 단계(아래 작은 회색 줄) → 끝난 모습(옅은 면). 먹색 윗선으로 묶어요. */
+.lv3 .v3-wt {
+  margin: 6px 0 24px;
+  max-width: 38em;
+  padding-top: 12px;
+  border-top: 1px solid var(--ink);
+}
+.lesson .lv3 .v3-wt .v3-wt-goal {
+  margin: 0 0 14px;
+  font-size: 16.5px;
+  line-height: 1.55;
+}
+.lesson .lv3 .v3-wt .v3-wt-h {
+  margin: 0 0 4px;
+  font: 700 15px/1.4 var(--hf);
+  color: var(--ink);
+}
+.lv3 .v3-wt-need ul {
+  margin: 0 0 16px;
+  padding-left: 22px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.lv3 .v3-wt-need li::marker {
+  color: var(--spot);
+}
+.lv3 .v3-wt-steps {
+  margin: 0;
+  padding: 0 0 0 26px;
+  border-top: 1px solid var(--rule);
+}
+.lv3 .v3-wt-steps > li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.lv3 .v3-wt-steps > li::marker {
+  color: var(--spot);
+  font: 700 0.94em var(--hf);
+}
+.lesson .lv3 .v3-wt .v3-wt-do {
+  color: var(--ink);
+}
+.lesson .lv3 .v3-wt .v3-wt-sub {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--sub);
+}
+.lv3 .v3-wt-sub b {
+  font-weight: 600;
+  color: var(--sub);
+}
+.lv3 .v3-wt-see b {
+  color: var(--ok);
+}
+.lesson .lv3 .v3-wt .v3-wt-done {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: var(--r-box);
+  background: var(--spot-soft);
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+.lv3 .v3-wt-done b {
+  font-weight: 700;
+  color: var(--spot);
+}
+/* 자주 하는 실수가 없는 레슨: '이해 안 돼요' 줄만 본문 끝에 */
+.lv3 .v3-stuck {
+  margin: 0 0 52px;
+}
+/* 준비물 목록(checklist): 체크 상자 모양(꾸밈, 누르거나 저장하지 않음) + 글자 + 작은 회색 설명 */
+.lv3 .v3-cl {
+  margin: 6px 0 24px;
+  max-width: 38em;
+}
+.lesson .lv3 .v3-cl .v3-cl-t {
+  margin: 0 0 6px;
+  font: 700 16px/1.4 var(--hf);
+  color: var(--ink);
+}
+.lv3 .v3-cl ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+.lv3 .v3-cl li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.lv3 .v3-cl-box {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 0.2em;
+  border: 1.5px solid var(--faint);
+  border-radius: 4px;
+  background: var(--sheet);
+}
+.lv3 .v3-cl small {
+  display: block;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--sub);
+}
 /* 표: 얇은 선만. 첫 칸은 줄 머리(먹색 600) */
 .lv3 .v3-table {
   margin: 4px 0 20px;
@@ -1704,6 +1911,21 @@ button.feedback {
     padding-right: 0;
   }
   .lv3 .v3-pair-stack > .v3-pair-in {
+    padding-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+  /* 장단점은 설명이 길어 좁은 화면에서 늘 위아래로, 시크릿 키는 긴 글이 있을 때만(.v3-secret-stack) 접어요 */
+  .lv3 .v3-pc-cols,
+  .lv3 .v3-secret-stack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lv3 .v3-pc-cols > div,
+  .lv3 .v3-secret-stack > div {
+    padding-right: 0;
+    border-right: 0;
+  }
+  .lv3 .v3-pc-cols > div + div,
+  .lv3 .v3-secret-stack > div + div {
     padding-left: 0;
     border-top: 1px solid var(--rule);
   }

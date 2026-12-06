@@ -188,10 +188,38 @@ export const PAIR_ITEMS = [1, 5] as const;
 /** 흐름(flow) 단계 수 범위 */
 export const FLOW_STEPS = [2, 5] as const;
 
+/** 장단점(proscons) 한 항목: 굵은 한 줄 + 짧은 설명 */
+export type ProsConsItem = { title: string; body: string };
+/** 장단점 아래 한 줄 표의 칸: 항목 이름(토큰·대기 시간·요금 등) + 값 */
+export type CostItem = { label: string; value: string };
+/** 장단점(proscons): 두 칸 '좋은 점·조심할 점' + 아래 한 줄 표(cost, 선택) */
+export type ProsCons = { pros: ProsConsItem[]; cons: ProsConsItem[]; cost?: CostItem[] };
+/** 장단점 한 칸 항목 수·한 줄 표 칸 수 범위 */
+export const PROSCONS_ITEMS = [1, 4] as const;
+export const COST_ITEMS = [1, 4] as const;
+
+/** 따라 하기(walkthrough) 한 단계: 할 일 · 이렇게 보이면 성공(선택) · 막히면(선택) */
+export type WalkStep = { do: string; see?: string; ifStuck?: string };
+/** 따라 하기: 목표 한 줄 → 준비물 → 번호 단계 → 끝난 모습. 본문 블록이나 실습(practice.walkthrough)에 둬요. */
+export type Walkthrough = { goal: string; need: string[]; steps: WalkStep[]; done: string };
+/** 따라 하기 준비물 수·단계 수 범위 */
+export const WALK_NEED = [1, 8] as const;
+export const WALK_STEPS = [2, 10] as const;
+
+/** 준비물 목록(checklist) 한 줄: 글자 + 작은 회색 설명(선택). 체크 상자 모양이지만 저장하지 않아요. */
+export type ChecklistItem = { text: string; note?: string };
+export const CHECKLIST_ITEMS = [2, 10] as const;
+
+/** 시크릿 키(secret): 키 이름 하나 + 넣는 곳 · 넣으면 안 되는 곳 두 칸 */
+export type SecretBlock = { name: string; where: string[]; never: string[] };
+export const SECRET_ITEMS = [1, 5] as const;
+
 /**
  * 형식 3 소제목 본문 블록. 문자열은 문단(p)으로 읽어요.
  * - p: 문단 · list: 점 목록 · steps: 번호 단계 · table: 머리행 + 2~5열 · callout: 강조 한 줄(기억할 것·주의)
  * - pair: 두 칸 비교(왼쪽 = 빼는 쪽, 오른쪽 = 남기는 쪽) · flow: 단계 이름 2~5개를 화살표로 잇는 흐름
+ * - proscons: 두 칸 '좋은 점·조심할 점' + 아래 한 줄 표(cost) · walkthrough: 따라 하기(준비물 → 단계 → 끝난 모습)
+ * - checklist: 준비물·가입할 곳 목록(체크 상자 모양, 저장 안 함) · secret: 시크릿 키를 넣는 곳·넣으면 안 되는 곳
  * - diagram: 이 소제목 diagram을 그릴 자리(없으면 블록들 아래에 그려요)
  * 문단(문자열·p)은 화면에서 첫 문장이 굵게 보여요. 글 안에 **굵게** 표시가 있으면 그 표시를 따라요.
  */
@@ -204,9 +232,26 @@ export type SectionBlock =
   | { type: 'callout'; tone: CalloutTone; text: string }
   | { type: 'pair'; left: PairSide; right: PairSide }
   | { type: 'flow'; steps: string[] }
+  | ({ type: 'proscons' } & ProsCons)
+  | ({ type: 'walkthrough' } & Walkthrough)
+  | { type: 'checklist'; title: string; items: ChecklistItem[] }
+  | ({ type: 'secret' } & SecretBlock)
   | { type: 'diagram' };
 
-export const SECTION_BLOCK_TYPES = ['p', 'list', 'steps', 'table', 'callout', 'pair', 'flow', 'diagram'] as const;
+export const SECTION_BLOCK_TYPES = [
+  'p',
+  'list',
+  'steps',
+  'table',
+  'callout',
+  'pair',
+  'flow',
+  'proscons',
+  'walkthrough',
+  'checklist',
+  'secret',
+  'diagram',
+] as const;
 export type SectionBlockType = (typeof SECTION_BLOCK_TYPES)[number];
 
 /** 블록 종류(문자열은 p) */
@@ -231,9 +276,22 @@ export function blockTexts(b: SectionBlock): string[] {
       return [b.left, b.right].flatMap((side) => [side.label, side.title, ...side.items]);
     case 'flow':
       return [...b.steps];
+    case 'proscons':
+      return [...[...b.pros, ...b.cons].flatMap((it) => [it.title, it.body]), ...(b.cost ?? []).flatMap((c) => [c.label, c.value])];
+    case 'walkthrough':
+      return walkthroughTexts(b);
+    case 'checklist':
+      return [b.title, ...b.items.flatMap((it) => [it.text, ...(it.note ? [it.note] : [])])];
+    case 'secret':
+      return [b.name, ...b.where, ...b.never];
     default:
       return [];
   }
+}
+
+/** 따라 하기에 든 학습자용 글자(목표·준비물·단계·끝난 모습) */
+export function walkthroughTexts(w: Walkthrough): string[] {
+  return [w.goal, ...w.need, ...w.steps.flatMap((s) => [s.do, ...(s.see ? [s.see] : []), ...(s.ifStuck ? [s.ifStuck] : [])]), w.done];
 }
 
 /** 형식 3 부탁 비교(lead_compare) 한 줄의 바탕: plain = 흰 바탕, good = 옅은 코발트 */
@@ -273,6 +331,10 @@ function checkBlock(b: unknown, p: string, errs: string[]): void {
     callout: ['tone', 'text'],
     pair: ['left', 'right'],
     flow: ['steps'],
+    proscons: ['pros', 'cons', 'cost'],
+    walkthrough: ['goal', 'need', 'steps', 'done'],
+    checklist: ['title', 'items'],
+    secret: ['name', 'where', 'never'],
     diagram: [],
   };
   for (const key of Object.keys(b))
@@ -330,13 +392,81 @@ function checkBlock(b: unknown, p: string, errs: string[]): void {
       if (!isStrArr(b.steps) || !b.steps.every(isFilled) || !inRange(b.steps.length, FLOW_STEPS))
         errs.push(`${p}.steps(흐름 단계)는 비어 있지 않은 글자 ${FLOW_STEPS[0]}~${FLOW_STEPS[1]}개여야 합니다`);
       break;
+    case 'proscons':
+      for (const side of ['pros', 'cons'] as const) {
+        const v = b[side];
+        if (!Array.isArray(v) || !inRange(v.length, PROSCONS_ITEMS))
+          errs.push(`${p}.${side}(${side === 'pros' ? '좋은 점' : '조심할 점'})는 ${PROSCONS_ITEMS[0]}~${PROSCONS_ITEMS[1]}개 배열이어야 합니다`);
+        else
+          v.forEach((it, k) => {
+            if (!isObj(it) || !isFilled(it.title) || !isFilled(it.body) || !onlyKeys(it, ['title', 'body']))
+              errs.push(`${p}.${side}[${k}]는 { title(굵은 한 줄), body(짧은 설명) }이어야 합니다`);
+          });
+      }
+      if (b.cost !== undefined) {
+        if (!Array.isArray(b.cost) || !inRange(b.cost.length, COST_ITEMS))
+          errs.push(`${p}.cost(한 줄 표)는 쓰려면 ${COST_ITEMS[0]}~${COST_ITEMS[1]}칸 배열이어야 합니다`);
+        else
+          b.cost.forEach((c, k) => {
+            if (!isObj(c) || !isFilled(c.label) || !isFilled(c.value) || !onlyKeys(c, ['label', 'value']))
+              errs.push(`${p}.cost[${k}]는 { label(항목 이름), value(값) }이어야 합니다`);
+          });
+      }
+      break;
+    case 'walkthrough':
+      checkWalkthrough(b, p, errs);
+      break;
+    case 'checklist':
+      if (!isFilled(b.title)) errs.push(`${p}.title(목록 제목)이 비어 있습니다`);
+      if (!Array.isArray(b.items) || !inRange(b.items.length, CHECKLIST_ITEMS))
+        errs.push(`${p}.items(목록)는 ${CHECKLIST_ITEMS[0]}~${CHECKLIST_ITEMS[1]}개 배열이어야 합니다`);
+      else
+        b.items.forEach((it, k) => {
+          if (!isObj(it) || !isFilled(it.text) || (it.note !== undefined && !isFilled(it.note)) || !onlyKeys(it, ['text', 'note']))
+            errs.push(`${p}.items[${k}]는 { text, note?(작은 설명) }이어야 합니다`);
+        });
+      break;
+    case 'secret':
+      if (!isFilled(b.name)) errs.push(`${p}.name(키 이름)이 비어 있습니다`);
+      for (const side of ['where', 'never'] as const) {
+        const v = b[side];
+        if (!isStrArr(v) || !v.every(isFilled) || !inRange(v.length, SECRET_ITEMS))
+          errs.push(`${p}.${side}(${side === 'where' ? '넣는 곳' : '넣으면 안 되는 곳'})는 비어 있지 않은 글자 ${SECRET_ITEMS[0]}~${SECRET_ITEMS[1]}개여야 합니다`);
+      }
+      break;
     default:
       break;
   }
 }
 
-/** 형식 3 실습: 공통 steps 2~3개·prompt·check, 선택 byAi 차이 블록. 실습 소개·예시 자료·selfCheck는 쓰지 않아요. */
-export type PracticeV3 = Omit<PracticeV2, 'common' | 'material' | 'selfCheck'>;
+const onlyKeys = (o: Obj, keys: readonly string[]) => Object.keys(o).every((k) => keys.includes(k));
+
+/** 따라 하기(본문 블록·practice.walkthrough 공통): goal·need·steps·done */
+function checkWalkthrough(w: Obj, p: string, errs: string[]): void {
+  if (!isFilled(w.goal)) errs.push(`${p}.goal(목표 한 줄)이 비어 있습니다`);
+  if (!isStrArr(w.need) || !w.need.every(isFilled) || !inRange(w.need.length, WALK_NEED))
+    errs.push(`${p}.need(준비물)는 비어 있지 않은 글자 ${WALK_NEED[0]}~${WALK_NEED[1]}개여야 합니다`);
+  if (!Array.isArray(w.steps) || !inRange(w.steps.length, WALK_STEPS))
+    errs.push(`${p}.steps(단계)는 ${WALK_STEPS[0]}~${WALK_STEPS[1]}개 배열이어야 합니다`);
+  else
+    w.steps.forEach((s, k) => {
+      if (
+        !isObj(s) ||
+        !isFilled(s.do) ||
+        (s.see !== undefined && !isFilled(s.see)) ||
+        (s.ifStuck !== undefined && !isFilled(s.ifStuck)) ||
+        !onlyKeys(s, ['do', 'see', 'ifStuck'])
+      )
+        errs.push(`${p}.steps[${k}]는 { do(할 일), see?(이렇게 보이면 성공), ifStuck?(막히면) }이어야 합니다`);
+    });
+  if (!isFilled(w.done)) errs.push(`${p}.done(끝난 모습)이 비어 있습니다`);
+}
+
+/**
+ * 형식 3 실습: 공통 steps 2~3개·prompt·check, 선택 byAi 차이 블록. 실습 소개·예시 자료·selfCheck는 쓰지 않아요.
+ * walkthrough(선택)는 공통 단계 뒤에 그리는 자세한 따라 하기(준비물 → 단계 → 끝난 모습)예요.
+ */
+export type PracticeV3 = Omit<PracticeV2, 'common' | 'material' | 'selfCheck'> & { walkthrough?: Walkthrough };
 
 export type LessonV3 = {
   format: typeof LESSON_FORMAT_V3;
@@ -352,10 +482,11 @@ export type LessonV3 = {
   /** 덧붙임(선택): 목차 아래 한 줄. 첫 문장은 진하게, 나머지는 작은 회색 */
   aside?: string;
   sections: LessonSection[];
+  /** 자주 하는 실수 0~3개. 0개면 '자주 하는 실수' 칸을 그리지 않아요 */
   mistakes: Mistake[];
   /** 실습(선택): 직접 해 봐야 이해되거나 바로 쓸모가 생길 때만. 없으면 '실습' 칸을 그리지 않아요 */
   practice?: PracticeV3;
-  /** 체크(모든 수준 공통) 2~3개 */
+  /** 체크(모든 수준 공통) 0~3개. 0개면 '체크' 칸을 그리지 않아요(진도는 끝까지 보면 완료) */
   quiz: QuizItem[];
   terms: string[];
   updates?: LessonUpdate[];
@@ -373,9 +504,9 @@ export const V3_LIMITS = {
   learn: [2, 4],
   why: [1, 2],
   sections: [1, 8],
-  mistakes: [2, 3],
+  mistakes: [0, 3],
   steps: [2, 3],
-  quiz: [2, 3],
+  quiz: [0, 3],
 } as const satisfies Record<string, readonly [number, number]>;
 
 /** major 변경의 summary(바뀐 점 요약) 줄 수 범위 */
@@ -581,7 +712,16 @@ function checkPracticeV3(pr: unknown, errs: string[]): void {
   const steps = pr.steps;
   if (isStrArr(steps) && steps.length > 0 && !inRange(steps.length, V3_LIMITS.steps))
     errs.push(`${p}.steps(공통 단계)는 ${V3_LIMITS.steps[0]}~${V3_LIMITS.steps[1]}개여야 합니다(지금 ${steps.length}개)`);
-  checkPracticeV2Body(pr, p, false, errs);
+  if (pr.walkthrough !== undefined) {
+    if (!isObj(pr.walkthrough)) errs.push(`${p}.walkthrough는 { goal, need, steps, done } 객체여야 합니다`);
+    else {
+      checkWalkthrough(pr.walkthrough, `${p}.walkthrough`, errs);
+      for (const key of Object.keys(pr.walkthrough))
+        if (!['goal', 'need', 'steps', 'done'].includes(key)) errs.push(`${p}.walkthrough.${key}: 모르는 필드예요`);
+    }
+  }
+  const { walkthrough: _w, ...rest } = pr;
+  checkPracticeV2Body(rest, p, false, errs);
 }
 
 function checkDiagram(d: unknown, iconNames: Set<string> | undefined, errs: string[]): void {
@@ -776,7 +916,7 @@ export const QUIZ_V2_MAX = 3;
 
 function checkQuiz(quiz: unknown, lp: string, kind: 'legacy' | 'v2' | 'v3', errs: string[]): void {
   const p = `${lp}quiz`;
-  // 새 형식·형식 3은 종류 규칙이 같고 개수 범위만 달라요(형식 3은 2~3개).
+  // 새 형식·형식 3은 종류 규칙이 같고 개수 범위만 달라요(형식 3은 0~3개 — 1개 이상이면 상황 판단 꼭 1개).
   const v2 = kind !== 'legacy';
   const [min, max] = kind === 'v3' ? V3_LIMITS.quiz : kind === 'v2' ? [QUIZ_V2_MIN, QUIZ_V2_MAX] : [3, 3];
   const range = v2 ? `${min}~${max}개` : '정확히 3개';
@@ -805,6 +945,8 @@ function checkQuiz(quiz: unknown, lp: string, kind: 'legacy' | 'v2' | 'v3', errs
     if (!isStr(q.why) || q.why.trim().length < WHY_MIN_LENGTH)
       errs.push(`${qp}.why는 ${WHY_MIN_LENGTH}자 이상이어야 합니다(정답 이유 + 매력적인 오답이 틀린 이유)`);
   });
+  // 형식 3은 체크를 두지 않을 수 있어요(0개면 종류 규칙도 없음).
+  if (kind === 'v3' && quiz.length === 0) return;
   for (const k of QUIZ_KINDS) {
     const n = kinds.filter((x) => x === k).length;
     // 옛 형식: 세 종류 하나씩. 새 형식: 종류마다 많아야 1개, 상황 판단은 꼭 1개.
