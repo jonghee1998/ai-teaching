@@ -3,6 +3,7 @@
 // - 장 흐름(문제 고르기 → 쪼개기 → AI에 맡기기 → 검증 → 정리)은 10-1에 번호 단계로 둬요.
 // - 실습 중심: 네 레슨 모두 실습이 있고, 하나의 내 프로젝트로 이어져요(일반 대화만, 무료).
 // - 자기 점검 체크리스트는 10-4에 점 목록으로 둬요.
+// - 2026-12-06 다듬기: 결과물은 8장처럼 내 컴퓨터(VS Code)와 GitHub 비공개 저장소에 두고, 인터넷 공개(배포)는 필수가 아니에요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -145,6 +146,42 @@ test('10장 updates: 형식 3 개편(진도 유지) major 기록, summary에 진
     assert.equal(major[0].date, '2026-12-05', l.id);
     assert.ok(major[0].summary.some((s) => s.includes('끝낸 진도는 그대로예요')), l.id);
   }
+});
+
+test("10장 학습자 화면에 '해 보기'가 없다(칸 이름은 '실습')", () => {
+  for (const l of CH10) {
+    assert.doesNotMatch(JSON.stringify({ ...l, updates: undefined }), /해 ?보기/, `${l.id}: 본문`);
+    for (const lv of LEVELS) {
+      const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
+      assert.doesNotMatch(html, /해 ?보기/, `${l.id} ${lv}: 화면`);
+    }
+  }
+});
+
+test('10장 졸업 프로젝트는 8장처럼 내 컴퓨터와 GitHub에 두고, 인터넷 공개(배포)는 필수가 아니다', () => {
+  const beginnerText = (id) => JSON.stringify(v3Sections(lessonOf(id), 'beginner').map((x) => x.section));
+  // 10-1: 결과물을 두는 곳(VS Code 폴더·GitHub 비공개 저장소·Codespaces)과 배포는 졸업 조건이 아니라는 강조
+  const t1 = beginnerText('10-1');
+  for (const re of [/VS Code/, /비공개 저장소/, /Codespaces/]) assert.match(t1, re, `10-1 ${re}`);
+  const first = lessonOf('10-1').sections[0];
+  assert.ok(
+    first.paragraphs.some((b) => b.type === 'callout' && b.tone === 'remember' && /배포\(5-12\)는 졸업 조건이 아니에요/.test(b.text)),
+    '10-1: 배포는 선택',
+  );
+  // 10-2: 인터넷 공개는 이번 범위의 '안 할 것'
+  const scope = blocksOf(lessonOf('10-2'), 'list').flatMap((b) => b.items).find((it) => it.head === '안 할 것');
+  assert.match(scope.text, /인터넷에 공개하기/);
+  // 10-4: 점검 목록에 로컬·GitHub 양쪽 열기, 공개는 하지 않아도 된다
+  const checklist = blocksOf(lessonOf('10-4'), 'list').find((b) => b.items.every((it) => typeof it === 'string'));
+  assert.ok(checklist.items.some((it) => /GitHub/.test(it) && /공개는 하지 않아도/.test(it)));
+  // 어느 레슨도 배포를 해야 끝난다고 하지 않아요
+  for (const l of CH10) assert.doesNotMatch(JSON.stringify({ ...l, updates: undefined }), /배포해야|공개해야/, l.id);
+  // 진도 유지: 10-1은 2026-12-06 major + summary, 10-2~10-4는 minor
+  const m = lessonOf('10-1').updates.filter((u) => u.date === '2026-12-06');
+  assert.deepEqual(m.map((u) => u.level), ['major']);
+  assert.ok(m[0].summary.some((s) => s.includes('끝낸 진도는 그대로예요')));
+  for (const id of ['10-2', '10-3', '10-4'])
+    assert.deepEqual(lessonOf(id).updates.filter((u) => u.date === '2026-12-06').map((u) => u.level), ['minor'], id);
 });
 
 test('10장은 해요체이고, 지어낸 모델 이름·실데이터를 쓰지 않는다', () => {
