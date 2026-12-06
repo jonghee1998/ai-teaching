@@ -1,8 +1,10 @@
-// 10장 레슨(10-1~10-4, 졸업 프로젝트)을 형식 3으로 다시 쓴 결과 검사.
-// - 네 레슨 모두 형식 3 스키마·분량·금지 표현·구조(연속 문단·비문단 요소) 검사를 통과해요.
-// - 장 흐름(문제 고르기 → 쪼개기 → AI에 맡기기 → 검증 → 정리)은 10-1에 번호 단계로 둬요.
-// - 실습 중심: 네 레슨 모두 실습이 있고, 하나의 내 프로젝트로 이어져요(일반 대화만, 무료).
-// - 자기 점검 체크리스트는 10-4에 점 목록으로 둬요.
+// 10장 레슨(10-1~10-4, 졸업 프로젝트) 검사. 2026-12-06 개편(run #228 Step 1): 설명이 아니라 따라 하는 실전 가이드.
+// - 네 레슨 모두 형식 3 스키마·분량·금지 표현·구조 검사와 본문 v3 문단 규칙(120자·2문장)을 통과해요.
+// - 체크(quiz)는 0개예요. 화면에 '체크' 칸이 없고, 끝까지 보면 진도가 끝나요.
+// - 10-1 아이디어 예시 표·고르는 기준 점검 목록·한 줄 정리 양식, 10-2 첫 요청 다섯 칸·화면 하나씩 순서·고쳐 달라는 문장·오류 붙이기,
+//   10-3 GitHub → Vercel → 환경 변수 → Neon 도식·각자 하는 일 표·DB 빼는 분기, 10-4 GitHub → Vercel → Neon 따라 하기.
+// - 최신 버튼 이름·요금 한도는 지어내지 않고 TODO(확인 필요)로 남겨요.
+// - 진도는 되돌리지 않아요: id 그대로, 2026-12-06 major + summary(진도 유지), 예전 기록은 그대로.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,7 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { LessonV3View } from '../app/learn/[lesson]/LessonV3View.ts';
 import { LEVELS, isLessonV3, validateLesson } from '../lib/curriculum.ts';
 import { glossaryIds } from '../lib/glossary.ts';
-import { lessonStyleProblems, v3StructureProblems } from '../lib/lesson-style.ts';
+import { lessonStyleProblems, v3BodyWarnings, v3StructureProblems } from '../lib/lesson-style.ts';
 import { v3Sections } from '../lib/lesson-view.ts';
 import { loadIconNames } from './helpers/icons.mjs';
 
@@ -22,10 +24,13 @@ const CH10 = IDS.map(lessonOf);
 const GLOSSARY = JSON.parse(read('content/glossary.json'));
 const GLOSSARY_IDS = glossaryIds(GLOSSARY);
 const ICONS = loadIconNames();
-const NON_PARAGRAPH = ['list', 'steps', 'table', 'callout'];
+const TODO = 'TODO(확인 필요)';
 const blocksOf = (l, type) => l.sections.flatMap((s) => s.paragraphs.filter((b) => typeof b === 'object' && b.type === type));
+/** 학습자에게 보이는 레슨 글(변경 기록 updates는 예전 제목을 그대로 남겨서 빼요) */
+const bodyText = (l) => JSON.stringify({ ...l, updates: undefined });
+const render = (l, lv) => renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
 
-test('10장 네 레슨은 형식 3이고 스키마·분량·금지 표현·구조 검사를 통과한다(id·순서 그대로)', () => {
+test('10장 네 레슨은 형식 3이고 스키마·분량·금지 표현·구조·본문 v3 문단 규칙을 통과한다(id·순서 그대로)', () => {
   assert.deepEqual(
     CH10.map((l) => [l.id, l.module]),
     IDS.map((id) => [id, 10]),
@@ -36,84 +41,114 @@ test('10장 네 레슨은 형식 3이고 스키마·분량·금지 표현·구�
     assert.deepEqual(validateLesson(l, GLOSSARY_IDS, ICONS), [], l.id);
     assert.deepEqual(lessonStyleProblems(l), [], l.id);
     assert.deepEqual(v3StructureProblems(l), [], l.id);
+    assert.deepEqual(v3BodyWarnings(l), [], `${l.id}: 문단 120자·2문장 이하`);
     for (const key of ['summary', 'byLevel', 'diagram']) assert.equal(l[key], undefined, `${l.id}: ${key} 없음`);
   }
 });
 
-test('10장은 줄글만 잇지 않는다: 레슨마다 목록·단계·표·강조 중 두 종류 이상', () => {
+test('10장은 실전 가이드라 체크 문제가 0개이고, 화면에 체크 칸이 그려지지 않는다', () => {
   for (const l of CH10) {
-    const kinds = new Set(
-      l.sections.flatMap((s) => s.paragraphs.filter((b) => typeof b === 'object' && NON_PARAGRAPH.includes(b.type)).map((b) => b.type)),
-    );
-    assert.ok(kinds.size >= 2, `${l.id}: 문단 외 요소 종류 ${[...kinds].join(',')}`);
-  }
-});
-
-test('10-1: 장 흐름(문제 고르기 → 쪼개기 → AI에 맡기기 → 검증 → 정리)을 번호 단계로 보여 준다', () => {
-  const steps = blocksOf(lessonOf('10-1'), 'steps');
-  assert.equal(steps.length, 1);
-  const heads = steps[0].items.map((s) => s.split(':')[0]);
-  assert.deepEqual(heads, ['문제 고르기', '쪼개기', 'AI에 맡기기', '검증하기', '정리하기']);
-  // 후보를 거르는 세 물음은 표로
-  assert.equal(blocksOf(lessonOf('10-1'), 'table')[0].rows.length, 3);
-  // 순서가 있는 일은 번호 단계로: 단계 쪼개기(10-2), 한 단계씩 맡기기(10-3)
-  for (const id of ['10-2', '10-3']) assert.equal(blocksOf(lessonOf(id), 'steps').length, 1, `${id}: 번호 단계 하나`);
-  // 시험 예시 세 개(평범·까다로움·이상함)는 표로
-  assert.deepEqual(
-    blocksOf(lessonOf('10-3'), 'table')[0].rows.map((r) => r[0]),
-    ['평범한 것', '까다로운 것', '이상한 것'],
-  );
-});
-
-test('10-4: 자기 점검 체크리스트를 점 목록으로 두고, 정리할 것은 목록, 돌아보기는 숫자 표로', () => {
-  const l = lessonOf('10-4');
-  const lists = blocksOf(l, 'list');
-  const checklist = lists.find((b) => b.items.every((it) => typeof it === 'string'));
-  assert.ok(checklist, '자기 점검 목록');
-  assert.ok(checklist.items.length >= 4, '점검 항목 4개 이상');
-  assert.ok(checklist.items.some((it) => it.includes('완료 기준')));
-  assert.ok(checklist.items.some((it) => it.includes('다시 돌려')));
-  assert.ok(checklist.items.some((it) => it.includes('개인 정보')));
-  assert.ok(lists.some((b) => b.items.some((it) => typeof it === 'object' && it.head === '마지막 프롬프트')), '한 파일에 모을 것');
-  assert.ok(blocksOf(l, 'table')[0].rows.some((r) => /\d+분/.test(r[1])), '돌아보기는 숫자로');
-});
-
-test('10장은 실습 중심: 네 레슨 모두 실습이 2~3단계로 있고, 일반 대화만 써서 무료·AI별 차이 블록 없음', () => {
-  for (const l of CH10) {
-    const p = l.practice;
-    assert.ok(p, `${l.id}: 실습 있음`);
-    assert.ok(p.steps.length >= 2 && p.steps.length <= 3, l.id);
-    assert.ok(p.prompt.trim() && p.check.trim(), l.id);
-    assert.equal(p.minPlan, 'free', l.id);
-    assert.equal(p.byAi, undefined, `${l.id}: 일반 대화만 써서 AI별 차이 없음`);
-  }
-  // 하나의 내 프로젝트로 이어져요: 10-2는 10-1의 문제 한 줄, 10-3은 10-2의 단계·기준을 받아요.
-  assert.match(lessonOf('10-2').practice.steps[0], /10-1/);
-  assert.match(lessonOf('10-3').practice.steps[0], /10-2/);
-  // 시험 예시는 지어낸 이름으로
-  assert.match(lessonOf('10-3').practice.prompt, /회원1, 회원2/);
-});
-
-test('10장 수준별 차이: 소제목 수준마다 2~4개, 왕초보만 용어 풀이, 보통·숙련자만 조금 더 소제목 하나', () => {
-  for (const l of CH10) {
-    const n = Object.fromEntries(LEVELS.map((lv) => [lv, v3Sections(l, lv).length]));
-    for (const lv of LEVELS) assert.ok(n[lv] >= 2 && n[lv] <= 4, `${l.id} ${lv}: 소제목 ${n[lv]}개`);
-    assert.equal(n.beginner0, n.beginner, l.id);
-    assert.equal(n.intermediate, n.beginner + 1, l.id);
-    assert.equal(n.advanced, n.intermediate, l.id);
-    const more = l.sections.filter((s) => s.levels);
-    assert.equal(more.length, 1, `${l.id}: 조금 더 소제목 하나`);
-    assert.deepEqual(more[0].levels, ['intermediate', 'advanced'], l.id);
-    assert.match(more[0].title, /^조금 더: /, l.id);
-    assert.ok(v3Sections(l, 'beginner0').some((s) => s.section.terms?.length), `${l.id}: 왕초보 용어 풀이 있음`);
+    assert.deepEqual(l.quiz, [], `${l.id}: quiz 0개`);
     for (const lv of LEVELS) {
-      const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
-      assert.equal(html.includes('v3-terms'), lv === 'beginner0', `${l.id} ${lv}: 용어 풀이는 왕초보만`);
+      const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv, quiz: h('section', { id: 'quiz-slot' }, '체크') }));
+      assert.ok(!html.includes('quiz-slot'), `${l.id} ${lv}: 체크 칸 없음(quiz 슬롯을 받아도 그리지 않음)`);
     }
   }
 });
 
-test('10장 용어: 왕초보 용어 풀이의 낱말은 용어사전에 있고 레슨 terms에도 있다, 10장 용어는 10모듈', () => {
+test('10-1: 아이디어 예시 6~8개 표, 고르는 기준 점검 목록(화면 3개 이하·데이터 1~2종류·로그인), 한 줄 정리 양식', () => {
+  const l = lessonOf('10-1');
+  const ideas = blocksOf(l, 'table')[0];
+  assert.deepEqual(ideas.head, ['아이디어', '화면', '저장할 것', '로그인']);
+  assert.ok(ideas.rows.length >= 6 && ideas.rows.length <= 8, `아이디어 ${ideas.rows.length}개`);
+  for (const want of ['참석 체크', '가계부', '독서 기록', '운동 기록', '스터디 출석', '링크 모음'])
+    assert.ok(ideas.rows.some((r) => r[0].includes(want)), want);
+  const check = blocksOf(l, 'checklist')[0];
+  assert.ok(check, '고르는 기준 점검 목록');
+  const texts = check.items.map((it) => it.text);
+  assert.ok(texts.some((t) => /화면이 3개 이하/.test(t)));
+  assert.ok(texts.some((t) => /1~2종류/.test(t)));
+  assert.ok(texts.some((t) => /로그인/.test(t)));
+  const form = blocksOf(l, 'list').at(-1);
+  assert.deepEqual(form.items.map((it) => it.head), ['만들 것', '쓰는 사람', '화면', '저장할 것', '로그인', '이번에 안 만들 것']);
+  assert.equal(l.sections.at(-1).title, '내 아이디어를 한 줄로 적기');
+});
+
+test('10-2: 나쁜 요청/좋은 요청 비교, 첫 요청 다섯 칸과 원문 예시, 화면 하나씩 순서, 고쳐 달라는 문장, 오류 그대로 붙이기', () => {
+  const l = lessonOf('10-2');
+  assert.deepEqual(l.lead_compare.rows.map((r) => [r.label, r.tone]), [['나쁜 요청', 'plain'], ['좋은 요청', 'good']]);
+  const five = ['만들 것', '화면', '저장할 것', '쓰는 서비스', '하지 말 것'];
+  assert.deepEqual(blocksOf(l, 'list')[0].items.map((it) => it.head), five);
+  // 원문 예시: 다섯 칸이 실습 프롬프트에 그대로 있어요(복사해 쓰는 원문)
+  for (const head of five) assert.match(l.practice.prompt, new RegExp(`${head}:`), head);
+  assert.match(l.practice.prompt, /계획으로 먼저 보여 줘/);
+  const [order, stuck] = blocksOf(l, 'steps');
+  assert.ok(order.items.some((s) => /1번 화면만/.test(s)), '화면 하나씩');
+  assert.ok(order.items.some((s) => /커밋/.test(s)), '화면마다 저장 지점');
+  assert.equal(blocksOf(l, 'table')[0].head[1], '이렇게 말해요');
+  assert.ok(blocksOf(l, 'table')[0].rows.length >= 3);
+  assert.match(stuck.items[0], /복사/);
+  assert.ok(blocksOf(l, 'callout').some((c) => c.tone === 'caution' && /DATABASE_URL/.test(c.text)), '오류를 붙이기 전에 키 가리기');
+});
+
+test('10-3: GitHub → Vercel → 환경 변수 → Neon 도식 하나, 각자 하는 일 표, 데이터가 없으면 DB를 빼는 분기', () => {
+  const l = lessonOf('10-3');
+  const diagrams = l.sections.filter((s) => s.diagram);
+  assert.equal(diagrams.length, 1, '도식 하나');
+  assert.deepEqual(
+    diagrams[0].diagram.nodes.map((n) => n.label),
+    ['내 컴퓨터', 'GitHub 저장소', 'Vercel', '환경 변수', 'Neon Postgres'],
+  );
+  const roles = blocksOf(l, 'table')[0];
+  assert.deepEqual(roles.rows.map((r) => r[0]), ['GitHub 저장소', 'Vercel', 'Neon Postgres', '환경 변수']);
+  // 요금 한도는 지어내지 않아요
+  for (const r of roles.rows) assert.doesNotMatch(r[3], /\d/, `${r[0]}: 요금 칸에 숫자 없음`);
+  assert.ok(roles.rows.filter((r) => r[3].includes(TODO)).length >= 2, '무료 한도는 TODO');
+  const pair = blocksOf(l, 'pair')[0];
+  assert.equal(pair.left.label, 'DB 없이');
+  assert.doesNotMatch(pair.left.title, /Neon/);
+  assert.match(pair.right.title, /Neon/);
+});
+
+test('10-4: 준비물 목록 다음 따라 하기 세 개가 GitHub → Vercel → Neon 순서이고, 연결 확인으로 끝난다', () => {
+  const l = lessonOf('10-4');
+  assert.equal(l.sections[0].paragraphs.find((b) => b.type === 'checklist')?.title, '준비물');
+  const walks = blocksOf(l, 'walkthrough');
+  assert.equal(walks.length, 3, '따라 하기 세 개');
+  const order = ['GitHub', 'Vercel', 'Neon'];
+  walks.forEach((w, i) => {
+    assert.match(w.goal, new RegExp(order[i]), `${i + 1}번째는 ${order[i]}`);
+    for (const later of order.slice(i + 1)) assert.ok(!w.goal.startsWith(later), w.goal);
+    assert.ok(w.steps.every((s) => s.see), `${order[i]}: 단계마다 성공 모습`);
+    assert.ok(w.steps.some((s) => s.ifStuck), `${order[i]}: 막히면 있음`);
+  });
+  // 섹션 제목도 같은 순서(목차에 그대로 보여요)
+  assert.deepEqual(l.sections.slice(1).map((s) => s.title.split(':')[0]), ['1. GitHub', '2. Vercel', '3. Neon']);
+  // GitHub: 저장소 만들기 / Vercel: GitHub로 가입·Import / Neon: Vercel Storage에서 무료로 만들고 연결 확인
+  assert.ok(walks[0].steps.some((s) => /New repository/.test(s.do)));
+  assert.ok(walks[1].steps.some((s) => /Continue with GitHub/.test(s.do)));
+  assert.ok(walks[1].steps.some((s) => /Import/.test(s.do)));
+  assert.ok(walks[2].steps.some((s) => /Storage/.test(s.do)));
+  assert.ok(walks[2].steps.some((s) => /Free/.test(s.do)));
+  assert.ok(walks[2].steps.some((s) => /SELECT now\(\);/.test(s.do)), '연결 확인');
+  assert.match(walks[2].done, /DATABASE_URL/);
+  // 확실하지 않은 버튼 이름·한도는 TODO로
+  const todos = JSON.stringify(walks).split(TODO).length - 1;
+  assert.ok(todos >= 4, `TODO ${todos}개`);
+  assert.match(render(l, 'beginner'), /SELECT now\(\);/);
+});
+
+test('10장 수준별 차이: 소제목 수준마다 1~4개, 왕초보만 용어 풀이', () => {
+  for (const l of CH10) {
+    for (const lv of LEVELS) {
+      const n = v3Sections(l, lv).length;
+      assert.ok(n >= 1 && n <= 4, `${l.id} ${lv}: 소제목 ${n}개`);
+      assert.equal(render(l, lv).includes('v3-terms'), lv === 'beginner0', `${l.id} ${lv}: 용어 풀이는 왕초보만`);
+    }
+  }
+});
+
+test('10장 용어: 왕초보 용어 풀이의 낱말은 용어사전에 있고 레슨 terms에도 있다, Vercel·Neon은 10모듈', () => {
   const byWord = new Map(GLOSSARY.map((t) => [t.word, t]));
   for (const l of CH10) {
     for (const s of l.sections)
@@ -123,47 +158,42 @@ test('10장 용어: 왕초보 용어 풀이의 낱말은 용어사전에 있고 
         assert.ok(l.terms.includes(g.id), `${l.id}: terms에 '${g.id}' 없음`);
       }
   }
-  for (const id of ['problem-statement', 'scope', 'milestone', 'regression-check', 'retrospective'])
+  for (const id of ['vercel', 'neon', 'problem-statement', 'scope', 'milestone', 'regression-check', 'retrospective'])
     assert.equal(GLOSSARY.find((t) => t.id === id)?.module, 10, id);
 });
 
-test('10장 체크: 레슨마다 3문제(상황 판단 포함), 보기 3개, 해설에 오답 이유까지', () => {
+test('10장이 가리키는 레슨 번호(예: 5-13, 10-2)는 실제로 있는 레슨이다', () => {
   for (const l of CH10) {
-    assert.equal(l.quiz.length, 3, `${l.id}: 예전과 같은 3문제(퀴즈 수 상한 그대로)`);
-    assert.ok(l.quiz.some((q) => q.kind === 'situation'), l.id);
-    for (const q of l.quiz) {
-      assert.equal(q.choices.length, 3, `${l.id} ${q.q}`);
-      assert.ok(q.why.length >= 80, `${l.id} ${q.q}: 해설에 오답 이유까지`);
+    const refs = new Set(bodyText(l).match(/(?<![\d,.-])\d{1,2}-\d{1,2}(?![\d-])/g) ?? []);
+    for (const ref of refs) {
+      const [m] = ref.split('-').map(Number);
+      assert.doesNotThrow(() => read(`content/lessons/${m}/${ref}.json`), `${l.id}: ${ref} 레슨 없음`);
     }
   }
 });
 
-test('10장 updates: 형식 3 개편(진도 유지) major 기록, summary에 진도 유지 안내', () => {
+test('10장은 해요체이고, 지어낸 모델 이름·실데이터·실제 키·주소를 쓰지 않는다', () => {
   for (const l of CH10) {
-    const major = (l.updates ?? []).filter((u) => u.level === 'major' && u.note.includes('형식 3 개편(진도 유지)'));
-    assert.equal(major.length, 1, l.id);
-    assert.equal(major[0].date, '2026-12-05', l.id);
-    assert.ok(major[0].summary.some((s) => s.includes('끝낸 진도는 그대로예요')), l.id);
-  }
-});
-
-test('10장은 8장처럼 인터넷 공개(배포)를 필수로 두지 않는다(2026-12-06)', () => {
-  const where = blocksOf(lessonOf('10-1'), 'table').find((t) => t.head[0] === '결과물을 두는 곳');
-  assert.ok(where, '10-1: 결과물을 두는 곳 표');
-  assert.deepEqual(where.rows.map((r) => r[2]), ['필수', '권장', '선택']);
-  assert.match(where.rows[2][0], /배포/);
-  assert.match(JSON.stringify(lessonOf('10-4').sections[0]), /배포\(5-12\)는 하지 않아도 졸업이에요/);
-  // 졸업 점검 목록에 공개·배포가 들어가지 않아요
-  const checklist = blocksOf(lessonOf('10-4'), 'list').find((b) => b.items.every((it) => typeof it === 'string'));
-  assert.ok(checklist.items.every((it) => !/배포|공개/.test(it)));
-  for (const id of IDS) assert.ok(lessonOf(id).updates.some((u) => u.date === '2026-12-06'), id);
-});
-
-test('10장은 해요체이고, 지어낸 모델 이름·실데이터를 쓰지 않는다', () => {
-  for (const l of CH10) {
-    const text = JSON.stringify({ ...l, updates: undefined });
+    const text = bodyText(l);
     assert.doesNotMatch(text, /(합니다|습니다|입니다|됩니다)[.?]/, `${l.id}: 해요체`);
     assert.doesNotMatch(text, /ChatGPT|Claude|Gemini|GPT-\d|Opus|Sonnet|Haiku|Flash|Pro\b|Plus\b/, `${l.id}: 특정 AI·모델·요금제 이름`);
     assert.doesNotMatch(text, /\d{2,3}-\d{3,4}-\d{4}|@[a-z0-9-]+\.[a-z]|https?:\/\//i, `${l.id}: 연락처·실제 주소`);
+    assert.doesNotMatch(text, /postgres(ql)?:\/\/|sk-[A-Za-z0-9]|\/Users\//, `${l.id}: 실제 DB 주소·키·경로`);
+    assert.doesNotMatch(text, /\d[\d,]*\s?(원|달러)|\$\d/, `${l.id}: 요금 숫자를 지어내지 않음`);
+    assert.doesNotMatch(JSON.stringify(l), /해 보기/, `${l.id}: 칸 이름 '해 보기' 없음`);
+  }
+});
+
+test('10장 updates(2026-12-06): 네 레슨 모두 실전 가이드 major + summary(진도 유지), 예전 기록은 그대로', () => {
+  for (const l of CH10) {
+    const first = l.updates.filter((u) => u.level === 'major' && u.note.includes('형식 3 개편(진도 유지)'));
+    assert.equal(first.length, 1, `${l.id}: 2026-12-05 기록 유지`);
+    assert.equal(first[0].date, '2026-12-05', l.id);
+    assert.ok(l.updates.some((u) => u.date === '2026-12-06' && u.level === 'minor'), `${l.id}: 2026-12-06 minor 기록 유지`);
+    const last = l.updates.at(-1);
+    assert.deepEqual([last.date, last.level], ['2026-12-06', 'major'], l.id);
+    assert.match(last.note, /10장 실전 가이드 개편\(진도 유지\)/, l.id);
+    assert.ok(last.summary.length >= 1 && last.summary.length <= 3, l.id);
+    assert.ok(last.summary.some((s) => s.includes('끝낸 진도는 그대로예요')), l.id);
   }
 });

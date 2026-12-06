@@ -309,7 +309,7 @@ test('7장 용어: 왕초보 용어 풀이의 낱말은 용어사전에 있고 �
         assert.ok(g, `${l.id}: 용어사전에 '${t.word}' 없음`);
         assert.ok(l.terms.includes(g.id), `${l.id}: terms에 '${g.id}' 없음`);
       }
-  for (const id of ['coding-agent', 'test', 'diff', 'local-run', 'cloud-run', 'done-criteria', 'rules-file', 'rollback', 'session', 'merge', 'secret-key', 'auto-approve', 'checkpoint'])
+  for (const id of ['coding-agent', 'test', 'diff', 'local-run', 'cloud-run', 'done-criteria', 'rules-file', 'rollback', 'session', 'merge', 'auto-approve', 'checkpoint'])
     assert.equal(GLOSSARY.find((t) => t.id === id)?.module, 7, id);
   assert.ok(lessonOf('7-2').terms.includes('merge'));
   assert.ok(lessonOf('7-5').terms.includes('checkpoint'));
