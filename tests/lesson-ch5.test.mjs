@@ -509,6 +509,12 @@ test('5장이 가리키는 다른 장(○장)에는 그 주제가 실제로 있�
       assert.match(chapterText(ch), CROSS_REF_TOPICS[ch], `${l.id}: ${ch}장에 가리킨 주제가 없어요`);
     }
   }
-  assert.doesNotMatch(chapterText(9), /Actions|액션/, '9장에 Actions가 생기면 이 검사를 다시 봐요');
+  // 2026-12-06 9장 개편: 9-1(예약을 만나는 곳)·9-3(자동 검사)이 Actions를 다시 꺼내며 5-9를 가리켜요. 5장은 여전히 9장을 가리키지 않아요.
+  for (const id of ['9-1', '9-3']) {
+    const l = JSON.parse(read(`content/lessons/9/${id}.json`));
+    const text = JSON.stringify({ ...l, updates: undefined });
+    assert.match(text, /Actions/, `${id}: Actions`);
+    assert.match(text, /5-9/, `${id}: Actions는 5-9를 가리켜요`);
+  }
   for (const id of ['5-8', '5-9']) assert.doesNotMatch(bodyText(lessonOf(id)), /9장/, `${id}: 9장에는 GitHub Actions 내용이 없어요`);
 });

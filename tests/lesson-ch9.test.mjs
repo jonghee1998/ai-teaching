@@ -3,6 +3,7 @@
 // - 구독 하나로 되는 방법(서브에이전트·새 대화 검수)이 먼저, 여러 AI를 섞는 오케스트레이터는 9-3 '조금 더'에만 있어요.
 // - 사례(이 사이트를 만드는 방식)는 실명·실데이터 없이, 지어낸 모델·요금제 이름 없이 써요.
 // - 실습은 선택: 바로 써먹는 9-1~9-3에만 있고, 판단 레슨 9-4에는 없어요.
+// - 2026-12-06 개편: 예약 실행·서브에이전트·검수 분리를 처음 듣는 사람 기준으로 풀고, 5~7장 용어(에이전트 6-4·하네스 6-5·PR 5-8/7-2·세션 7-4·Actions 5-9)를 레슨 번호로 가리켜 잇는다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -51,7 +52,9 @@ test('9장은 줄글만 잇지 않는다: 레슨마다 목록·단계·표·강�
   }
   // 예약 지시문의 네 가지(9-1), 맡기는 글의 네 가지(9-2)는 점 목록
   for (const id of ['9-1', '9-2']) {
-    const heads = blocksOf(lessonOf(id), 'list')[0].items.map((it) => it.head);
+    const four = blocksOf(lessonOf(id), 'list').find((b) => b.items.some((it) => it.head === '할 일'));
+    assert.ok(four, `${id}: 네 가지 목록`);
+    const heads = four.items.map((it) => it.head);
     assert.equal(heads.length, 4, id);
     assert.ok(heads.includes('할 일') && heads.includes('자료'), `${id}: ${heads.join(',')}`);
   }
@@ -64,8 +67,8 @@ test('9장은 줄글만 잇지 않는다: 레슨마다 목록·단계·표·강�
   assert.equal(blocksOf(lessonOf('9-3'), 'steps').length, 1);
 });
 
-test('도식은 흐름이 있는 9-2(일을 떼어 맡기기)·9-3(단계)에만 있고, 모든 수준에 보인다', () => {
-  for (const id of ['9-2', '9-3']) {
+test('도식은 흐름이 있는 9-1(예약이 도는 흐름)·9-2(일을 떼어 맡기기)·9-3(단계)에만 있고, 모든 수준에 보인다', () => {
+  for (const id of ['9-1', '9-2', '9-3']) {
     const s = lessonOf(id).sections.find((x) => x.diagram);
     assert.ok(s, `${id}: 도식 있는 소제목`);
     assert.equal(s.levels, undefined, `${id}: 도식은 모든 수준에 보여요`);
@@ -75,7 +78,50 @@ test('도식은 흐름이 있는 9-2(일을 떼어 맡기기)·9-3(단계)에만
   }
   const labels = lessonOf('9-2').sections.find((x) => x.diagram).diagram.nodes.map((n) => n.label);
   assert.ok(labels.indexOf('메인 에이전트') < labels.indexOf('서브에이전트'), labels.join(' → '));
-  for (const id of ['9-1', '9-4']) assert.equal(lessonOf(id).sections.filter((y) => y.diagram).length, 0, id);
+  assert.equal(lessonOf('9-4').sections.filter((y) => y.diagram).length, 0, '9-4');
+});
+
+// 2026-12-06 9장 개편: 예약 실행·서브에이전트·검수 분리를 처음 듣는 사람 기준으로 풀고, 5~7장 용어를 레슨 번호로 가리켜 잇는다.
+const beginnerText = (id) => JSON.stringify(v3Sections(lessonOf(id), 'beginner').map((x) => x.section));
+
+test('9-1: 예약을 만나는 세 곳(AI 앱·코딩 에이전트·Actions)과 세션(7-4)·실행 기록을 초보 본문에서 푼다', () => {
+  const l = lessonOf('9-1');
+  const where = blocksOf(l, 'list').find((b) => b.items.some((it) => /Actions/.test(it.head)));
+  assert.ok(where, '예약을 만나는 곳 목록');
+  assert.equal(where.items.length, 3);
+  const text = beginnerText('9-1');
+  for (const re of [/7-1/, /7-3/, /7-4/, /5-9/, /세션/, /실행 기록/]) assert.match(text, re);
+  assert.match(l.why.join(' '), /6-4/);
+  assert.ok(blocksOf(l, 'callout').some((c) => c.tone === 'caution' && /되돌리기 어려운/.test(c.text)), '되돌리기 어려운 일은 예약에 넣지 않음');
+});
+
+test('9-2: 큰 일에서 당부를 잊는 까닭(2-2 컨텍스트 창)부터, 서브에이전트를 하네스(6-5)와 잇는다', () => {
+  const seen = v3Sections(lessonOf('9-2'), 'beginner').map((x) => x.section);
+  assert.match(JSON.stringify(seen[0]), /2-2/);
+  assert.match(JSON.stringify(seen[0]), /이걸 모르면/);
+  assert.match(JSON.stringify(seen[1]), /6-5/);
+  assert.ok(seen[1].diagram, '서브에이전트를 설명하는 소제목에 도식');
+});
+
+test('9-3: 만든 쪽의 확인은 검수가 아니고, PR(5-8·7-2)·자동 검사(Actions 5-9)와 잇는다', () => {
+  const l = lessonOf('9-3');
+  assert.match(l.why.join(' '), /7-2/);
+  const text = beginnerText('9-3');
+  for (const re of [/PR/, /5-8/, /7-2/, /5-9/, /7-4/, /새 대화/]) assert.match(text, re);
+  assert.ok(l.mistakes.some((m) => /확인했어요/.test(m.title)));
+});
+
+test('9-4: 사람 확인을 6-6 승인 요청과, 되돌리기를 7-5와 잇는다', () => {
+  const text = beginnerText('9-4');
+  assert.match(text, /6-6/);
+  assert.match(text, /7-5/);
+  assert.ok(lessonOf('9-4').terms.includes('approval-prompt'));
+});
+
+test('9장 용어: 앞 장 용어(에이전트·하네스·PR·세션·Actions)를 레슨 terms에 건다', () => {
+  assert.ok(['agent', 'session', 'github-actions'].every((t) => lessonOf('9-1').terms.includes(t)));
+  assert.ok(['agent', 'harness', 'context-window'].every((t) => lessonOf('9-2').terms.includes(t)));
+  assert.ok(['pull-request', 'github-actions', 'test'].every((t) => lessonOf('9-3').terms.includes(t)));
 });
 
 test('구독 하나로 되는 방법이 먼저: 오케스트레이터는 9-3 조금 더(보통·숙련자)에만 나온다', () => {
@@ -166,12 +212,35 @@ test('9장 updates: 형식 3 개편(진도 유지) major 기록, summary에 진�
   }
 });
 
+test('9장 updates: 2026-12-06 개편은 9-1~9-3 major + summary(제목·진도 유지), 9-4 minor', () => {
+  for (const id of ['9-1', '9-2', '9-3']) {
+    const l = lessonOf(id);
+    const major = l.updates.filter((u) => u.level === 'major' && u.date === '2026-12-06');
+    assert.equal(major.length, 1, id);
+    assert.match(major[0].note, /9장 개편\(진도 유지\)/, id);
+    assert.ok(major[0].summary.some((s) => s.includes(l.title)), `${id}: summary에 제목`);
+    assert.ok(major[0].summary.some((s) => s.includes('끝낸 진도는 그대로예요')), id);
+  }
+  assert.deepEqual(lessonOf('9-4').updates.filter((u) => u.date === '2026-12-06').map((u) => u.level), ['minor']);
+});
+
+test("9장 학습자 화면에 '해 보기'가 없다(칸 이름은 '실습')", () => {
+  for (const l of CH9) {
+    assert.doesNotMatch(JSON.stringify({ ...l, updates: undefined }), /해 ?보기/, `${l.id}: 본문`);
+    for (const lv of LEVELS) {
+      const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
+      assert.doesNotMatch(html, /해 ?보기/, `${l.id} ${lv}: 화면`);
+    }
+  }
+});
+
 test('9장은 해요체이고, 지어낸 모델·제품 이름·실데이터를 쓰지 않는다', () => {
   for (const l of CH9) {
     const text = JSON.stringify({ ...l, updates: undefined });
     assert.doesNotMatch(text, /(합니다|습니다|입니다|됩니다)[.?]/, `${l.id}: 해요체`);
     assert.doesNotMatch(text, /GPT-\d|Claude|Gemini|ChatGPT|Codex|Opus|Sonnet|Haiku|Flash|Pro\b|Plus\b/, `${l.id}: 특정 모델·제품·요금제 이름`);
-    assert.doesNotMatch(text, /ai-orchestrator|github/i, `${l.id}: 사례는 실명 없이`);
+    // GitHub(5장에서 배운 서비스)와 Actions는 이름을 써도 되지만, 이 사이트를 만드는 실제 저장소 이름은 쓰지 않아요.
+    assert.doesNotMatch(text, /ai-orchestrator|github\.com/i, `${l.id}: 사례는 실명 없이`);
     assert.doesNotMatch(text, /\d{2,3}-\d{3,4}-\d{4}|@[a-z0-9-]+\.[a-z]|https?:\/\//i, `${l.id}: 연락처·실제 주소`);
   }
 });

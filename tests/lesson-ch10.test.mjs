@@ -55,7 +55,7 @@ test('10-1: 장 흐름(문제 고르기 → 쪼개기 → AI에 맡기기 → �
   const heads = steps[0].items.map((s) => s.split(':')[0]);
   assert.deepEqual(heads, ['문제 고르기', '쪼개기', 'AI에 맡기기', '검증하기', '정리하기']);
   // 후보를 거르는 세 물음은 표로
-  assert.equal(blocksOf(lessonOf('10-1'), 'table')[0].rows.length, 3);
+  assert.equal(blocksOf(lessonOf('10-1'), 'table').find((t) => t.head[0] === '물음').rows.length, 3);
   // 순서가 있는 일은 번호 단계로: 단계 쪼개기(10-2), 한 단계씩 맡기기(10-3)
   for (const id of ['10-2', '10-3']) assert.equal(blocksOf(lessonOf(id), 'steps').length, 1, `${id}: 번호 단계 하나`);
   // 시험 예시 세 개(평범·까다로움·이상함)는 표로
@@ -136,6 +136,52 @@ test('10장 체크: 레슨마다 3문제(상황 판단 포함), 보기 3개, 해
       assert.ok(q.why.length >= 80, `${l.id} ${q.q}: 해설에 오답 이유까지`);
     }
   }
+});
+
+// 2026-12-06 10장 개편: 졸업 프로젝트도 8장처럼 인터넷에 올리기(배포)를 필수로 두지 않는다.
+test('10-1: 결과물을 어디에 두는지 표로 보여 주고, 웹 주소 공개(배포)는 선택이다', () => {
+  const l = lessonOf('10-1');
+  const where = blocksOf(l, 'table').find((t) => t.head.includes('꼭 해야 하나'));
+  assert.ok(where, '결과물 표');
+  const publish = where.rows.find((r) => /공개/.test(r[0]));
+  assert.ok(publish, '공개 줄');
+  assert.match(publish[2], /선택/);
+  assert.ok(where.rows.some((r) => /비공개 저장소/.test(r[1])), '코드는 GitHub 비공개 저장소(8-3)');
+  assert.ok(blocksOf(l, 'callout').some((c) => /공개하지 않아요/.test(c.text)));
+  // 초보 본문 어디에도 배포를 해야 한다고 쓰지 않는다
+  for (const id of IDS) {
+    const text = JSON.stringify(v3Sections(lessonOf(id), 'beginner').map((x) => x.section));
+    assert.doesNotMatch(text, /배포해야|공개해야/, id);
+  }
+});
+
+test('10-4: 코드가 있으면 커밋해 비공개 저장소에 두고(8-4), 공개는 선택(5-12)', () => {
+  const l = lessonOf('10-4');
+  const first = JSON.stringify(l.sections[0]);
+  for (const re of [/8-4/, /비공개 저장소/, /5-12/, /선택/]) assert.match(first, re);
+  const checklist = blocksOf(l, 'list').find((b) => b.items.every((it) => typeof it === 'string'));
+  assert.ok(checklist.items.some((it) => /비공개 저장소/.test(it) && /공개는 선택/.test(it)));
+});
+
+test("10장 학습자 화면에 '해 보기'가 없다(칸 이름은 '실습')", () => {
+  for (const l of CH10) {
+    assert.doesNotMatch(JSON.stringify({ ...l, updates: undefined }), /해 ?보기/, `${l.id}: 본문`);
+    for (const lv of LEVELS) {
+      const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
+      assert.doesNotMatch(html, /해 ?보기/, `${l.id} ${lv}: 화면`);
+    }
+  }
+});
+
+test('10장 updates: 2026-12-06 개편은 10-1 major + summary(제목·진도 유지), 10-2~10-4 minor', () => {
+  const l = lessonOf('10-1');
+  const major = l.updates.filter((u) => u.level === 'major' && u.date === '2026-12-06');
+  assert.equal(major.length, 1);
+  assert.match(major[0].note, /10장 개편\(진도 유지\)/);
+  assert.ok(major[0].summary.some((s) => s.includes(l.title)));
+  assert.ok(major[0].summary.some((s) => s.includes('끝낸 진도는 그대로예요')));
+  for (const id of ['10-2', '10-3', '10-4'])
+    assert.deepEqual(lessonOf(id).updates.filter((u) => u.date === '2026-12-06').map((u) => u.level), ['minor'], id);
 });
 
 test('10장 updates: 형식 3 개편(진도 유지) major 기록, summary에 진도 유지 안내', () => {
