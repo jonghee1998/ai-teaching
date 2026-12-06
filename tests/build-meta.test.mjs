@@ -108,6 +108,21 @@ test("위쪽 바 HTML: '내 AI' 라벨·미선택 알약·'바꾸기'(데스크�
   assert.match(lesson, /aria-haspopup="dialog"[^>]*data-ai-sheet-entry="practice">고르기<\/button>/);
 });
 
+test("칸 이름은 '실습': 레슨·홈·소개·진도·시작 HTML에 '해 보기'가 없고, 실습이 있는 레슨은 칸 제목이 '실습'", { skip }, () => {
+  const pages = ['index.html', 'about.html', 'progress.html', 'start.html', ...lessons.map((l) => `learn/${l.id}.html`)];
+  for (const p of pages) {
+    const html = unescape(readApp(p));
+    assert.doesNotMatch(html, /해 ?보기/, `${p}에 '해 보기'가 남아 있어요`);
+  }
+  const withPractice = lessons.filter((l) => l.practice);
+  assert.ok(withPractice.length > 0);
+  for (const l of withPractice) {
+    const html = readApp(`learn/${l.id}.html`);
+    const title = html.match(/<h2 id="practice-title">([^<]*)<\/h2>/)?.[1];
+    assert.equal(title, l.format === 3 ? '실습' : '내 AI로 실습', `${l.id} 실습 칸 제목`);
+  }
+});
+
 test('용어(/glossary)·내 진도(/progress)는 정적 HTML로 만들어져요', { skip }, () => {
   const glossary = JSON.parse(readFileSync(new URL('content/glossary.json', root), 'utf8'));
   const g = readApp('glossary.html');

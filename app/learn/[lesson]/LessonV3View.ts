@@ -2,7 +2,7 @@
 // 확정 구성: docs/content/LESSON_V3_EXEMPLAR.md · 작성 기준: docs/CONTENT_GUIDE.md · 파일 모양: docs/LESSON_FORMAT.md
 //
 // 그리는 순서(제목 h1은 page가 그려요)
-//   이 레슨에서 알게 되는 것(목록) → 왜 중요한가요 → 소제목 본문(도식은 그 소제목 안) → 자주 하는 실수 → 해 보기(있을 때만) → 체크
+//   이 레슨에서 알게 되는 것(목록) → 왜 중요한가요 → 소제목 본문(도식은 그 소제목 안) → 자주 하는 실수 → 실습(있을 때만) → 체크
 // 소제목 본문은 블록 목록이에요(문자열 = 문단): p 문단 · list 점 목록(굵은 머리말 + 설명 가능) · steps 번호 단계 ·
 //   table 표(머리행 + 2~4열, 좁은 화면은 줄마다 카드) · callout 강조 한 줄(기억할 것·주의) · diagram 도식 자리.
 //   도식 자리 블록이 없으면 도식은 블록들 아래에 그려요.
@@ -12,7 +12,7 @@
 // 클라이언트·서버 부품은 자리(slot)로 받아요:
 // - diagrams: 소제목 원래 자리(index) → 도식(서버에서 그린 Diagram)
 // - stuck: '이해 안 돼요' 버튼 줄(FeedbackButton)
-// - practice: '해 보기'(PracticeSection — 고른 AI 하나·탭·'지금 ○○ 기준이에요' 한 줄). 레슨에 practice가 없으면 넘기지 않아요.
+// - practice: '실습'(PracticeSection — 고른 AI 하나·탭·'지금 ○○ 기준이에요' 한 줄). 레슨에 practice가 없으면 넘기지 않아요.
 // - quiz: '체크'(QuizSection)
 
 import { createElement as h, type ReactNode } from 'react';

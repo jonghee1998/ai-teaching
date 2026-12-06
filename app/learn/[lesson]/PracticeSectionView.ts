@@ -43,7 +43,7 @@ export type PracticeSectionViewProps = {
   onPick?: (ai: RealAiId) => void;
   /** 탭이 없을 때 실습 칸 위에 둘 '지금 ○○ 기준' 한 줄 자리(없으면 그리지 않아요) */
   basis?: ReactNode;
-  /** 칸 제목(기본 '내 AI에서 해 보기', 형식 3은 '해 보기') */
+  /** 칸 제목(기본 '내 AI로 실습', 형식 3은 '실습') */
   title?: string;
 };
 

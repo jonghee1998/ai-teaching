@@ -1,8 +1,8 @@
 // 3장 레슨(3-1~3-5, 대화 잘하기)을 형식 3으로 다시 쓴 결과 검사.
 // - 다섯 레슨 모두 형식 3 스키마·분량·금지 표현·구조(연속 문단·비문단 요소) 검사를 통과해요.
 // - 좋은 요청의 구성(목적·맥락·형식·예시)은 3-1에 점 목록과 도식으로, 나쁜 요청 → 좋은 요청은 비교 표로 둬요.
-// - 해 보기는 선택: 바로 써먹는 3-1~3-4에만 있고, 개념 레슨 3-5(사용량)에는 없어요.
-// - 메모리·프로젝트의 AI별 이름·위치는 3-4 해 보기의 AI별 차이 블록에만, 확실하지 않은 곳은 TODO(확인 필요)로 둬요.
+// - 실습은 선택: 바로 써먹는 3-1~3-4에만 있고, 개념 레슨 3-5(사용량)에는 없어요.
+// - 메모리·프로젝트의 AI별 이름·위치는 3-4 실습의 AI별 차이 블록에만, 확실하지 않은 곳은 TODO(확인 필요)로 둬요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -81,10 +81,10 @@ test('3-1: 좋은 요청의 네 가지(목적·맥락·형식·예시)를 굵은
   for (const x of CH3.filter((y) => y.id !== '3-1')) assert.equal(x.sections.filter((y) => y.diagram).length, 0, x.id);
 });
 
-test('해 보기는 선택: 3-1~3-4에는 2~3단계로 있고, 개념 레슨 3-5에는 없다', () => {
+test('실습은 선택: 3-1~3-4에는 2~3단계로 있고, 개념 레슨 3-5에는 없다', () => {
   for (const id of ['3-1', '3-2', '3-3', '3-4']) {
     const p = lessonOf(id).practice;
-    assert.ok(p, `${id}: 해 보기 있음`);
+    assert.ok(p, `${id}: 실습 있음`);
     assert.ok(p.steps.length >= 2 && p.steps.length <= 3, id);
     assert.ok(p.prompt.trim() && p.check.trim(), id);
     assert.equal(p.minPlan, 'free', id);
@@ -93,7 +93,7 @@ test('해 보기는 선택: 3-1~3-4에는 2~3단계로 있고, 개념 레슨 3-5
   for (const lv of LEVELS) {
     const html = renderToStaticMarkup(h(LessonV3View, { lesson: lessonOf('3-5'), level: lv }));
     assert.ok(html.includes(`id="mistakes-title">${T3.mistakes}<`), lv);
-    assert.ok(!html.includes('practice-title'), `3-5 ${lv}: 해 보기 칸 없음`);
+    assert.ok(!html.includes('practice-title'), `3-5 ${lv}: 실습 칸 없음`);
   }
 });
 

@@ -34,7 +34,7 @@ function blockLines(b) {
   return [];
 }
 
-/** 수준 하나에 보이는 본문을 확정 본보기와 같은 마크다운 모양으로 만들어요(해 보기는 공통 단계, 체크는 질문만). */
+/** 수준 하나에 보이는 본문을 확정 본보기와 같은 마크다운 모양으로 만들어요(실습은 공통 단계, 체크는 질문만). */
 function asExemplar(lesson, level) {
   const out = [`**${T3.learn}**`, ...lesson.learn.map((s) => `- ${s}`), '', `**${T3.why}**`, ...lesson.why, ''];
   for (const { section } of v3Sections(lesson, level)) {
@@ -181,7 +181,7 @@ test('1장 용어: 왕초보 용어 풀이의 낱말은 용어사전에 있고 �
   for (const id of ['pdf', 'account', 'backup']) assert.equal(GLOSSARY.find((t) => t.id === id)?.module, 1, id);
 });
 
-test('1장 해 보기: 내 AI로 하는 실제 일(2~3단계·확인할 것), 억지 실습 없음, 유료 기능 없음', () => {
+test('1장 실습: 내 AI로 하는 실제 일(2~3단계·확인할 것), 억지 실습 없음, 유료 기능 없음', () => {
   for (const l of CH1) {
     const p = l.practice;
     assert.ok(p.steps.length >= 2 && p.steps.length <= 3, l.id);

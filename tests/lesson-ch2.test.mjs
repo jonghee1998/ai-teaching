@@ -1,6 +1,6 @@
 // 2장 레슨(2-1~2-4, AI는 어떻게 동작하나)을 형식 3으로 다시 쓴 결과 검사.
 // - 네 레슨 모두 형식 3 스키마·분량·금지 표현·구조(연속 문단·비문단 요소) 검사를 통과해요.
-// - 해 보기는 선택: 개념 레슨(2-1 다음 말 예측, 2-4 모델 고르기)에는 없고, 직접 해 봐야 감이 오는 2-2·2-3에만 있어요.
+// - 실습은 선택: 개념 레슨(2-1 다음 말 예측, 2-4 모델 고르기)에는 없고, 직접 해 봐야 감이 오는 2-2·2-3에만 있어요.
 // - 도식은 흐름이 있는 2-1(입력 → 토큰 → 다음 토큰 고르기 → 되풀이)에만 있어요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -58,11 +58,11 @@ test('2장은 줄글만 잇지 않는다: 레슨마다 목록·단계·표·강�
   }
 });
 
-test('해 보기는 선택: 개념 레슨 2-1·2-4에는 없고, 2-2(새 대화로 옮기기)·2-3(출처 확인)에만 짧게 있다', () => {
-  for (const id of ['2-1', '2-4']) assert.equal(lessonOf(id).practice, undefined, `${id}: 개념 레슨이라 해 보기 없음`);
+test('실습은 선택: 개념 레슨 2-1·2-4에는 없고, 2-2(새 대화로 옮기기)·2-3(출처 확인)에만 짧게 있다', () => {
+  for (const id of ['2-1', '2-4']) assert.equal(lessonOf(id).practice, undefined, `${id}: 개념 레슨이라 실습 없음`);
   for (const id of ['2-2', '2-3']) {
     const p = lessonOf(id).practice;
-    assert.ok(p, `${id}: 해 보기 있음`);
+    assert.ok(p, `${id}: 실습 있음`);
     assert.ok(p.steps.length >= 2 && p.steps.length <= 3, id);
     assert.ok(p.prompt.trim() && p.check.trim(), id);
     assert.equal(p.minPlan, 'free', id);
@@ -72,14 +72,14 @@ test('해 보기는 선택: 개념 레슨 2-1·2-4에는 없고, 2-2(새 대화�
   assert.match(lessonOf('2-2').practice.prompt, /새 대화/);
 });
 
-test('개념 레슨(해 보기 없음)은 모든 수준에서 해 보기 칸 없이 실수 다음 체크로 그려진다', () => {
+test('개념 레슨(실습 없음)은 모든 수준에서 실습 칸 없이 실수 다음 체크로 그려진다', () => {
   for (const id of ['2-1', '2-4']) {
     const l = lessonOf(id);
     for (const lv of LEVELS) {
       const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
       assert.ok(html.includes(`id="learn-title">${T3.learn}<`), `${id} ${lv}`);
       assert.ok(html.includes(`id="mistakes-title">${T3.mistakes}<`), `${id} ${lv}`);
-      assert.ok(!html.includes('practice-title'), `${id} ${lv}: 해 보기 칸 없음`);
+      assert.ok(!html.includes('practice-title'), `${id} ${lv}: 실습 칸 없음`);
       assert.equal(html.includes('v3-terms'), lv === 'beginner0', `${id} ${lv}: 용어 풀이는 왕초보만`);
     }
   }

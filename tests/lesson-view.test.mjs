@@ -37,7 +37,7 @@ const practiceOf = (lesson, lv) => (lesson.format === 3 ? v3Practice(lesson.prac
 // 1~10장을 모두 형식 3으로 옮겨 실제 옛 형식 레슨이 없어졌어요. 옛 형식 화면·검사 경로는 옮기기 전 10-1을 떠 둔 픽스처로 봐요.
 const LEGACY_FIXTURE = JSON.parse(readFileSync(new URL('../tests/fixtures/legacy-lesson-10-1.json', root), 'utf8'));
 const CLASSIC = [...LESSONS.filter((l) => l.format !== 3), LEGACY_FIXTURE];
-/** 해 보기가 있는 레슨(형식 3은 해 보기가 선택 — 개념 레슨에는 없어요) */
+/** 실습이 있는 레슨(형식 3은 실습이 선택 — 개념 레슨에는 없어요) */
 const WITH_PRACTICE = LESSONS.filter((l) => l.format !== 3 || l.practice);
 
 test('content: 레슨 13개, 커리큘럼 모듈 10개', () => {

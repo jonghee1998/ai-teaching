@@ -173,7 +173,7 @@ function assertOrder(html, marks) {
   for (let i = 1; i < at.length; i++) assert.ok(at[i - 1] < at[i], `'${marks[i - 1]}' 다음에 '${marks[i]}'가 와야 해요`);
 }
 
-test('렌더 순서: 알게 되는 것 → 왜 중요한가요 → 소제목 → 자주 하는 실수 → 해 보기 → 체크', () => {
+test('렌더 순서: 알게 되는 것 → 왜 중요한가요 → 소제목 → 자주 하는 실수 → 실습 → 체크', () => {
   for (const lv of LEVELS) {
     const html = render(goodV3(), lv);
     const secs = v3Sections(goodV3(), lv).map((s) => `id="sec-${s.index}-title"`);
@@ -186,7 +186,7 @@ test('렌더 순서: 알게 되는 것 → 왜 중요한가요 → 소제목 →
       `id="quiz-title">${T3.quiz}<`,
     ]);
   }
-  assert.deepEqual([T3.learn, T3.why, T3.mistakes, T3.practice, T3.quiz], ['이 레슨에서 알게 되는 것', '왜 중요한가요', '자주 하는 실수', '해 보기', '체크']);
+  assert.deepEqual([T3.learn, T3.why, T3.mistakes, T3.practice, T3.quiz], ['이 레슨에서 알게 되는 것', '왜 중요한가요', '자주 하는 실수', '실습', '체크']);
 });
 
 test('렌더 내용: 알게 되는 것은 목록, 실수는 굵은 한 줄 + 설명, 도식은 그 소제목 안, 용어 풀이는 왕초보만', () => {
@@ -204,7 +204,7 @@ test('렌더 내용: 알게 되는 것은 목록, 실수는 굵은 한 줄 + 설
   // '조금 더' 소제목은 보통·숙련자만
   assert.ok(!html.includes('조금 더'));
   assert.ok(render(l, 'advanced').includes('조금 더: 올린 파일은 얼마나 남나요'));
-  // '이해 안 돼요' 줄은 실수 칸 끝(해 보기 앞)
+  // '이해 안 돼요' 줄은 실수 칸 끝(실습 앞)
   assert.ok(html.indexOf('class="stuck"') < html.indexOf('id="practice-title"'));
 });
 
@@ -223,7 +223,7 @@ test('형식 3 렌더에는 3줄 요약·알아두기·예시 자료 칸·핵심
   }
 });
 
-test('해 보기: 기존 실습 칸 규칙 그대로(고른 AI 하나·둘 이상이면 탭·하나면 기준 한 줄 자리)', () => {
+test('실습: 기존 실습 칸 규칙 그대로(고른 AI 하나·둘 이상이면 탭·하나면 기준 한 줄 자리)', () => {
   const l = goodV3();
   const basis = h('p', { className: 'pr-basis' }, 'BASIS');
   const one = renderToStaticMarkup(h(PracticeSectionView, { ...practiceOf(l, { ais: [{ ai: 'claude', plan: 'free' }] }).props, basis }));
@@ -240,7 +240,7 @@ test('해 보기: 기존 실습 칸 규칙 그대로(고른 AI 하나·둘 이�
   assert.equal(count(two, '요약해 줘'), 1);
 });
 
-test('LessonBody는 형식 3을 LessonV3View로 그리고 해 보기·체크 제목을 넘긴다(옛 형식 경로는 그대로)', () => {
+test('LessonBody는 형식 3을 LessonV3View로 그리고 실습·체크 제목을 넘긴다(옛 형식 경로는 그대로)', () => {
   const body = read('app/learn/[lesson]/LessonBody.tsx');
   assert.match(body, /if \(isLessonV3\(lesson\)\)/);
   assert.match(body, /<LessonV3View\b/);

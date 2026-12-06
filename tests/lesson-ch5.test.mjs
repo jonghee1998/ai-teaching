@@ -2,7 +2,7 @@
 // - 여섯 레슨 모두 형식 3 스키마·분량·금지 표현·구조(연속 문단·비문단 요소) 검사를 통과해요.
 // - 개념 사이 관계는 5-1의 도식 하나(코드 → 터미널 → Git·GitHub → 배포 → API·데이터베이스)로 보여 줘요.
 // - 5-1은 여섯 개념을 '없으면' 칸이 있는 표로 정리해요(장 지침: '이게 없으면 무슨 일이 생기나').
-// - 해 보기는 선택: 직접 쳐 봐야 익숙해지는 터미널(5-2)에만 있고, 나머지 개념 레슨에는 없어요.
+// - 실습은 선택: 직접 쳐 봐야 익숙해지는 터미널(5-2)에만 있고, 나머지 개념 레슨에는 없어요.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -76,9 +76,9 @@ test('5-1: 여섯 개념을 없으면 칸이 있는 표로, 이어지는 순서�
   for (const x of CH5.filter((y) => y.id !== '5-1')) assert.equal(x.sections.filter((y) => y.diagram).length, 0, x.id);
 });
 
-test('해 보기는 선택: 터미널(5-2)에만 짧게 있고, 나머지 개념 레슨에는 없다', () => {
+test('실습은 선택: 터미널(5-2)에만 짧게 있고, 나머지 개념 레슨에는 없다', () => {
   const p = lessonOf('5-2').practice;
-  assert.ok(p, '5-2 해 보기 있음');
+  assert.ok(p, '5-2 실습 있음');
   assert.ok(p.steps.length >= 2 && p.steps.length <= 3);
   assert.ok(p.prompt.trim() && p.check.trim());
   assert.equal(p.minPlan, 'free');
@@ -90,7 +90,7 @@ test('해 보기는 선택: 터미널(5-2)에만 짧게 있고, 나머지 개념
     for (const lv of LEVELS) {
       const html = renderToStaticMarkup(h(LessonV3View, { lesson: lessonOf(id), level: lv }));
       assert.ok(html.includes(`id="mistakes-title">${T3.mistakes}<`), `${id} ${lv}`);
-      assert.ok(!html.includes('practice-title'), `${id} ${lv}: 해 보기 칸 없음`);
+      assert.ok(!html.includes('practice-title'), `${id} ${lv}: 실습 칸 없음`);
     }
   }
 });
