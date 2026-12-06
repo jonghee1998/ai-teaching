@@ -152,7 +152,8 @@ test('expectedLedes·levelSignals: 옛 형식(픽스처 10-1)은 수준별 expla
 });
 
 // 3-1은 화면 검사 PAGES(lesson-3-1, advanced)가 여는 레슨이라 함께 봐요(3장 형식 3 개편).
-// 1장은 기초 장이라 짧게 다시 써서 '조금 더' 소제목이 없어요. 수준 전환은 왕초보 용어 풀이로 확인해요(1-3은 PAGES·시트 흐름이 여는 레슨).
+// 1장·3장은 기초 장이라 짧게 다시 써서 '조금 더' 소제목이 없어요. 수준 전환은 왕초보 용어 풀이로 확인해요(1-3은 PAGES·시트 흐름이 여는 레슨).
+// 아래 '조금 더' 분기(if (more))는 수준별 소제목이 있는 레슨을 다시 검사 대상으로 넣을 때를 위해 남겨 둬요.
 for (const id of ['1-1', '1-2', '1-3', '1-4', '3-1']) {
   test(`levelSignals: 형식 3(레슨 ${id} 실제 파일)은 lede 없이 본문 소제목·본문 용어 풀이로 수준 전환을 확인한다`, () => {
     const lesson = JSON.parse(read(`content/lessons/${id.split('-')[0]}/${id}.json`));
@@ -161,7 +162,7 @@ for (const id of ['1-1', '1-2', '1-3', '1-4', '3-1']) {
     const more = lesson.sections.find((x) => Array.isArray(x.levels));
     const plains = lesson.sections.flatMap((x) => (x.terms ?? []).map((t) => t.plain));
     assert.ok(plains.length > 0, `${id}에는 왕초보 용어 풀이가 있어요`);
-    assert.equal(Boolean(more), id === '3-1', `${id}: '조금 더' 소제목은 3-1에만(1장은 기초라 없음)`);
+    assert.equal(more, undefined, `${id}: '조금 더' 소제목 없음(1·3장은 기초라 짧게)`);
     for (const lv of LEVEL_KEYS) {
       assert.equal(sig[lv].lede, undefined, `${lv}: 형식 3에는 lede가 없어요`);
       for (const part of ['sections', 'terms'])
