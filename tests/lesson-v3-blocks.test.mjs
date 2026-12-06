@@ -67,8 +67,8 @@ function withAllBlocks() {
   return l;
 }
 
-test('블록 종류는 6가지이고 문자열은 문단(p)으로 읽는다', () => {
-  assert.deepEqual([...SECTION_BLOCK_TYPES], ['p', 'list', 'steps', 'table', 'callout', 'diagram']);
+test('블록 종류는 8가지(pair·flow 포함 — 렌더는 lesson-v3-render 테스트)이고 문자열은 문단(p)으로 읽는다', () => {
+  assert.deepEqual([...SECTION_BLOCK_TYPES], ['p', 'list', 'steps', 'table', 'callout', 'pair', 'flow', 'diagram']);
   assert.equal(blockType('문단이에요.'), 'p');
   assert.deepEqual(
     withAllBlocks().sections[1].paragraphs.map(blockType),
@@ -93,9 +93,10 @@ test('형식 3 본문 블록 6종(p·list·steps·table·callout·diagram)은 �
   // 표: 머리행 th(col), 줄 머리 th(row), 칸마다 data-label(좁은 화면 카드용)
   assert.match(html, /<div class="v3-table"><table><thead><tr><th scope="col">무엇<\/th><th scope="col">원본<\/th><th scope="col">복사본<\/th><\/tr><\/thead>/);
   assert.match(html, /<tr><th scope="row">위치<\/th><td data-label="원본">내 컴퓨터<\/td><td data-label="복사본">회사 서버<\/td><\/tr>/);
-  // 강조 한 줄: 기억할 것·주의
-  assert.match(html, /<p class="v3-callout v3-callout-remember"><b>기억할 것<\/b> 고친 결과는 직접 저장해요\.<\/p>/);
-  assert.match(html, /<p class="v3-callout v3-callout-caution"><b>주의<\/b> 주민번호가 든 파일은 올리지 않아요\.<\/p>/);
+  // 강조 한 줄: 머리말 없이 옅은 면 + 첫 문장 굵게(한 문장이면 전체). '주의'는 스크린 리더에만 앞말
+  assert.match(html, /<p class="v3-callout v3-callout-remember"><strong>고친 결과는 직접 저장해요\.<\/strong><\/p>/);
+  assert.match(html, /<p class="v3-callout v3-callout-caution"><span class="sr-only">주의: <\/span><strong>주민번호가 든 파일은 올리지 않아요\.<\/strong><\/p>/);
+  assert.ok(!html.includes('<b>기억할 것</b>'));
   // 도식은 자리 블록 위치(단계와 표 사이)에 한 번만
   assert.equal(count(html, 'DIAGRAM'), 1);
   const d = html.indexOf('data-diagram="sec1"');
@@ -178,7 +179,7 @@ test(`형식 3 구조 검사: 소제목 안 연속 문단 ≤ ${V3_MAX_CONSECUTI
   assert.deepEqual(lessonStyleProblems(withAllBlocks()), []);
 });
 
-test('CSS: 강조 한 줄은 왼쪽 굵은 선 + 옅은 면, 표는 얇은 선, 기존 토큰만, 표는 390에서 줄마다 카드로 접힘', () => {
+test('CSS: 강조 한 줄은 한쪽 색 띠 없이 옅은 면, 표는 얇은 선, 기존 토큰만, 표는 390에서 줄마다 카드로 접힘', () => {
   const css = read('app/globals.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const rule = (sel) => {
     const at = css.indexOf(`\n${sel} {`);
@@ -186,17 +187,16 @@ test('CSS: 강조 한 줄은 왼쪽 굵은 선 + 옅은 면, 표는 얇은 선, 
     return css.slice(at, css.indexOf('}', at));
   };
   const callout = rule('.lesson .lv3 section p.v3-callout');
-  assert.match(callout, /border-left: 3px solid var\(--spot\)/);
+  assert.doesNotMatch(callout, /border-left/);
   assert.match(callout, /background: var\(--spot-soft\)/);
   const caution = rule('.lesson .lv3 section p.v3-callout-caution');
-  assert.match(caution, /border-left-color: var\(--noteink\)/);
+  assert.doesNotMatch(caution, /border-left/);
   assert.match(caution, /background: var\(--note\)/);
   assert.match(rule('.lv3 .v3-table td'), /border-bottom: 1px solid var\(--rule\)/);
   // 새 색 값(#…·rgb)을 쓰지 않아요
   for (const sel of [
     '.lesson .lv3 section p.v3-callout',
     '.lesson .lv3 section p.v3-callout-caution',
-    '.v3-callout b',
     '.lv3 .v3-table thead th',
     '.lv3 .v3-table tbody th',
     '.lv3 .v3-list li::marker',

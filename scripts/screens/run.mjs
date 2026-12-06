@@ -1,6 +1,6 @@
 // 두 크기 화면 테스트: 빌드된 앱을 next start로 띄우고 chromium으로 찍고 검사해요.
 // 사용: npm run build && npm run screens   (CI screens 잡도 같은 순서)
-// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 26장(용어·내 진도·AI 둘 고른 레슨·안내 도식 레슨 5-3·5-7·5-8 포함) + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
+// 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 28장(용어·내 진도·AI 둘 고른 레슨·안내 도식 레슨 5-3·5-7·5-8·레슨 본문 v3 8-1 포함) + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
 //       + 의견 시트 5장(feedback-*: 데스크톱 상단 바·레슨 버튼, 모바일 하단 메뉴·상단 바 모바일 버튼·레슨 버튼)
 //       + 404·오류 화면 4장(*-not-found·*-error: 본문 '의견 보내기' 검사 뒤).
 // 본문 '의견 보내기'(inline) 검사는 서버 세 개로 해요: 기본 서버(/about·404), DATABASE_URL을 빈 값으로 띄운 두 번째 서버
@@ -641,6 +641,78 @@ async function checkScreenDiagram(page, label, size, lessonId) {
   check(got.left >= 0 && got.right <= size.width, `${label}: 화면 틀이 화면 폭 안 (${Math.round(got.left)}~${Math.round(got.right)} / ${size.width})`);
   const bad = got.areas.filter((a) => !a.fits || a.width < 40);
   check(bad.length === 0, `${label}: 칸 안 이름표가 잘리지 않음${bad.length ? ` (${bad.map((a) => `${a.label} ${a.width}px`).join(', ')})` : ''}`);
+}
+
+// 레슨 본문 v3(PAGES의 v3Layout, 시안 docs/design/comp-lesson-v3.html): 제목 위 작은 라벨(.eyeline) 없음, 제목 바로 아래 메타 한 줄,
+// 칸 이름표('이 레슨에서 알게 되는 것'·'왜 중요한가요') 없음, 도입 문단 첫 문장 굵게, 목차 링크 = 보이는 소제목(순서 그대로),
+// 글자: 도입 17.5px(390은 17px)·본문 17px(390은 16px)·줄간격 1.7·keep-all, 두 칸 비교(있으면)는 화면 폭 안.
+// 스크린샷을 찍은 뒤 목차 마지막 링크를 눌러 그 소제목이 상단 고정 머리 아래에 보이는지 확인해요.
+async function checkLessonV3Layout(page, label, size) {
+  const got = await page.evaluate(() => {
+    const art = document.querySelector('article.lesson');
+    const lv3 = art?.querySelector('.lv3');
+    if (!art || !lv3) return null;
+    const h1 = art.querySelector('h1');
+    const meta = h1?.nextElementSibling;
+    const lead = lv3.querySelector('.v3-lead');
+    const body = lv3.querySelector('.v3-sec p');
+    const px = (el, k) => (el ? parseFloat(getComputedStyle(el)[k]) : NaN);
+    return {
+      eyeline: Boolean(art.querySelector('.eyeline')),
+      metaOk: meta?.classList.contains('v3-meta') ?? false,
+      metaText: meta?.textContent ?? '',
+      text: art.textContent ?? '',
+      leadBold: lead?.firstElementChild?.tagName === 'STRONG',
+      leadSize: px(lead, 'fontSize'),
+      bodySize: px(body, 'fontSize'),
+      lineHeight: px(body, 'lineHeight') / px(body, 'fontSize'),
+      wordBreak: body ? getComputedStyle(body).wordBreak : '',
+      toc: [...lv3.querySelectorAll('.v3-toc a')].map((a) => a.getAttribute('href')),
+      heads: [...lv3.querySelectorAll('.v3-sec h2')].filter((h) => h.offsetParent !== null).map((h) => `#${h.id}`),
+      pairs: [...lv3.querySelectorAll('.v3-pair')].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right };
+      }),
+    };
+  });
+  if (!got) return void check(false, `${label}: 형식 3 본문(.lv3) 없음`);
+  const mobile = size.width < 1024;
+  check(!got.eyeline, `${label}: 제목 위 작은 라벨(레슨 번호·진도 점) 없음`);
+  check(got.metaOk && /^\d+장 .+ · 읽는 데 \d+분 · 실습 (있음|없음)$/.test(got.metaText), `${label}: 제목 바로 아래 메타 한 줄 (${got.metaText})`);
+  check(!got.text.includes('이 레슨에서 알게 되는 것') && !got.text.includes('왜 중요한가요'), `${label}: 칸 이름표('알게 되는 것'·'왜 중요한가요') 없음`);
+  check(got.leadBold, `${label}: 도입 문단 첫 문장 굵게`);
+  check(got.toc.length > 0 && JSON.stringify(got.toc) === JSON.stringify(got.heads), `${label}: 목차 링크 ${got.toc.length}개 = 소제목 ${got.heads.length}개`);
+  const lead = mobile ? 17 : 17.5;
+  const body = mobile ? 16 : 17;
+  check(Math.abs(got.leadSize - lead) < 0.1, `${label}: 도입 문단 ${lead}px (${got.leadSize}px)`);
+  check(Math.abs(got.bodySize - body) < 0.1, `${label}: 본문 ${body}px (${got.bodySize}px)`);
+  check(Math.abs(got.lineHeight - 1.7) < 0.02 && got.wordBreak === 'keep-all', `${label}: 줄간격 1.7·keep-all (${got.lineHeight.toFixed(2)}, ${got.wordBreak})`);
+  const outside = got.pairs.filter((p) => p.left < 0 || p.right > size.width);
+  check(outside.length === 0, `${label}: 두 칸 비교 ${got.pairs.length}개가 화면 폭 안`);
+}
+
+async function checkLessonV3Toc(page, label) {
+  const links = page.locator('.lv3 .v3-toc a');
+  const href = await links.last().getAttribute('href');
+  await links.last().click();
+  let landed = true;
+  try {
+    await page.waitForFunction(
+      (id) => {
+        const h = document.getElementById(id);
+        const mast = document.querySelector('header.mast');
+        if (!h || !mast) return false;
+        const top = h.getBoundingClientRect().top;
+        return top >= mast.getBoundingClientRect().bottom - 1 && top < window.innerHeight / 2;
+      },
+      (href ?? '#').slice(1),
+      { timeout: WAIT_MS },
+    );
+  } catch {
+    landed = false;
+  }
+  check(landed, `${label}: 목차 마지막 링크(${href})를 누르면 그 소제목이 상단 머리 아래에 보임`);
+  await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 // AI 둘을 고른 레슨: 실습 칸 맨 위 탭(고른 AI 순서) + 실습 하나, 탭을 바꾸면 그 AI로, 새로고침해도 기억해요.
@@ -1937,6 +2009,7 @@ async function main() {
         if (p.account) await checkAccountForm(page, label, p.account);
         if (p.lesson === '3-1') await checkLesson31(page, label, size.name);
         if (p.screenDiagram) await checkScreenDiagram(page, label, size, p.lesson);
+        if (p.v3Layout) await checkLessonV3Layout(page, label, size);
         if (p.practiceTabs) await page.locator('section.practice .pr-pick').first().waitFor({ state: 'visible', timeout: WAIT_MS }).catch(() => {});
         if (p.lesson === '1-3') {
           // 스크린샷은 지시한 주소(beginner) 상태로 먼저 찍고, 그다음 네 수준을 바꿔 가며 확인해요.
@@ -1948,6 +2021,7 @@ async function main() {
         if (p.lesson === '1-3') await checkLesson13(page, base, label, size.name);
         if (p.slug === 'glossary') await checkGlossary(page, label, size.name);
         if (p.practiceTabs) await checkPracticeTabs(page, label, p.practiceTabs);
+        if (p.v3Layout) await checkLessonV3Toc(page, label);
         if (p.slug === 'start') await checkStartFlow(page, base, label);
         if (p.slug === 'start') await checkStartSavesToBrowser(context, base, label);
         if (p.slug === 'start') await checkStartDiagnosis(context, base, size, diagShots);

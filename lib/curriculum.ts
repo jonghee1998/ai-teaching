@@ -181,10 +181,19 @@ export const CALLOUT_TONES: readonly CalloutTone[] = ['remember', 'caution'];
 /** 형식 3 표: 머리행 칸 수 범위(2~5열 — 5열은 '방법 + 비교 기준 4개' 같은 비교표, 5-5) */
 export const TABLE_COLS = [2, 5] as const;
 
+/** 형식 3 두 칸 비교(pair) 한 칸: 작은 머리말 · 굵은 제목 · 항목 목록 */
+export type PairSide = { label: string; title: string; items: string[] };
+/** 두 칸 비교 한 칸의 항목 수 범위 */
+export const PAIR_ITEMS = [1, 5] as const;
+/** 흐름(flow) 단계 수 범위 */
+export const FLOW_STEPS = [2, 5] as const;
+
 /**
  * 형식 3 소제목 본문 블록. 문자열은 문단(p)으로 읽어요.
  * - p: 문단 · list: 점 목록 · steps: 번호 단계 · table: 머리행 + 2~5열 · callout: 강조 한 줄(기억할 것·주의)
+ * - pair: 두 칸 비교(왼쪽 = 빼는 쪽, 오른쪽 = 남기는 쪽) · flow: 단계 이름 2~5개를 화살표로 잇는 흐름
  * - diagram: 이 소제목 diagram을 그릴 자리(없으면 블록들 아래에 그려요)
+ * 문단(문자열·p)은 화면에서 첫 문장이 굵게 보여요. 글 안에 **굵게** 표시가 있으면 그 표시를 따라요.
  */
 export type SectionBlock =
   | string
@@ -193,9 +202,11 @@ export type SectionBlock =
   | { type: 'steps'; items: string[] }
   | { type: 'table'; head: string[]; rows: string[][] }
   | { type: 'callout'; tone: CalloutTone; text: string }
+  | { type: 'pair'; left: PairSide; right: PairSide }
+  | { type: 'flow'; steps: string[] }
   | { type: 'diagram' };
 
-export const SECTION_BLOCK_TYPES = ['p', 'list', 'steps', 'table', 'callout', 'diagram'] as const;
+export const SECTION_BLOCK_TYPES = ['p', 'list', 'steps', 'table', 'callout', 'pair', 'flow', 'diagram'] as const;
 export type SectionBlockType = (typeof SECTION_BLOCK_TYPES)[number];
 
 /** 블록 종류(문자열은 p) */
@@ -216,10 +227,22 @@ export function blockTexts(b: SectionBlock): string[] {
       return [...b.items];
     case 'table':
       return [...b.head, ...b.rows.flat()];
+    case 'pair':
+      return [b.left, b.right].flatMap((side) => [side.label, side.title, ...side.items]);
+    case 'flow':
+      return [...b.steps];
     default:
       return [];
   }
 }
+
+/** 형식 3 부탁 비교(lead_compare) 한 줄의 바탕: plain = 흰 바탕, good = 옅은 코발트 */
+export type LeadCompareTone = 'plain' | 'good';
+export const LEAD_COMPARE_TONES: readonly LeadCompareTone[] = ['plain', 'good'];
+/** 부탁 비교 한 줄: 작은 머리말(label) · 오른쪽 작은 회색 설명(note) · 실제로 AI에 보낼 문장(text) */
+export type LeadCompareRow = { label: string; note: string; text: string; tone: LeadCompareTone };
+/** 부탁 비교 줄 수 범위 */
+export const LEAD_COMPARE_ROWS = [2, 3] as const;
 
 /** 형식 3 본문 소제목 하나: 상황 → 이유 → 할 일 순서의 블록들 */
 export type LessonSection = {
@@ -248,6 +271,8 @@ function checkBlock(b: unknown, p: string, errs: string[]): void {
     steps: ['items'],
     table: ['head', 'rows'],
     callout: ['tone', 'text'],
+    pair: ['left', 'right'],
+    flow: ['steps'],
     diagram: [],
   };
   for (const key of Object.keys(b))
@@ -286,6 +311,25 @@ function checkBlock(b: unknown, p: string, errs: string[]): void {
         });
       break;
     }
+    case 'pair':
+      for (const side of ['left', 'right'] as const) {
+        const v = b[side];
+        if (
+          !isObj(v) ||
+          !isFilled(v.label) ||
+          !isFilled(v.title) ||
+          !isStrArr(v.items) ||
+          !v.items.every(isFilled) ||
+          !inRange(v.items.length, PAIR_ITEMS) ||
+          Object.keys(v).some((key) => !['label', 'title', 'items'].includes(key))
+        )
+          errs.push(`${p}.${side}는 { label(작은 머리말), title(굵은 제목), items(비어 있지 않은 글자 ${PAIR_ITEMS[0]}~${PAIR_ITEMS[1]}개) }여야 합니다`);
+      }
+      break;
+    case 'flow':
+      if (!isStrArr(b.steps) || !b.steps.every(isFilled) || !inRange(b.steps.length, FLOW_STEPS))
+        errs.push(`${p}.steps(흐름 단계)는 비어 있지 않은 글자 ${FLOW_STEPS[0]}~${FLOW_STEPS[1]}개여야 합니다`);
+      break;
     default:
       break;
   }
@@ -301,8 +345,12 @@ export type LessonV3 = {
   title: string;
   /** 이 레슨에서 알게 되는 것 2~4개 */
   learn: string[];
-  /** 왜 중요한가요 문단 1~2개 */
+  /** 왜 중요한가요 문단 1~2개. 화면에서는 이름표 없이 제목 바로 아래 도입 문단(첫 문장 굵게)으로 그려요 */
   why: string[];
+  /** 부탁 비교(선택): 도입 문단 바로 뒤 두세 줄(넓은 부탁/좁은 부탁처럼 실제로 AI에 보낼 문장) */
+  lead_compare?: { rows: LeadCompareRow[] };
+  /** 덧붙임(선택): 목차 아래 한 줄. 첫 문장은 진하게, 나머지는 작은 회색 */
+  aside?: string;
   sections: LessonSection[];
   mistakes: Mistake[];
   /** 실습(선택): 직접 해 봐야 이해되거나 바로 쓸모가 생길 때만. 없으면 '실습' 칸을 그리지 않아요 */
@@ -451,6 +499,8 @@ function checkLessonV3(x: Obj, iconNames: Set<string> | undefined, errs: string[
   };
   strList(x.learn, 'learn', L.learn, '이 레슨에서 알게 되는 것');
   strList(x.why, 'why', L.why, '왜 중요한가요 문단');
+  if (x.lead_compare !== undefined) checkLeadCompare(x.lead_compare, errs);
+  if (x.aside !== undefined && !isFilled(x.aside)) errs.push('aside(덧붙임 한 줄)는 쓰려면 비어 있지 않은 글자여야 합니다');
 
   if (!Array.isArray(x.sections) || !inRange(x.sections.length, L.sections))
     errs.push(`sections(소제목 본문)는 ${L.sections[0]}~${L.sections[1]}개 배열이어야 합니다`);
@@ -466,6 +516,25 @@ function checkLessonV3(x: Obj, iconNames: Set<string> | undefined, errs: string[
 
   if (x.practice !== undefined) checkPracticeV3(x.practice, errs);
   checkQuiz(x.quiz, '', 'v3', errs);
+}
+
+/** 형식 3 부탁 비교: rows 2~3줄, 줄마다 label·note·text(비어 있지 않은 글자)·tone(plain·good) */
+function checkLeadCompare(v: unknown, errs: string[]): void {
+  const p = 'lead_compare';
+  if (!isObj(v) || Object.keys(v).some((key) => key !== 'rows')) return void errs.push(`${p}는 { rows: [...] }여야 합니다`);
+  if (!Array.isArray(v.rows) || !inRange(v.rows.length, LEAD_COMPARE_ROWS))
+    return void errs.push(`${p}.rows는 ${LEAD_COMPARE_ROWS[0]}~${LEAD_COMPARE_ROWS[1]}줄이어야 합니다`);
+  v.rows.forEach((r, i) => {
+    if (
+      !isObj(r) ||
+      !isFilled(r.label) ||
+      !isFilled(r.note) ||
+      !isFilled(r.text) ||
+      !oneOf(LEAD_COMPARE_TONES, r.tone) ||
+      Object.keys(r).some((key) => !['label', 'note', 'text', 'tone'].includes(key))
+    )
+      errs.push(`${p}.rows[${i}]는 { label, note, text(비어 있지 않은 글자), tone(plain·good) }이어야 합니다`);
+  });
 }
 
 function checkSection(sec: unknown, p: string, iconNames: Set<string> | undefined, errs: string[]): void {

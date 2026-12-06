@@ -49,6 +49,8 @@ export const PAGES = [
   { slug: 'lesson-5-3', path: '/learn/5-3?level=beginner&ai=chatgpt:free', lesson: '5-3', screenDiagram: true },
   { slug: 'lesson-5-7', path: '/learn/5-7?level=beginner&ai=chatgpt:free', lesson: '5-7', screenDiagram: true },
   { slug: 'lesson-5-8', path: '/learn/5-8?level=beginner&ai=chatgpt:free', lesson: '5-8', screenDiagram: true },
+  // 레슨 본문 v3(시안 docs/design/comp-lesson-v3.html의 8-1): 메타 한 줄·이름표 없는 도입 문단·목차(누르면 소제목으로 이동)·글자 크기.
+  { slug: 'lesson-8-1', path: '/learn/8-1?level=beginner&ai=chatgpt:free', lesson: '8-1', v3Layout: true },
   // AI를 둘 고르면 실습 칸 맨 위에 AI 고르기 탭이 생기고 실습은 하나만 보여요(처음엔 처음 고른 AI).
   { slug: 'lesson-1-3-two-ai', path: '/learn/1-3?level=beginner&ai=chatgpt:free,claude:free', practiceTabs: ['ChatGPT', 'Claude'] },
   // 계정 화면은 DB 없이 보이는 '입력 폼 상태'만 찍어요(복구 코드 표시 상태는 API·DB가 필요).

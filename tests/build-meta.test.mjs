@@ -123,6 +123,18 @@ test("칸 이름은 '실습': 레슨·홈·소개·진도·시작 HTML에 '해 �
   }
 });
 
+test("레슨 본문 v3: 형식 3 정적 HTML은 제목 바로 아래 메타 한 줄·목차가 있고 '이 레슨에서 알게 되는 것'·'왜 중요한가요'·제목 위 라벨이 없어요", { skip }, () => {
+  const v3 = lessons.filter((l) => l.format === 3);
+  assert.ok(v3.length > 0);
+  for (const l of v3) {
+    const html = unescape(readApp(`learn/${l.id}.html`));
+    const metaLine = new RegExp(`<h1>${l.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</h1><p class="v3-meta">${l.module}장 [^<]+ · 읽는 데 \\d+분 · 실습 ${l.practice ? '있음' : '없음'}</p>`);
+    assert.match(html, metaLine, `${l.id}: 메타 한 줄`);
+    assert.ok(html.includes('<nav class="v3-toc"'), `${l.id}: 목차`);
+    for (const s of ['이 레슨에서 알게 되는 것', '왜 중요한가요', 'class="eyeline"', 'class="dots"']) assert.ok(!html.includes(s), `${l.id}: '${s}'가 남아 있어요`);
+  }
+});
+
 test('안내 도식(screen): 레슨 정적 HTML에 화면 틀(aria-hidden, 칸마다 번호 + 이름표)과 같은 순서의 번호 설명 목록이 있어요', { skip }, () => {
   const withScreen = lessons.flatMap((l) => (l.sections ?? []).filter((s) => s.diagram?.kind === 'screen').map((s) => [l, s.diagram]));
   assert.ok(withScreen.length > 0, 'screen 도식을 쓰는 레슨(5-3)이 있어요');

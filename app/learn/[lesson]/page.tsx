@@ -9,7 +9,7 @@ import { TocLesson } from '../../../components/TocLesson';
 import { isLessonV3, type Lesson, type Module } from '../../../lib/curriculum';
 import type { Term } from '../../../lib/glossary';
 import { loadGlossary, loadLessons, loadModules, loadProviders } from '../../../lib/lesson-files';
-import { chapterPosition, lessonNumber, positionLabel } from '../../../lib/lesson-page';
+import { lessonNumber } from '../../../lib/lesson-page';
 import { DEFAULT_LEVEL, lessonNeighbors } from '../../../lib/lesson-view';
 import { OG_IMAGE, lessonDescription } from '../../../lib/seo';
 import { SITE_NAME } from '../../../lib/site';
@@ -17,9 +17,11 @@ import { UI_TEXT, chapterLabel } from '../../../lib/ui-text';
 import { displayUnverified } from '../../../lib/unverified';
 import { LessonBody } from './LessonBody';
 import { LessonFromQuery } from './LessonFromQuery';
+import { LessonMeta } from './LessonV3View';
 
 // 레슨 화면(정적 생성, 13개). 서버 page는 주소의 쿼리(?level·?ai)를 읽지 않아요.
-// 수준과 무관한 부분(머리 장 이름·진도·제목·도식·3줄 요약·목차·용어 패널·이전/다음)은 여기서(형식 3은 요약 없이 소제목별 도식),
+// 수준과 무관한 부분(머리 장 이름·진도·제목·도식·3줄 요약·목차·용어 패널·이전/다음)은 여기서(형식 3은 요약 없이 소제목별 도식,
+// 제목 위 레슨 번호·진도 점 대신 제목 아래 메타 한 줄 '<장 제목> · 읽는 데 N분 · 실습 있음|없음'),
 // 수준·내 AI에 따라 바뀌는 부분은 LessonFromQuery(클라이언트, Suspense)에서 그려요.
 // '내 AI' 시트(SiteHeader → AiSheetHost)와 본문은 같은 훅(useLearnerSettings: 유효한 쿼리 > 저장값 > 기본값)을 읽어요.
 // 시트는 실습 칸 위 한 줄의 '바꾸기'·'고르기'(LessonBody → AiSheetButton)로 열어요.
@@ -126,7 +128,6 @@ export default async function LessonPage({ params }: { params: Promise<Params> }
   const glossary = loadGlossary();
   const mod = modules.find((m) => m.id === lesson.module);
   const ids = lessons.map((l) => l.id);
-  const pos = chapterPosition(ids, lesson.id);
   const { prev, next } = lessonNeighbors(ids, lesson.id);
   const byId = new Map(lessons.map((l) => [l.id, l]));
   const firstOf = new Map<number, string>();
@@ -157,6 +158,7 @@ export default async function LessonPage({ params }: { params: Promise<Params> }
           </div>
         ),
       };
+  const chapterTitle = `${chapterLabel(lesson.module)} ${mod?.title ?? ''}`.trim();
   const toc = <Toc lesson={lesson} lessons={lessons} modules={modules} firstOf={firstOf} />;
 
   return (
@@ -173,16 +175,7 @@ export default async function LessonPage({ params }: { params: Promise<Params> }
       }
     >
       <article className="lesson">
-        <div className="eyeline">
-          <span>{`${t.label} ${lessonNumber(lesson.id)}`}</span>
-          {pos.total > 0 ? (
-            <span className="dots" role="img" aria-label={positionLabel(pos.index, pos.total)}>
-              {pos.ids.map((x, i) => (
-                <i key={x} className={i < pos.index ? 'd' : i === pos.index ? 'n' : undefined} />
-              ))}
-            </span>
-          ) : null}
-        </div>
+        {/* 제목 위 작은 라벨(레슨 번호·진도 점, eyebrow)은 그리지 않아요(레슨 본문 v3). 형식 3은 제목 아래 메타 한 줄로 대신해요. */}
 
         <details className="mtoc">
           <summary>
@@ -195,6 +188,7 @@ export default async function LessonPage({ params }: { params: Promise<Params> }
         </details>
 
         <h1>{lesson.title}</h1>
+        {isLessonV3(lesson) ? <LessonMeta lesson={lesson} chapter={chapterTitle} /> : null}
 
         <Suspense fallback={<LessonBody {...shared} level={DEFAULT_LEVEL} profile={null} />}>
           <LessonFromQuery {...shared} />

@@ -127,7 +127,7 @@ function blockKind(b: unknown): string | null {
 /**
  * 형식 3 본문 구조 검사(줄글만 이어지지 않게):
  * - 소제목마다 이어지는 문단(문자열·p 블록) ≤ V3_MAX_CONSECUTIVE_PARAGRAPHS
- * - 레슨 소제목 본문 전체의 문단 외 요소(list·steps·table·callout·도식) ≥ V3_MIN_NON_PARAGRAPH.
+ * - 레슨 소제목 본문 전체의 문단 외 요소(list·steps·table·callout·pair·flow·도식) ≥ V3_MIN_NON_PARAGRAPH.
  *   소제목 diagram은 자리 블록이 없어도 요소 하나로 세요. 알게 되는 것·자주 하는 실수 목록은 세지 않아요(본문이 아님).
  */
 export function v3StructureProblems(lesson: Obj): string[] {
@@ -150,7 +150,7 @@ export function v3StructureProblems(lesson: Obj): string[] {
     if (isObj(s.diagram) && !blocks.some((b) => blockKind(b) === 'diagram')) extra++;
   });
   if (extra < V3_MIN_NON_PARAGRAPH)
-    out.push(`본문의 문단 외 요소(list·steps·table·callout·도식) ${extra}개(레슨당 최소 ${V3_MIN_NON_PARAGRAPH}개)`);
+    out.push(`본문의 문단 외 요소(list·steps·table·callout·pair·flow·도식) ${extra}개(레슨당 최소 ${V3_MIN_NON_PARAGRAPH}개)`);
   return out;
 }
 
@@ -180,6 +180,7 @@ function v3VolumeProblems(lesson: Obj): string[] {
   }
   const paragraphs: [string, string][] = [
     ...strs(lesson.why).map((p, i): [string, string] => [`why[${i}]`, p]),
+    ...(typeof lesson.aside === 'string' ? [['aside', lesson.aside] as [string, string]] : []),
     ...sections.flatMap((s, i) => sectionProse(s, i)),
     ...objs(lesson.mistakes).flatMap((m, i): [string, string][] => (typeof m.body === 'string' ? [[`mistakes[${i}].body`, m.body]] : [])),
   ];
