@@ -214,12 +214,20 @@ export const CHECKLIST_ITEMS = [2, 10] as const;
 export type SecretBlock = { name: string; where: string[]; never: string[] };
 export const SECRET_ITEMS = [1, 5] as const;
 
+/** 부탁 바꿔 보기(askswitch) 선택지 하나: 세그먼트 버튼 이름 · 보낸 부탁 · AI 답 예시(미리 쓴 고정 글) · 작은 회색 설명(선택) */
+export type AskSwitchOption = { label: string; prompt: string; answer: string; note?: string };
+/** 부탁 바꿔 보기: 위 세그먼트 버튼으로 부탁을 고르면 아래 '보낸 부탁'·'AI 답 예시'가 바뀌어요. 브라우저 안에서만 동작해요. */
+export type AskSwitchBlock = { title?: string; options: AskSwitchOption[] };
+/** 부탁 바꿔 보기 선택지 수 범위 */
+export const ASKSWITCH_OPTIONS = [2, 3] as const;
+
 /**
  * 형식 3 소제목 본문 블록. 문자열은 문단(p)으로 읽어요.
  * - p: 문단 · list: 점 목록 · steps: 번호 단계 · table: 머리행 + 2~5열 · callout: 강조 한 줄(기억할 것·주의)
  * - pair: 두 칸 비교(왼쪽 = 빼는 쪽, 오른쪽 = 남기는 쪽) · flow: 단계 이름 2~5개를 화살표로 잇는 흐름
  * - proscons: 두 칸 '좋은 점·조심할 점' + 아래 한 줄 표(cost) · walkthrough: 따라 하기(준비물 → 단계 → 끝난 모습)
  * - checklist: 준비물·가입할 곳 목록(체크 상자 모양, 저장 안 함) · secret: 시크릿 키를 넣는 곳·넣으면 안 되는 곳
+ * - askswitch: 부탁 바꿔 보기(세그먼트 버튼으로 부탁을 고르면 보낸 부탁·AI 답 예시가 바뀜. answer는 짧은 목록·**굵게**만)
  * - diagram: 이 소제목 diagram을 그릴 자리(없으면 블록들 아래에 그려요)
  * 문단(문자열·p)은 화면에서 첫 문장이 굵게 보여요. 글 안에 **굵게** 표시가 있으면 그 표시를 따라요.
  */
@@ -236,6 +244,7 @@ export type SectionBlock =
   | ({ type: 'walkthrough' } & Walkthrough)
   | { type: 'checklist'; title: string; items: ChecklistItem[] }
   | ({ type: 'secret' } & SecretBlock)
+  | ({ type: 'askswitch' } & AskSwitchBlock)
   | { type: 'diagram' };
 
 export const SECTION_BLOCK_TYPES = [
@@ -250,6 +259,7 @@ export const SECTION_BLOCK_TYPES = [
   'walkthrough',
   'checklist',
   'secret',
+  'askswitch',
   'diagram',
 ] as const;
 export type SectionBlockType = (typeof SECTION_BLOCK_TYPES)[number];
@@ -284,6 +294,8 @@ export function blockTexts(b: SectionBlock): string[] {
       return [b.title, ...b.items.flatMap((it) => [it.text, ...(it.note ? [it.note] : [])])];
     case 'secret':
       return [b.name, ...b.where, ...b.never];
+    case 'askswitch':
+      return [...(b.title ? [b.title] : []), ...b.options.flatMap((o) => [o.label, o.prompt, o.answer, ...(o.note ? [o.note] : [])])];
     default:
       return [];
   }
@@ -335,6 +347,7 @@ function checkBlock(b: unknown, p: string, errs: string[]): void {
     walkthrough: ['goal', 'need', 'steps', 'done'],
     checklist: ['title', 'items'],
     secret: ['name', 'where', 'never'],
+    askswitch: ['title', 'options'],
     diagram: [],
   };
   for (const key of Object.keys(b))
@@ -432,6 +445,26 @@ function checkBlock(b: unknown, p: string, errs: string[]): void {
         const v = b[side];
         if (!isStrArr(v) || !v.every(isFilled) || !inRange(v.length, SECRET_ITEMS))
           errs.push(`${p}.${side}(${side === 'where' ? '넣는 곳' : '넣으면 안 되는 곳'})는 비어 있지 않은 글자 ${SECRET_ITEMS[0]}~${SECRET_ITEMS[1]}개여야 합니다`);
+      }
+      break;
+    case 'askswitch':
+      if (b.title !== undefined && !isFilled(b.title)) errs.push(`${p}.title(제목)은 쓰려면 비어 있지 않은 글자여야 합니다`);
+      if (!Array.isArray(b.options) || !inRange(b.options.length, ASKSWITCH_OPTIONS))
+        errs.push(`${p}.options(고를 부탁)는 ${ASKSWITCH_OPTIONS[0]}~${ASKSWITCH_OPTIONS[1]}개 배열이어야 합니다`);
+      else {
+        b.options.forEach((o, k) => {
+          if (
+            !isObj(o) ||
+            !isFilled(o.label) ||
+            !isFilled(o.prompt) ||
+            !isFilled(o.answer) ||
+            (o.note !== undefined && !isFilled(o.note)) ||
+            !onlyKeys(o, ['label', 'prompt', 'answer', 'note'])
+          )
+            errs.push(`${p}.options[${k}]는 { label(버튼 이름), prompt(보낸 부탁), answer(AI 답 예시), note?(작은 설명) }이어야 합니다`);
+        });
+        const labels = b.options.map((o) => (isObj(o) ? o.label : undefined));
+        if (new Set(labels).size !== labels.length) errs.push(`${p}.options: 버튼 이름(label)이 겹쳐요`);
       }
       break;
     default:

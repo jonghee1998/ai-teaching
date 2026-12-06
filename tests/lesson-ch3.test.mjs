@@ -1,6 +1,6 @@
 // 3장 레슨(3-1~3-5, 대화 잘하기)을 '기초 = 짧게, 써먹는 실습만' 구성으로 다시 쓴 결과 검사(docs/CONTENT_GUIDE.md '장 성격별 구성').
 // - 레슨마다 도입 문단 1개, 소제목 1~2개(수준마다 같음, '조금 더' 없음), 읽는 시간 4분 이하, 체크 0~1개, 자주 하는 실수 0~2개.
-// - 바로 써먹는 장이라 3-1~3-4에는 짧은 실습(2~3단계)을 두고, 3-1·3-2·3-3은 맨 위에 실제 부탁 비교(lead_compare)를 둬요.
+// - 바로 써먹는 장이라 3-1~3-4에는 짧은 실습(2~3단계)을 두고, 3-1·3-2·3-3은 첫 소제목에 부탁 바꿔 보기(askswitch — 보낸 부탁과 AI 답 예시를 바꿔 봄)를 둬요.
 // - 3-1은 화면 검사(PAGES lesson-3-1, 숙련자·Claude)가 여는 레슨이라 네 가지 재료 흐름 도식과 실습을 유지해요.
 // - 메모리·프로젝트의 AI별 이름·위치는 3-4 실습의 AI별 차이 블록에만, 확실하지 않은 곳은 TODO(확인 필요)로 둬요.
 import { test } from 'node:test';
@@ -90,18 +90,34 @@ test('써먹는 실습: 3-1~3-4에 2~3단계로 있고(무료), 개념 레슨 3-
   for (const id of ['3-1', '3-2', '3-3', '3-4']) assert.match(v3MetaLine(lessonOf(id), '3장'), /실습 있음/, id);
 });
 
-test('부탁 비교: 3-1(한 줄 부탁/재료를 넣은 부탁)·3-2(막연한/짚어서 고쳐 묻기)·3-3(자료만/할 일 먼저)은 맨 위에 실제로 보낼 문장 두 줄', () => {
-  for (const id of ['3-1', '3-2', '3-3']) {
-    const rows = lessonOf(id).lead_compare?.rows;
-    assert.ok(rows, `${id}: 부탁 비교 있음`);
-    assert.deepEqual(rows.map((r) => r.tone), ['plain', 'good'], id);
+test('부탁 바꿔 보기: 3-1(한 줄/재료를 넣은)·3-2(다시 써 줘/짚어서 고쳐 묻기)·3-3(자료만/할 일 먼저)은 첫 소제목에 askswitch', () => {
+  const labels = {
+    '3-1': ['한 줄 부탁', '재료를 넣은 부탁'],
+    '3-2': ['다시 써 줘', '짚어서 고쳐 묻기'],
+    '3-3': ['자료만 보냄', '할 일 먼저'],
+  };
+  for (const [id, want] of Object.entries(labels)) {
+    const l = lessonOf(id);
+    assert.equal(l.lead_compare, undefined, `${id}: 같은 역할의 부탁 비교는 askswitch로 바꿈`);
+    const sw = l.sections[0].paragraphs.find((b) => typeof b === 'object' && b.type === 'askswitch');
+    assert.ok(sw, `${id}: 첫 소제목에 부탁 바꿔 보기`);
+    assert.deepEqual(sw.options.map((o) => o.label), want, id);
+    for (const o of sw.options) assert.ok(o.prompt.trim() && o.answer.trim() && o.note?.trim(), `${id} ${o.label}: 보낸 부탁·답 예시·설명`);
     for (const lv of LEVELS) {
-      const html = renderToStaticMarkup(h(LessonV3View, { lesson: lessonOf(id), level: lv }));
-      assert.ok(html.includes('v3-ask'), `${id} ${lv}: 부탁 비교 그림`);
+      const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
+      assert.ok(html.includes('v3-sw'), `${id} ${lv}: 부탁 바꿔 보기 그림`);
+      assert.ok(html.includes(T3.askswitch.foot), `${id} ${lv}: 실제 답은 다르다는 안내`);
     }
   }
-  assert.equal(lessonOf('3-2').lead_compare.rows[0].text, '다시 써 줘');
-  for (const id of ['3-4', '3-5']) assert.equal(lessonOf(id).lead_compare, undefined, `${id}: 부탁을 견주는 레슨이 아니라 없음`);
+  assert.equal(blocksOf(lessonOf('3-2'), 'askswitch')[0].options[0].prompt, '다시 써 줘');
+  // 넓은 부탁 답은 엉뚱하게(3-2는 시간을 바꿈, 3-3은 메모 속 부탁을 내 부탁으로 착각), 좁은 부탁 답은 조건대로
+  const [vague, pointed] = blocksOf(lessonOf('3-2'), 'askswitch')[0].options;
+  assert.match(vague.answer, /오후 3시/);
+  assert.match(pointed.answer, /오후 4시/);
+  assert.match(blocksOf(lessonOf('3-3'), 'askswitch')[0].options[0].answer, /검토할게요/);
+  assert.equal(blocksOf(lessonOf('3-1'), 'askswitch')[0].options[1].answer.split('\n').length, 5, '다섯 줄로 뽑아 달라는 부탁에는 다섯 줄');
+  assert.ok(CH3.filter((l) => blocksOf(l, 'askswitch').length > 0).length >= 2, '3장에 2개 이상');
+  for (const id of ['3-4', '3-5']) assert.equal(blocksOf(lessonOf(id), 'askswitch').length, 0, `${id}: 부탁을 견주는 레슨이 아니라 없음`);
 });
 
 test('3-1: 좋은 요청의 네 가지(목적·맥락·형식·예시)를 목록과 흐름 도식으로 보여 주고, 실습은 나쁜·좋은 요청 비교(화면 검사 대상)', () => {

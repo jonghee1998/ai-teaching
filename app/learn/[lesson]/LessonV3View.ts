@@ -10,7 +10,8 @@
 //   table 표(머리행 + 2~5열, 좁은 화면은 줄마다 카드) · callout 강조 한 줄(옅은 면 + 첫 문장 굵게) ·
 //   pair 두 칸 비교 · flow 흐름(단계 이름 사이 가는 화살표) · proscons 장단점 두 칸 + 한 줄 표 ·
 //   walkthrough 따라 하기(준비물 → 단계 → 끝난 모습) · checklist 준비물 목록(체크 상자 모양, 저장 안 함) ·
-//   secret 시크릿 키 넣는 곳·넣으면 안 되는 곳 · diagram 도식 자리. 도식 자리 블록이 없으면 도식은 블록들 아래에 그려요.
+//   secret 시크릿 키 넣는 곳·넣으면 안 되는 곳 · askswitch 부탁 바꿔 보기(AskSwitch — 클라이언트, 고르면 보낸 부탁·AI 답 예시가 바뀜) ·
+//   diagram 도식 자리. 도식 자리 블록이 없으면 도식은 블록들 아래에 그려요.
 // 형식 3에는 3줄 요약·알아두기·예시 자료 칸이 없어요.
 // 수준별 차이는 소제목의 levels(그 수준에서만 보임)와 왕초보용 용어 풀이 한 줄(v3Sections)뿐이에요.
 //
@@ -25,6 +26,7 @@ import type { LessonV3, Level, PairSide, ProsCons, SecretBlock, SectionBlock, Wa
 import { emphasizeFirst, v3MetaLine, v3Sections } from '../../../lib/lesson-view.ts';
 import { UI_TEXT } from '../../../lib/ui-text.ts';
 import { displayUnverified } from '../../../lib/unverified.ts';
+import { AskSwitch } from './AskSwitch.ts';
 
 const T = UI_TEXT.lessonV3;
 /** 그릴 때만 TODO 표시를 지워요(원본은 그대로). */
@@ -231,6 +233,8 @@ function block(b: SectionBlock, key: number, diagram: ReactNode): ReactNode {
       );
     case 'secret':
       return secretView(b, key);
+    case 'askswitch':
+      return h(AskSwitch, { key, block: b });
     case 'diagram':
       return diagram ?? null;
     default:
