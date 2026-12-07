@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { A11Y_EXTRA_PAGES } from '../scripts/screens/a11y.mjs';
-import { HEADER_STATES, INLINE_FEEDBACK_PAGES, PAGES, SIZES, feedbackShots, homeFlows, updateFlows } from '../scripts/screens/checks.mjs';
+import { HEADER_STATES, INLINE_FEEDBACK_PAGES, PAGES, SIZES, diagramDetailShots, feedbackShots, homeFlows, updateFlows } from '../scripts/screens/checks.mjs';
 import { BUNDLE_KEYS, decideScope, expectedShotCounts, scopeLine, selectChecks } from '../scripts/screens/scope.mjs';
 
 const RUN = 'orch/run-9';
@@ -19,7 +19,7 @@ test('selectChecks(full): 모든 묶음을 켜고 PAGES·접근성 경로·레�
   assert.equal(sel.lessons, null, 'null = 레슨 전부');
   assert.deepEqual(Object.keys(sel.bundles).sort(), [...BUNDLE_KEYS].sort());
   for (const k of BUNDLE_KEYS) assert.equal(sel.bundles[k], true, k);
-  for (const k of ['lessonHtml', 'firstLoad', 'sheet', 'homeFlows', 'updateFlows', 'loginRedirects', 'entryGate', 'feedback', 'headerStates', 'longName', 'inlineFeedback', 'saveUnavailable', 'errorFixture']) {
+  for (const k of ['lessonHtml', 'firstLoad', 'sheet', 'homeFlows', 'updateFlows', 'loginRedirects', 'entryGate', 'feedback', 'headerStates', 'longName', 'inlineFeedback', 'saveUnavailable', 'errorFixture', 'diagramDetail']) {
     assert.ok(BUNDLE_KEYS.includes(k), `지시의 묶음 ${k}`);
   }
 });
@@ -31,7 +31,7 @@ test("selectChecks(scoped ['/login']): login 항목·entryGate·saveUnavailable�
   assert.deepEqual(sel.a11yPaths, ['/login']);
   assert.deepEqual(sel.lessons, []);
   assert.deepEqual(onKeys(sel), ['entryGate', 'firstLoad', 'loginRedirects', 'saveUnavailable']);
-  for (const k of ['errorFixture', 'inlineFeedback', 'allLessons', 'lessonHtml', 'sheet', 'homeFlows', 'headerStates', 'feedback']) assert.equal(sel.bundles[k], false, k);
+  for (const k of ['errorFixture', 'inlineFeedback', 'allLessons', 'lessonHtml', 'sheet', 'homeFlows', 'headerStates', 'feedback', 'diagramDetail']) assert.equal(sel.bundles[k], false, k);
 });
 
 test("selectChecks(scoped lessons ['1-3']): 그 레슨만 고르고 /learn/1-3 화면만 찍어요", () => {
@@ -44,6 +44,7 @@ test("selectChecks(scoped lessons ['1-3']): 그 레슨만 고르고 /learn/1-3 �
   for (const p of sel.a11yPaths) assert.equal(p.split('?')[0], '/learn/1-3', p);
   assert.equal(sel.bundles.lessonHtml, true);
   assert.equal(sel.bundles.allLessons, true);
+  assert.equal(sel.bundles.diagramDetail, true, '도식 칸 설명 클릭 검사는 레슨 1-3을 고르면 켜요');
   for (const k of ['errorFixture', 'inlineFeedback', 'sheet', 'entryGate', 'saveUnavailable']) assert.equal(sel.bundles[k], false, k);
 });
 
@@ -82,7 +83,9 @@ test('expectedShotCounts(full): 지금 고정값과 같아요', () => {
     feedback: SIZES.reduce((n, s) => n + feedbackShots(s.name).length, 0),
     inline: SIZES.length * Object.values(INLINE_FEEDBACK_PAGES).flat().filter((p) => p.shot).length,
     header: SIZES.length * HEADER_STATES.length,
+    diagramDetail: SIZES.length * diagramDetailShots().length,
   });
+  assert.equal(want.diagramDetail, 2, '도식 칸 설명 캡처는 크기마다 한 장(PAGES 30장과 따로)');
   // run.mjs 머리 주석의 장수와도 같아요(PAGES 30장, 위쪽 바 8장)
   assert.equal(want.pages, 30);
   assert.equal(want.header, 8);
@@ -90,7 +93,7 @@ test('expectedShotCounts(full): 지금 고정값과 같아요', () => {
 
 test("expectedShotCounts(scoped ['/login']): PAGES는 SIZES.length × 1, 시트·홈·위쪽 바 등은 0", () => {
   const want = expectedShotCounts(selectChecks(loginScope));
-  assert.deepEqual(want, { pages: SIZES.length * 1, sheet: 0, diag: 0, home: 0, update: 0, feedback: 0, inline: 0, header: 0 });
+  assert.deepEqual(want, { pages: SIZES.length * 1, sheet: 0, diag: 0, home: 0, update: 0, feedback: 0, inline: 0, header: 0, diagramDetail: 0 });
 });
 
 test('expectedShotCounts: /start를 고르면 수준 진단이 크기마다 한 장', () => {
@@ -112,4 +115,12 @@ test('run.mjs: 첫 줄에 범위를 찍고, none이면 서버 없이 끝내고, 
   assert.match(src, /if \(on\.errorFixture\) \{/);
   assert.match(src, /if \(on\.entryGate\) await checkEntryGate/);
   assert.match(src, /const want = expectedShotCounts\(SELECTION\)/);
+});
+
+test('selectChecks: 도식 칸 설명 클릭 검사(diagramDetail)는 레슨 1-3 화면·파일을 고를 때만, 다른 레슨만 바뀌면 꺼요', () => {
+  assert.equal(selectChecks(decideScope({ baseRef: RUN, changedFiles: ['app/learn/[lesson]/LessonV3View.ts'] })).bundles.diagramDetail, true);
+  assert.equal(selectChecks(decideScope({ baseRef: RUN, changedFiles: ['content/lessons/6/6-1.json'] })).bundles.diagramDetail, false);
+  assert.equal(expectedShotCounts(selectChecks(lessonScope)).diagramDetail, SIZES.length);
+  const src = readFileSync('scripts/screens/run.mjs', 'utf8');
+  assert.match(src, /if \(on\.diagramDetail\) await checkDiagramDetail/);
 });

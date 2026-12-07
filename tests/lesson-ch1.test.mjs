@@ -14,6 +14,7 @@ import { lessonStyleProblems, v3BodyWarnings, v3StructureProblems } from '../lib
 import { v3MetaLine, v3ReadingMinutes, v3Sections } from '../lib/lesson-view.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
 import { loadIconNames } from './helpers/icons.mjs';
+import { assertDiagramDetail, updatesBeforeDetail } from './helpers/diagram-detail.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const lessonOf = (id) => JSON.parse(read(`content/lessons/1/${id}.json`));
@@ -235,10 +236,15 @@ test('1장 네 레슨은 모든 수준에서 형식 3 화면으로 그려지고,
 
 test('1장 updates: 짧게 다시 정리한 minor 기록(2026-12-06), 예전 기록은 그대로', () => {
   for (const l of CH1) {
-    const last = l.updates.at(-1);
+    const last = updatesBeforeDetail(l).at(-1);
     assert.deepEqual([last.date, last.level], ['2026-12-06', 'minor'], l.id);
     assert.ok(last.note.includes('배우는 내용은 그대로예요'), l.id);
     assert.equal(last.summary, undefined, l.id);
     assert.equal(l.updates.filter((u) => u.level === 'major' && u.note.includes('형식 3 개편(진도 유지)')).length, 1, l.id);
   }
+});
+
+// 도식 칸을 누르면 보이는 설명(detail): 레슨 본문을 읽고 칸마다 한 단계 자세한 장면을 적었어요.
+test('1-3: 이 레슨 도식은 detail 칸이 2개 이상이고 강조 칸에 detail이 있다(updates에 minor 한 줄)', () => {
+  for (const id of ['1-3']) assertDiagramDetail(lessonOf(id));
 });

@@ -48,11 +48,11 @@
         "kind": "cycle",
         "caption": "고칠 때마다 이 순서를 돌아요. 마음에 안 들면 앞 커밋으로 돌아가요",
         "nodes": [
-          { "icon": "pencil-simple", "label": "고치고 저장해요", "note": "브라우저로 확인", "col": 0 },
-          { "icon": "eye", "label": "변경 내역을 봐요", "note": "바뀐 줄만 골라 보기", "col": 1 },
-          { "icon": "git-commit", "label": "커밋해요", "note": "무엇을 바꿨는지 적어서", "col": 2, "emphasis": true },
-          { "icon": "cloud-arrow-up", "label": "push해요", "note": "GitHub에 반영", "col": 3 },
-          { "icon": "arrow-counter-clockwise", "label": "아니면 되돌려요", "note": "앞 커밋 상태로", "col": 4 }
+          { "icon": "pencil-simple", "label": "고치고 저장해요", "note": "브라우저로 확인", "col": 0, "detail": "index.html에서 한 줄만 바꾸고 저장해요. 새로고침하면 바로 보이지만, 아직 내 컴퓨터에서만 바뀐 거예요." },
+          { "icon": "eye", "label": "변경 내역을 봐요", "note": "바뀐 줄만 골라 보기", "col": 1, "detail": "고친 줄만 지운 줄·더한 줄로 표시돼요. 손대지 않은 줄에 표시가 있으면 커밋하기 전에 여기서 멈춰요." },
+          { "icon": "git-commit", "label": "커밋해요", "note": "무엇을 바꿨는지 적어서", "col": 2, "emphasis": true, "detail": "지금 상태를 '모임 장소 고침' 같은 메시지와 함께 저장 지점으로 남겨요. 나중에 마음이 바뀌면 이 지점으로 돌아올 수 있어요." },
+          { "icon": "cloud-arrow-up", "label": "push해요", "note": "GitHub에 반영", "col": 3, "detail": "내 컴퓨터에 쌓인 커밋을 GitHub 저장소로 보내요. 보내기 전까지 GitHub의 파일은 고치기 전 그대로예요." },
+          { "icon": "arrow-counter-clockwise", "label": "아니면 되돌려요", "note": "앞 커밋 상태로", "col": 4, "detail": "고친 게 마음에 안 들면 앞 커밋 상태로 돌아가요. 예전 기록을 지우지 않고, 되돌리는 커밋을 하나 더 쌓는 방식이에요." }
         ]
       },
       "terms": [
@@ -201,6 +201,11 @@
       "date": "2026-12-06",
       "level": "minor",
       "note": "고치고 올리는 순서를 단계마다 성공 모습·막히면이 붙은 따라 하기로 바꾸고, 웹 주소 공개의 좋은 점·조심할 점과 드는 것(요금·대기 시간·보안)을 더했어요. 체크는 두 문제로 줄였어요."
+    },
+    {
+      "date": "2026-12-07",
+      "level": "minor",
+      "note": "도식 칸을 누르면 자세한 설명이 보이게 했어요. 배우는 내용은 그대로예요."
     }
   ]
 }
