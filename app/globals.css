@@ -1239,6 +1239,90 @@ button.feedback {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* 칸 detail(components/DiagramExplore.ts·DiagramExploreView.ts). 기존 토큰만.
+   JS 전: 도식 아래 '칸 이름 — 설명' 목록. JS 뒤: detail 있는 칸만 버튼 + 안내 한 줄 + 설명 칸(하나만 열림).
+   눌린 칸은 em(옅은 코발트 + 점선)과 구분되게 흰 바탕 + 코발트 실선 테두리만 바꿔요. 동작 없는 칸에는 커서·호버가 없어요. */
+.dg-dl {
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.dg-dl dt {
+  display: inline;
+  font-weight: 650;
+  color: var(--ink);
+}
+.dg-dl dt::after {
+  content: ' — ';
+  font-weight: 400;
+  color: var(--sub);
+}
+.dg-dl dd {
+  display: inline;
+  margin: 0;
+}
+.dg-cell-btn {
+  appearance: none;
+  display: grid;
+  /* 안쪽 6px 여백만큼 바깥으로 넓혀, 버튼이 돼도 타일·글자 자리가 그대로예요 */
+  width: calc(100% + 12px);
+  min-width: 0;
+  margin: -6px;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--r-sheet);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.dg-cell-btn .dg-txt b {
+  text-decoration: underline dotted var(--dg-line);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+@media (hover: hover) {
+  .dg-cell-btn:hover {
+    background: var(--ground);
+  }
+}
+.dg-cell-btn.is-open {
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1.5px var(--spot);
+}
+.dg-hint {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.dg-detail {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  max-width: 100%;
+  border: 1px solid var(--dg-line);
+  border-radius: var(--r-sheet);
+  background: var(--sheet);
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.dg-detail:empty {
+  display: none;
+}
+.dg-detail p {
+  margin: 0;
+}
+.dg-detail b {
+  margin-right: 6px;
+  color: var(--ink);
+}
 /* 안내 도식(screen): 실제 캡처·로고 없이 화면 구조만. 위쪽 바 + 회색 칸(굵은 이름표 + 코발트 번호) → 아래 번호 설명 목록.
    새 색 없이 기존 토큰(ground·rule·sheet·spot·ink·sub)만 써요. */
 .dg-screen {
