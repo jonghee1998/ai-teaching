@@ -116,7 +116,9 @@
   - `why`: 40자 이상. 정답 이유 + 가장 매력적인 오답이 틀린 이유.
 
 ### 도식 `diagram`
-`{ kind:'compare'|'flow'|'layers'|'cycle', caption, rows?, nodes }`. `rows`는 compare의 행 이름(예 `['비유','실제']`). `nodes`는 하나 이상 `{ icon, label, note?, row?, col, emphasis? }` — `icon`은 Phosphor 아이콘 이름(예 `'chef-hat'`, duotone으로 그림), `row`·`col`은 0부터. 그림은 [design/README.md](design/README.md) IMAGES 절.
+`{ kind:'compare'|'flow'|'layers'|'cycle', caption, rows?, nodes }`. `rows`는 compare의 행 이름(예 `['비유','실제']`). `nodes`는 하나 이상 `{ icon, label, note?, row?, col, emphasis?, detail? }` — `icon`은 Phosphor 아이콘 이름(예 `'chef-hat'`, duotone으로 그림), `row`·`col`은 0부터. 그림은 [design/README.md](design/README.md) IMAGES 절.
+
+- `detail`(선택, 2026-12-07 추가): 칸을 누르면 펼쳐지는 자세한 설명. 1~2문장 해요체, 공백 포함 120자 이하(`DIAGRAM_DETAIL_MAX`). 없으면 지금처럼 누를 수 없는 칸이다. 검사(`checkDiagram`): 비어 있지 않은 문자열, 120자 이하, 같은 도식 안에서 `detail`이 있는 칸끼리 `label`이 달라야 한다(누르는 칸 이름이 겹치지 않게). 아이콘 도식(compare·flow·layers·cycle)에만 쓸 수 있고 `screen` 도식 `areas`에 넣으면 '모르는 필드' 오류. 학습자용 글이라 말투 검사(`tests/tone.test.mjs`)·분량·금지 표현 검사(`lessonStyleProblems`) 대상이다(`tests/diagram-detail.test.mjs`).
 
 #### 안내 도식 `kind: 'screen'` (2026-12-06 추가)
 실제 화면 캡처는 쓰지 않는다(화면이 자주 바뀌고 CI에서 찍을 수 없음). 사진·생성 이미지·로고·브랜드 그림도 쓰지 않는다. 대신 **화면 구조를 단순화한 가짜 화면 틀**로 'GitHub 저장소 화면은 어떻게 나뉘나', 'VS Code 화면은 어떻게 나뉘나'를 보여 준다. 타입 `ScreenDiagram`, 검사 `checkScreenDiagram`(`lib/curriculum.ts`), 배치 `screenLayout`(`lib/diagram-layout.ts`), 그리기 `components/Diagram.tsx` `Screen`.

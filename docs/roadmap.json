@@ -151,14 +151,14 @@
     {
       "id": "5",
       "title": "배포·첫 사용자",
-      "status": "doing",
-      "note": "AI: 배포·DB 설정 문서(docs/DEPLOY.md) · 나: Vercel 연결, Neon 연결(Marketplace), 친구에게 써 보게 하고 피드백 전달"
+      "status": "done",
+      "note": "AI: 배포·DB 설정 문서(docs/DEPLOY.md) · 나: Vercel 연결, Neon 연결(Marketplace), 친구에게 써 보게 하고 피드백 전달 — AI 몫(docs/DEPLOY.md·공개 전 눈 확인 목록) 완료. Vercel·Neon 연결·검증 환경 확인·첫 사용자 피드백은 사람 몫으로 남아 PM_HANDOFF 다음 할 일 0에서 이어 감(2026-12-07)"
     },
     {
       "id": "6",
       "title": "4~10모듈 확장",
-      "status": "todo",
-      "note": "AI: 나머지 모듈·눌러 보는 다이어그램 · 나: 내용 검토"
+      "status": "doing",
+      "note": "AI: 나머지 모듈·눌러 보는 다이어그램 · 나: 내용 검토 — 1~10장 형식 3 레슨·인터랙티브 블록 3종(#261) 반영, 눌러 보는 도식 진행 중"
     },
     {
       "id": "7",
