@@ -9,6 +9,8 @@ import {
   screenLayout,
   trackTemplate,
 } from '../lib/diagram-layout';
+import { DiagramCell, DiagramExplore } from './DiagramExplore';
+import { detailItems } from './DiagramExploreView';
 import { Icon } from './Icon';
 
 // 레슨 도식(아이콘 설명 장표). 서버 컴포넌트, JS 없음.
@@ -17,6 +19,9 @@ import { Icon } from './Icon';
 // compare·flow만 전용 배치가 있고, layers·cycle은 캡션 + 노드 목록으로 단순 나열해요.
 // screen(안내 도식)은 아이콘 없이 가짜 화면 틀(위쪽 바 + 회색 칸 + 굵은 이름표 + 번호)과 그 아래 번호 설명 목록이에요.
 // 화면 틀은 그림이라 aria-hidden이고, 뜻은 아래 <ol> 목록(이름표 + 설명)으로 전해요.
+// 아이콘 도식 칸에 detail이 있으면 그 칸만 DiagramCell(클라이언트)로 감싸고, 도식 전체를 DiagramExplore(클라이언트)로 감싸요.
+//   칸 그림(아이콘 포함)은 여기서 그려 children으로 넘기고, 클라이언트에는 label·detail 글만 넘어가요.
+//   detail이 하나도 없는 도식·screen 도식은 예전 그대로 서버에서만 그려요(tests/fixtures/diagram-baseline.json과 같은 HTML).
 
 type Props = {
   diagram: AnyDiagram;
@@ -34,15 +39,22 @@ function Tile({ icon, soft }: { icon: string; soft?: boolean }) {
   );
 }
 
-function Cell({ node, soft }: { node: DiagramNode; soft?: boolean }) {
-  return (
-    <div className="dg-cell">
+function Cell({ node, soft, nodes }: { node: DiagramNode; soft?: boolean; nodes: DiagramNode[] }) {
+  const inner = (
+    <>
       <Tile icon={node.icon} soft={soft} />
       <span className="dg-txt">
         <b>{node.label}</b>
         {node.note ? <small>{node.note}</small> : null}
       </span>
-    </div>
+    </>
+  );
+  if (!node.detail) return <div className="dg-cell">{inner}</div>;
+  // 누를 수 있는 칸: 브라우저에서 <button> 안에 들어가니 span으로(버튼 안에는 글 요소만)
+  return (
+    <DiagramCell index={nodes.indexOf(node)}>
+      <span className="dg-cell">{inner}</span>
+    </DiagramCell>
   );
 }
 
@@ -100,7 +112,7 @@ function Compare({ diagram }: { diagram: DiagramData }) {
             {col.cells.map((node, r) => (
               <div key={r} className="dg-slot" style={{ '--dg-at': String(r * 2 + 1) } as Vars}>
                 {hasLabels ? <span className="dg-sr">{rowLabels[r]}: </span> : null}
-                {node ? <Cell node={node} soft={r === softRow} /> : null}
+                {node ? <Cell node={node} soft={r === softRow} nodes={diagram.nodes} /> : null}
               </div>
             ))}
             {col.cells.slice(1).map((_, i) => (
@@ -125,7 +137,7 @@ function Flow({ diagram }: { diagram: DiagramData }) {
           <li key={i} className="dg-step">
             {i > 0 ? <Arrow /> : null}
             <div className={node.emphasis ? 'dg-col em' : 'dg-col'}>
-              <Cell node={node} />
+              <Cell node={node} nodes={diagram.nodes} />
             </div>
           </li>
         ))}
@@ -173,7 +185,7 @@ function List({ diagram }: { diagram: DiagramData }) {
       <ul>
         {listNodes(diagram).map((node, i) => (
           <li key={i} className={node.emphasis ? 'em' : undefined}>
-            <Cell node={node} />
+            <Cell node={node} nodes={diagram.nodes} />
           </li>
         ))}
       </ul>
@@ -184,7 +196,10 @@ function List({ diagram }: { diagram: DiagramData }) {
 function Body({ diagram }: { diagram: AnyDiagram }) {
   if (diagram.kind === 'screen') return <Screen diagram={diagram} />;
   const mode = diagramMode(diagram.kind);
-  return mode === 'compare' ? <Compare diagram={diagram} /> : mode === 'flow' ? <Flow diagram={diagram} /> : <List diagram={diagram} />;
+  const body =
+    mode === 'compare' ? <Compare diagram={diagram} /> : mode === 'flow' ? <Flow diagram={diagram} /> : <List diagram={diagram} />;
+  const items = detailItems(diagram);
+  return items.length ? <DiagramExplore items={items}>{body}</DiagramExplore> : body;
 }
 
 export function Diagram({ diagram, lessonId }: Props) {
