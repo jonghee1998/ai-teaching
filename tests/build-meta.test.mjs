@@ -66,6 +66,20 @@ test('홈·소개 HTML: 기본 제목·틀 제목, 사이트 설명, 공유 그�
   assert.ok(about.includes(`<title>이 사이트 소개 · ${SITE}</title>`));
 });
 
+test('홈·내 진도 HTML: 장 소개는 promise 한 문장과 "레슨 N개 · 약 M분", 쉼표 주제 목록(summary)은 없어요', { skip }, () => {
+  const curriculum = JSON.parse(readFileSync(new URL('content/curriculum.json', root), 'utf8'));
+  for (const file of ['index.html', 'progress.html']) {
+    const html = unescape(readApp(file));
+    for (const m of curriculum) {
+      assert.ok(html.includes(m.promise), `${file}: ${m.id}장 promise가 있어야 해요`);
+      assert.ok(!html.includes(m.summary.replace(/\*\*/g, '')), `${file}: ${m.id}장 summary 쉼표 목록이 없어야 해요`);
+    }
+    // 화면에 그려진 줄만 세요(HTML 끝의 RSC 데이터에도 같은 글자가 한 번 더 있어요)
+    const metas = html.match(/<p class="mmeta">레슨 \d+개 · 약 \d+분<\/p>/g) ?? [];
+    assert.equal(metas.length, 10, `${file}: 장마다 '레슨 N개 · 약 M분' 한 줄`);
+  }
+});
+
 test('sitemap.xml: 공개 페이지와 모든 레슨, 계정·관리자·API 없음', { skip }, () => {
   const xml = readApp('sitemap.xml.body');
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
@@ -201,5 +215,23 @@ test('토큰 계산기(js-tiktoken o200k_base)는 따로 떨어진 chunk라 어�
     assert.equal(html.includes('class="v3-tk"'), ['2-1', '2-2'].includes(l.id), `${l.id}: tokens 블록`);
     assert.equal(html.includes('class="v3-term"'), ['5-4', '5-6'].includes(l.id), `${l.id}: 연습용 터미널`);
     for (const f of tk) assert.ok(!html.includes(f.replace('static/chunks/', '')), `${l.id}: 토크나이저 chunk`);
+  }
+});
+
+test('홈 HTML: 장 소개는 레슨 제목 목록(쉼표 요약 없음), 장마다 3개 + 나머지 단추(aria-expanded=false)', { skip }, () => {
+  const html = unescape(readApp('index.html'));
+  const modules = JSON.parse(readFileSync(new URL('content/curriculum.json', root), 'utf8'));
+  for (const m of modules) assert.ok(!html.includes(m.summary.replace(/\*\*/g, '')), `${m.id}장 쉼표 요약이 화면에 없어요`);
+  assert.ok(!html.includes('첫 레슨 읽기'));
+  for (const m of modules) {
+    const own = lessons.filter((l) => l.id.startsWith(`${m.id}-`));
+    if (own.length === 0) continue;
+    const list = html.match(new RegExp(`<ol class="ml-list" id="home-lessons-${m.id}">(.*?)</ol>`));
+    assert.ok(list, `${m.id}장 레슨 목록`);
+    assert.equal((list[1].match(/data-lesson="/g) ?? []).length, Math.min(3, own.length), `${m.id}장 처음 3개`);
+    if (own.length > 3) {
+      const btn = `<button type="button" class="ml-more" aria-expanded="false" aria-controls="home-lessons-${m.id}" data-more="${own.length - 3}">`;
+      assert.ok(html.includes(btn), `${m.id}장 '나머지 ${own.length - 3}개 레슨' 단추`);
+    }
   }
 });

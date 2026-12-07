@@ -15,7 +15,30 @@ const REAL_AI_IDS: readonly RealAiId[] = ['chatgpt', 'claude', 'gemini'];
 export type Level = 'beginner0' | 'beginner' | 'intermediate' | 'advanced';
 export const LEVELS: readonly Level[] = ['beginner0', 'beginner', 'intermediate', 'advanced'];
 
-export type Module = { id: number; title: string; summary: string };
+/**
+ * 장 하나. summary는 주제 목록(데이터·문서용, 화면에 안 보여요),
+ * promise는 '이 장을 마치면 할 수 있는 것' 해요체 한 문장(홈·내 진도 장 소개).
+ */
+export type Module = { id: number; title: string; summary: string; promise: string };
+
+/** promise 한 문장 규칙: 쉼표 수 상한, 길이 범위(40자 안팎) */
+export const PROMISE_LIMITS = { commas: 2, chars: [20, 60] } as const;
+
+/** 장 소개 한 문장(promise) 검사: 해요체 한 문장, 쉼표 2개 이하, 굵게 표시 없음 */
+export function promiseErrors(s: unknown): string[] {
+  if (!isFilled(s)) return ['promise가 비어 있습니다'];
+  const errs: string[] = [];
+  const t = s.trim();
+  const commas = (t.match(/[,，]/g) ?? []).length;
+  if (commas > PROMISE_LIMITS.commas) errs.push(`promise 쉼표는 ${PROMISE_LIMITS.commas}개 이하여야 합니다(지금 ${commas}개)`);
+  if (t.length < PROMISE_LIMITS.chars[0] || t.length > PROMISE_LIMITS.chars[1])
+    errs.push(`promise는 ${PROMISE_LIMITS.chars[0]}~${PROMISE_LIMITS.chars[1]}자여야 합니다(지금 ${t.length}자)`);
+  if (!/요\.$/.test(t)) errs.push('promise는 해요체로 끝나야 합니다(…요.)');
+  if (/니다|습니까/.test(t)) errs.push("promise에 '합니다'체를 쓰지 않습니다");
+  if (/[.!?](\s|$)/.test(t.slice(0, -1))) errs.push('promise는 한 문장이어야 합니다');
+  if (t.includes('**')) errs.push('promise에 굵게 표시(**)를 쓰지 않습니다');
+  return errs;
+}
 
 /** 아이콘 도식 종류(노드 = Phosphor 아이콘 + 이름) */
 export type IconDiagramKind = 'compare' | 'flow' | 'layers' | 'cycle';
@@ -662,6 +685,7 @@ export function validateCurriculum(x: unknown): string[] {
     }
     if (!isFilled(m.title)) errs.push(`${at}: title이 비어 있습니다`);
     if (!isFilled(m.summary)) errs.push(`${at}: summary가 비어 있습니다`);
+    for (const e of promiseErrors(m.promise)) errs.push(`${at}: ${e}`);
   });
   return errs;
 }
