@@ -29,6 +29,16 @@ test('세 가지 약속: 내 AI·요금제 맞춤, 노베이스 눈높이, 원�
   assert.match(why, /원리/);
 });
 
+test('수준 문장은 실제 동작(본문은 같고 용어 풀이·깊은 설명 칸만 달라짐)대로 말한다', () => {
+  // 형식 3 레슨은 수준마다 본문이 같아요. 다른 건 왕초보 용어 풀이(lib/lesson-view.ts V3_TERM_LEVELS)와
+  // 소제목 levels('조금 더' 칸)뿐이라 '같은 레슨이 그 깊이로 보여요'라는 말은 맞지 않아요.
+  const levelText = ABOUT.points[1].body.join(' ');
+  assert.ok(!levelText.includes('같은 레슨이 그 깊이로 보여요'));
+  assert.match(levelText, /본문은 모두 같/);
+  assert.match(levelText, /용어 풀이/);
+  assert.doesNotMatch(levelText, /\d/);
+});
+
 test('만든 방식(AI 팀 + 사람 확인)과 연락 방법(의견 보내기)', () => {
   const made = ABOUT.made.body.join(' ');
   assert.match(made, /AI/);
