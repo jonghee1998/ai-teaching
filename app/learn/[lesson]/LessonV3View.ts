@@ -12,6 +12,7 @@
 //   walkthrough 따라 하기(준비물 → 단계 → 끝난 모습) · checklist 준비물 목록(체크 상자 모양, 저장 안 함) ·
 //   secret 시크릿 키 넣는 곳·넣으면 안 되는 곳 · askswitch 부탁 바꿔 보기(AskSwitch — 클라이언트, 고르면 보낸 부탁·AI 답 예시가 바뀜) ·
 //   tokens 토큰 쪼개 보기(TokenSplit — 클라이언트, 토크나이저는 이 블록이 나올 때만 동적 import) ·
+//   terminal 연습용 터미널(Terminal — 클라이언트, 브라우저 안 가짜 터미널 + 할 일 목록. 실습 칸 practice.terminal은 practiceExtra) ·
 //   diagram 도식 자리. 도식 자리 블록이 없으면 도식은 블록들 아래에 그려요.
 // 형식 3에는 3줄 요약·알아두기·예시 자료 칸이 없어요.
 // 수준별 차이는 소제목의 levels(그 수준에서만 보임)와 왕초보용 용어 풀이 한 줄(v3Sections)뿐이에요.
@@ -22,13 +23,14 @@
 // - practice: '실습'(PracticeSection — 고른 AI 하나·탭·'지금 ○○ 기준이에요' 한 줄). 레슨에 practice가 없으면 넘기지 않아요.
 // - quiz: '체크'(QuizSection)
 
-import { createElement as h, type ReactNode } from 'react';
+import { createElement as h, Fragment, type ReactNode } from 'react';
 import type { LessonV3, Level, PairSide, ProsCons, SecretBlock, SectionBlock, Walkthrough } from '../../../lib/curriculum.ts';
 import { emphasizeFirst, v3MetaLine, v3Sections } from '../../../lib/lesson-view.ts';
 import { UI_TEXT } from '../../../lib/ui-text.ts';
 import { displayUnverified } from '../../../lib/unverified.ts';
 import { AskSwitch } from './AskSwitch.ts';
 import { TokenSplit } from './TokenSplit.ts';
+import { Terminal } from './Terminal.ts';
 
 const T = UI_TEXT.lessonV3;
 /** 그릴 때만 TODO 표시를 지워요(원본은 그대로). */
@@ -119,6 +121,24 @@ export function walkthroughView(w: Walkthrough, key?: number): ReactNode {
       ),
     ),
     h('p', { className: 'v3-wt-done' }, h('b', null, T.done), ' ', u(w.done)),
+  );
+}
+
+/**
+ * 실습 칸 안 공통 단계 뒤에 둘 것: 연습용 터미널이 있으면 '먼저 여기서 연습해요' + 터미널 → '내 컴퓨터에서 해 보기' + 따라 하기,
+ * 없으면 따라 하기만(제목 없이 — 예전 그대로). 둘 다 없으면 null.
+ */
+export function practiceExtra(practice: LessonV3['practice']): ReactNode {
+  if (!practice) return null;
+  const { terminal, walkthrough } = practice;
+  if (!terminal) return walkthrough ? walkthroughView(walkthrough) : null;
+  return h(
+    Fragment,
+    null,
+    h('h3', { className: 'v3-pr-h' }, T.terminal.tryHere),
+    h(Terminal, { block: terminal }),
+    walkthrough ? h('h3', { className: 'v3-pr-h' }, T.terminal.tryMine) : null,
+    walkthrough ? walkthroughView(walkthrough) : null,
   );
 }
 
@@ -239,6 +259,8 @@ function block(b: SectionBlock, key: number, diagram: ReactNode): ReactNode {
       return h(AskSwitch, { key, block: b });
     case 'tokens':
       return h(TokenSplit, { key, block: b });
+    case 'terminal':
+      return h(Terminal, { key, block: b });
     case 'diagram':
       return diagram ?? null;
     default:

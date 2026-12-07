@@ -54,10 +54,10 @@ test("quiz·mistakes 0개면 '체크'·'자주 하는 실수' 칸이 없고, '�
   assert.ok(!html.includes('v3-stuck'), '실수 칸이 있으면 이해 안 돼요 줄은 그 안');
 });
 
-test('LessonBody: 체크가 없으면 QuizSection을 넘기지 않고, 실습 따라 하기는 실습 칸 안(extra)에 넘긴다', () => {
+test('LessonBody: 체크가 없으면 QuizSection을 넘기지 않고, 실습 따라 하기(·연습용 터미널)는 실습 칸 안(extra)에 넘긴다', () => {
   const body = read('app/learn/[lesson]/LessonBody.tsx');
   assert.match(body, /lesson\.quiz\.length > 0 \? \(\s*<QuizSection /);
-  assert.match(body, /extra=\{lesson\.practice\.walkthrough \? walkthroughView\(lesson\.practice\.walkthrough\) : null\}/);
+  assert.match(body, /extra=\{practiceExtra\(lesson\.practice\)\}/);
 });
 
 test('소제목이 1개 이하면 목차를 그리지 않고, 2개 이상이면 그린다', () => {
