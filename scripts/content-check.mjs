@@ -2,6 +2,7 @@
 // 전 레슨(content/lessons/**/*.json)을 읽어 다음을 표로 만들고 docs/CONTENT_REVIEW.md의 표시 사이에 써요.
 //   1) 'TODO(확인 필요)'가 남은 자리(레슨·필드 경로·앞뒤 글)
 //   2) 오래된 updates(마지막 기록이 없거나 기준 일수보다 오래됨)
+//   1-1) 레슨 밖 파일(content/providers.json·content/glossary.json)의 'TODO(확인 필요)' 자리 — 없으면 건너뜀, JSON이 깨지면 실패
 //   3) 레슨별 피드백 수 — DATABASE_URL이 있을 때만 DB에서 셈(없거나 연결 실패면 건너뜀)
 // DB는 읽기만(SELECT) 하고, 연결 문자열·오류 내용(주소가 들어 있을 수 있음)은 출력하지 않아요.
 //
@@ -77,6 +78,29 @@ export function findTodos(value, field = '') {
   return out;
 }
 
+/** 레슨 밖에서 'TODO(확인 필요)'를 훑을 파일(저장소 루트 기준). */
+export const EXTRA_FILES = ['content/providers.json', 'content/glossary.json'];
+
+/**
+ * 레슨 밖 파일(요금제·용어사전)을 읽어 [{ file, todos }]로 돌려줘요. 없는 파일은 건너뛰어요.
+ * JSON이 깨졌으면 그 파일 이름을 담은 오류를 던져요(CLI는 실패 코드로 끝나요).
+ */
+export function loadExtraContent(root, files = EXTRA_FILES) {
+  const out = [];
+  for (const rel of files) {
+    const p = path.join(root, rel);
+    if (!fs.existsSync(p)) continue;
+    let data;
+    try {
+      data = JSON.parse(fs.readFileSync(p, 'utf8'));
+    } catch (err) {
+      throw new Error(`${rel}: JSON을 읽을 수 없어요 (${err?.name ?? 'Error'})`);
+    }
+    out.push({ file: rel, todos: findTodos(data) });
+  }
+  return out;
+}
+
 /** 레슨의 마지막 updates 날짜와 지난 일수, 오래됨 여부. */
 export function updatesStatus(lesson, today, staleDays) {
   const dates = (Array.isArray(lesson.updates) ? lesson.updates : [])
@@ -122,7 +146,9 @@ export async function feedbackCounts({ useDb = true, env = process.env } = {}) {
 const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 
 /** 점검 결과 마크다운(표시 사이에 들어갈 부분). */
-export function buildReport({ lessons, today, staleDays, feedback }) {
+export function buildReport({ lessons, today, staleDays, feedback, extras = [] }) {
+  const extraList = Array.isArray(extras) ? extras : [];
+  const extraTodos = extraList.reduce((n, x) => n + x.todos.length, 0);
   const rows = lessons.map(({ file, data }) => ({
     id: String(data.id),
     title: String(data.title ?? ''),
@@ -152,6 +178,9 @@ export function buildReport({ lessons, today, staleDays, feedback }) {
   L.push('| --- | --- |');
   L.push(`| 레슨 수 | ${rows.length} |`);
   L.push(`| ${cell(TOKEN)} 자리 | ${totalTodos} (레슨 ${rows.filter((r) => r.todos.length).length}개) |`);
+  if (extraList.length) {
+    L.push(`| 레슨 밖 파일의 ${cell(TOKEN)} 자리 | ${extraTodos} (파일 ${extraList.filter((x) => x.todos.length).length}개 / 훑은 파일 ${extraList.length}개) |`);
+  }
   L.push(`| 오래된 updates(없음 또는 ${staleDays}일 넘음) | ${staleCount} |`);
   L.push(`| 피드백 수 | ${feedback.status} |`);
   L.push('');
@@ -168,7 +197,7 @@ export function buildReport({ lessons, today, staleDays, feedback }) {
   L.push(`### ${cell(TOKEN)} 목록`);
   L.push('');
   if (totalTodos === 0) {
-    L.push('남은 항목이 없어요.');
+    L.push(extraList.length ? '레슨에는 남은 항목이 없어요.' : '남은 항목이 없어요.');
   } else {
     for (const r of rows.filter((x) => x.todos.length)) {
       L.push(`<details><summary>${cell(r.id)} ${cell(r.title)} — ${r.todos.length}개 (<code>${r.file}</code>)</summary>`);
@@ -176,6 +205,21 @@ export function buildReport({ lessons, today, staleDays, feedback }) {
       L.push('| 필드 | 앞뒤 글 |');
       L.push('| --- | --- |');
       for (const t of r.todos) L.push(`| \`${cell(t.field)}\` | ${cell(t.snippet)} |`);
+      L.push('');
+      L.push('</details>');
+      L.push('');
+    }
+  }
+  if (extraTodos > 0) {
+    L.push('');
+    L.push('레슨 밖 파일:');
+    L.push('');
+    for (const x of extraList.filter((e) => e.todos.length)) {
+      L.push(`<details><summary><code>${x.file}</code> — ${x.todos.length}개</summary>`);
+      L.push('');
+      L.push('| 필드 | 앞뒤 글 |');
+      L.push('| --- | --- |');
+      for (const t of x.todos) L.push(`| \`${cell(t.field)}\` | ${cell(t.snippet)} |`);
       L.push('');
       L.push('</details>');
       L.push('');
@@ -231,8 +275,9 @@ export async function run(argv = [], env = process.env) {
   const today = opts.today ?? kstToday();
   const out = opts.out ?? path.join(opts.root, 'docs', 'CONTENT_REVIEW.md');
   const lessons = loadLessons(opts.root);
+  const extras = loadExtraContent(opts.root);
   const feedback = await feedbackCounts({ useDb: opts.useDb, env });
-  const report = buildReport({ lessons, today, staleDays: opts.staleDays, feedback });
+  const report = buildReport({ lessons, today, staleDays: opts.staleDays, feedback, extras });
   const existing = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : null;
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, mergeIntoDoc(existing, report));
