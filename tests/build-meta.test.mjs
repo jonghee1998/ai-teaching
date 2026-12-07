@@ -123,11 +123,16 @@ test("위쪽 바 HTML: '내 AI' 라벨·미선택 알약·'바꾸기'(데스크�
   assert.match(lesson, /aria-haspopup="dialog"[^>]*data-ai-sheet-entry="practice">고르기<\/button>/);
 });
 
-test("칸 이름은 '실습': 레슨·홈·소개·진도·시작 HTML에 '해 보기'가 없고, 실습이 있는 레슨은 칸 제목이 '실습'", { skip }, () => {
+test("칸 이름은 '실습': 레슨·홈·소개·진도·시작 HTML에 '해 보기'가 없고(연습용 터미널 뒤 따라 하기 제목 '내 컴퓨터에서 해 보기'만 예외), 실습이 있는 레슨은 칸 제목이 '실습'", { skip }, () => {
   const pages = ['index.html', 'about.html', 'progress.html', 'start.html', ...lessons.map((l) => `learn/${l.id}.html`)];
+  // 실습 칸 안 소제목(연습용 터미널이 있을 때만 — 5-4·5-6). 칸 이름이 아니라 '실제 내 컴퓨터에서'를 가리키는 말이에요.
+  // 정적 HTML 본문(h3)과 그 아래 RSC 데이터에 같은 글이 한 번씩 들어 있어요.
+  const tryMine = '내 컴퓨터에서 해 보기';
   for (const p of pages) {
-    const html = unescape(readApp(p));
+    const raw = unescape(readApp(p));
+    const html = raw.split(tryMine).join('');
     assert.doesNotMatch(html, /해 ?보기/, `${p}에 '해 보기'가 남아 있어요`);
+    assert.equal(raw.includes(`<h3 class="v3-pr-h">${tryMine}</h3>`), ['learn/5-4.html', 'learn/5-6.html'].includes(p), `${p}: '내 컴퓨터에서 해 보기'는 터미널이 있는 실습에만`);
   }
   const withPractice = lessons.filter((l) => l.practice);
   assert.ok(withPractice.length > 0);
@@ -186,6 +191,31 @@ test('용어(/glossary)·내 진도(/progress)는 정적 HTML로 만들어져요
   assert.match(p, /href="\/login\?next=%2Fprogress"/);
   assert.match(p, /aria-current="page"[^>]*href="\/progress"|href="\/progress"[^>]*aria-current="page"/);
   assert.match(p, /data-home-action="start"/, '정적 HTML은 시작하기(브라우저가 저장값을 읽은 뒤 이어서 하기로 바뀌어요)');
+});
+
+test('토큰 계산기(js-tiktoken o200k_base)는 따로 떨어진 chunk라 어느 페이지 첫 묶음에도 없고, 토큰 레슨(2-1·2-2) HTML에만 tokens 블록이 있어요', { skip }, () => {
+  // 토크나이저 코드·순위 표가 든 chunk 찾기(TokenSplit.ts의 동적 import로만 생겨요)
+  const files = [];
+  const walk = (u, rel) => {
+    for (const f of readdirSync(u, { withFileTypes: true })) {
+      if (f.isDirectory()) walk(new URL(`${f.name}/`, u), `${rel}${f.name}/`);
+      else if (f.name.endsWith('.js')) files.push(`${rel}${f.name}`);
+    }
+  };
+  walk(new URL('.next/static/chunks/', root), 'static/chunks/');
+  const tk = files.filter((f) => /pat_str|bpe_ranks/.test(readFileSync(new URL(`.next/${f}`, root), 'utf8')));
+  assert.ok(tk.length >= 1, '토크나이저 chunk가 있어요');
+  // 페이지마다 처음 불러오는 묶음(app-build-manifest)에는 없어요 — 레슨 페이지에서도 블록이 나온 뒤에야 불러요
+  const manifest = JSON.parse(readFileSync(new URL('.next/app-build-manifest.json', root), 'utf8'));
+  for (const [page, list] of Object.entries(manifest.pages))
+    for (const f of tk) assert.ok(!list.includes(f), `${page}: 첫 묶음에 ${f}가 들어가면 안 돼요`);
+  // 정적 HTML: tokens 블록은 2-1·2-2에만, 다른 레슨에는 없어요. 어느 HTML도 토크나이저 chunk를 바로 부르지 않아요
+  for (const l of lessons) {
+    const html = readApp(`learn/${l.id}.html`);
+    assert.equal(html.includes('class="v3-tk"'), ['2-1', '2-2'].includes(l.id), `${l.id}: tokens 블록`);
+    assert.equal(html.includes('class="v3-term"'), ['5-4', '5-6'].includes(l.id), `${l.id}: 연습용 터미널`);
+    for (const f of tk) assert.ok(!html.includes(f.replace('static/chunks/', '')), `${l.id}: 토크나이저 chunk`);
+  }
 });
 
 test('홈 HTML: 장 소개는 레슨 제목 목록(쉼표 요약 없음), 장마다 3개 + 나머지 단추(aria-expanded=false)', { skip }, () => {

@@ -80,7 +80,14 @@ test('10-1: 아이디어 예시 6~8개 표, 고르는 기준 점검 목록(화�
 
 test('10-2: 나쁜 요청/좋은 요청 비교, 첫 요청 다섯 칸과 원문 예시, 화면 하나씩 순서, 고쳐 달라는 문장, 오류 그대로 붙이기', () => {
   const l = lessonOf('10-2');
-  assert.deepEqual(l.lead_compare.rows.map((r) => [r.label, r.tone]), [['나쁜 요청', 'plain'], ['좋은 요청', 'good']]);
+  // 나쁜/좋은 요청은 부탁 바꿔 보기(askswitch)로: 고르면 보낸 요청과 에이전트 답 예시가 바뀌어요
+  assert.equal(l.lead_compare, undefined);
+  const sw = blocksOf(l, 'askswitch')[0];
+  assert.ok(sw && l.sections[0].paragraphs.includes(sw), '첫 소제목에 부탁 바꿔 보기');
+  assert.deepEqual(sw.options.map((o) => o.label), ['나쁜 요청', '좋은 요청']);
+  assert.match(sw.options[0].answer, /로그인/, '나쁜 요청 답: 말하지 않은 기능을 짐작으로 넣음');
+  assert.match(sw.options[1].answer, /넣지 않았어요/, '좋은 요청 답: 하지 말 것을 지킴');
+  assert.match(render(l, 'beginner'), /class="v3-sw"/);
   const five = ['만들 것', '화면', '저장할 것', '쓰는 서비스', '하지 말 것'];
   assert.deepEqual(blocksOf(l, 'list')[0].items.map((it) => it.head), five);
   // 원문 예시: 다섯 칸이 실습 프롬프트에 그대로 있어요(복사해 쓰는 원문)

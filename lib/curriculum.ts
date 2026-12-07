@@ -1,6 +1,9 @@
 // 커리큘럼·레슨 파일 형식과 검사기. 순수 TypeScript(외부 의존성·파일 읽기 없음).
 // 형식 설명: docs/LESSON_FORMAT.md
 
+import { checkTaskKeys, validFilePath, type TerminalBlock } from './terminal.ts';
+export type { TerminalBlock } from './terminal.ts';
+
 export type AiId = 'chatgpt' | 'claude' | 'gemini' | 'none';
 export const AI_IDS: readonly AiId[] = ['chatgpt', 'claude', 'gemini', 'none'];
 
@@ -237,12 +240,39 @@ export const CHECKLIST_ITEMS = [2, 10] as const;
 export type SecretBlock = { name: string; where: string[]; never: string[] };
 export const SECRET_ITEMS = [1, 5] as const;
 
+/** 부탁 바꿔 보기(askswitch) 선택지 하나: 세그먼트 버튼 이름 · 보낸 부탁 · AI 답 예시(미리 쓴 고정 글) · 작은 회색 설명(선택) */
+export type AskSwitchOption = { label: string; prompt: string; answer: string; note?: string };
+/** 부탁 바꿔 보기: 위 세그먼트 버튼으로 부탁을 고르면 아래 '보낸 부탁'·'AI 답 예시'가 바뀌어요. 브라우저 안에서만 동작해요. */
+export type AskSwitchBlock = { title?: string; options: AskSwitchOption[] };
+/** 부탁 바꿔 보기 선택지 수 범위 */
+export const ASKSWITCH_OPTIONS = [2, 3] as const;
+
+/**
+ * 토큰 쪼개 보기(tokens): 입력 칸(처음 글 = sample)의 글을 토큰 조각으로 나눠 보여 줘요.
+ * windowSize가 있으면 '그 크기의 컨텍스트 창이 몇 % 찼는지' 막대를 함께 그려요(설명용 작은 값).
+ * 토크나이저(js-tiktoken o200k_base)는 이 블록이 화면에 나올 때만 브라우저에서 불러와요. 바깥 요청·저장 없음.
+ */
+export type TokensBlock = { sample: string; windowSize?: number };
+/** 토큰 쪼개 보기 처음 글(sample)·입력 칸 글자 수 상한 */
+export const TOKENS_SAMPLE_MAX = 300;
+export const TOKENS_INPUT_MAX = 1000;
+/** 토큰 쪼개 보기 설명용 창 크기(windowSize) 범위 — 정수 */
+export const TOKENS_WINDOW = [100, 10000] as const;
+
+/** 연습용 터미널(terminal): 파일 수·할 일 수·파일 내용 글자 수 상한. 모양·명령은 lib/terminal.ts */
+export const TERMINAL_FILES_MAX = 20;
+export const TERMINAL_TASKS = [1, 5] as const;
+export const TERMINAL_FILE_MAX = 2000;
+
 /**
  * 형식 3 소제목 본문 블록. 문자열은 문단(p)으로 읽어요.
  * - p: 문단 · list: 점 목록 · steps: 번호 단계 · table: 머리행 + 2~5열 · callout: 강조 한 줄(기억할 것·주의)
  * - pair: 두 칸 비교(왼쪽 = 빼는 쪽, 오른쪽 = 남기는 쪽) · flow: 단계 이름 2~5개를 화살표로 잇는 흐름
  * - proscons: 두 칸 '좋은 점·조심할 점' + 아래 한 줄 표(cost) · walkthrough: 따라 하기(준비물 → 단계 → 끝난 모습)
  * - checklist: 준비물·가입할 곳 목록(체크 상자 모양, 저장 안 함) · secret: 시크릿 키를 넣는 곳·넣으면 안 되는 곳
+ * - askswitch: 부탁 바꿔 보기(세그먼트 버튼으로 부탁을 고르면 보낸 부탁·AI 답 예시가 바뀜. answer는 짧은 목록·**굵게**만)
+ * - tokens: 토큰 쪼개 보기(입력 칸의 글을 토큰 조각·개수로 보여 주고, windowSize가 있으면 컨텍스트 창 막대)
+ * - terminal: 연습용 터미널(브라우저 안 가짜 터미널 + 할 일 목록. 실제 명령 실행 없음). 실습 칸(practice.terminal)에도 둘 수 있어요
  * - diagram: 이 소제목 diagram을 그릴 자리(없으면 블록들 아래에 그려요)
  * 문단(문자열·p)은 화면에서 첫 문장이 굵게 보여요. 글 안에 **굵게** 표시가 있으면 그 표시를 따라요.
  */
@@ -259,6 +289,9 @@ export type SectionBlock =
   | ({ type: 'walkthrough' } & Walkthrough)
   | { type: 'checklist'; title: string; items: ChecklistItem[] }
   | ({ type: 'secret' } & SecretBlock)
+  | ({ type: 'askswitch' } & AskSwitchBlock)
+  | ({ type: 'tokens' } & TokensBlock)
+  | ({ type: 'terminal' } & TerminalBlock)
   | { type: 'diagram' };
 
 export const SECTION_BLOCK_TYPES = [
@@ -273,6 +306,9 @@ export const SECTION_BLOCK_TYPES = [
   'walkthrough',
   'checklist',
   'secret',
+  'askswitch',
+  'tokens',
+  'terminal',
   'diagram',
 ] as const;
 export type SectionBlockType = (typeof SECTION_BLOCK_TYPES)[number];
@@ -307,9 +343,20 @@ export function blockTexts(b: SectionBlock): string[] {
       return [b.title, ...b.items.flatMap((it) => [it.text, ...(it.note ? [it.note] : [])])];
     case 'secret':
       return [b.name, ...b.where, ...b.never];
+    case 'askswitch':
+      return [...(b.title ? [b.title] : []), ...b.options.flatMap((o) => [o.label, o.prompt, o.answer, ...(o.note ? [o.note] : [])])];
+    case 'tokens':
+      return [b.sample];
+    case 'terminal':
+      return terminalTexts(b);
     default:
       return [];
   }
+}
+
+/** 연습용 터미널의 학습자용 글자(소개·할 일). 파일 내용·출력은 코드라 빼요. */
+export function terminalTexts(t: TerminalBlock): string[] {
+  return [...(t.intro ? [t.intro] : []), ...t.tasks.map((k) => k.text)];
 }
 
 /** 따라 하기에 든 학습자용 글자(목표·준비물·단계·끝난 모습) */
@@ -358,6 +405,9 @@ function checkBlock(b: unknown, p: string, errs: string[]): void {
     walkthrough: ['goal', 'need', 'steps', 'done'],
     checklist: ['title', 'items'],
     secret: ['name', 'where', 'never'],
+    askswitch: ['title', 'options'],
+    tokens: ['sample', 'windowSize'],
+    terminal: ['intro', 'files', 'tasks', 'prompt'],
     diagram: [],
   };
   for (const key of Object.keys(b))
@@ -457,12 +507,78 @@ function checkBlock(b: unknown, p: string, errs: string[]): void {
           errs.push(`${p}.${side}(${side === 'where' ? '넣는 곳' : '넣으면 안 되는 곳'})는 비어 있지 않은 글자 ${SECRET_ITEMS[0]}~${SECRET_ITEMS[1]}개여야 합니다`);
       }
       break;
+    case 'askswitch':
+      if (b.title !== undefined && !isFilled(b.title)) errs.push(`${p}.title(제목)은 쓰려면 비어 있지 않은 글자여야 합니다`);
+      if (!Array.isArray(b.options) || !inRange(b.options.length, ASKSWITCH_OPTIONS))
+        errs.push(`${p}.options(고를 부탁)는 ${ASKSWITCH_OPTIONS[0]}~${ASKSWITCH_OPTIONS[1]}개 배열이어야 합니다`);
+      else {
+        b.options.forEach((o, k) => {
+          if (
+            !isObj(o) ||
+            !isFilled(o.label) ||
+            !isFilled(o.prompt) ||
+            !isFilled(o.answer) ||
+            (o.note !== undefined && !isFilled(o.note)) ||
+            !onlyKeys(o, ['label', 'prompt', 'answer', 'note'])
+          )
+            errs.push(`${p}.options[${k}]는 { label(버튼 이름), prompt(보낸 부탁), answer(AI 답 예시), note?(작은 설명) }이어야 합니다`);
+        });
+        const labels = b.options.map((o) => (isObj(o) ? o.label : undefined));
+        if (new Set(labels).size !== labels.length) errs.push(`${p}.options: 버튼 이름(label)이 겹쳐요`);
+      }
+      break;
+    case 'tokens':
+      if (!isFilled(b.sample) || b.sample.length > TOKENS_SAMPLE_MAX)
+        errs.push(`${p}.sample(처음 글)은 비어 있지 않은 ${TOKENS_SAMPLE_MAX}자 이하 글자여야 합니다`);
+      if (
+        b.windowSize !== undefined &&
+        !(isInt(b.windowSize) && inRange(b.windowSize, TOKENS_WINDOW))
+      )
+        errs.push(`${p}.windowSize(설명용 창 크기)는 ${TOKENS_WINDOW[0]}~${TOKENS_WINDOW[1]} 정수여야 합니다`);
+      break;
+    case 'terminal':
+      checkTerminal(b, p, errs);
+      break;
     default:
       break;
   }
 }
 
 const onlyKeys = (o: Obj, keys: readonly string[]) => Object.keys(o).every((k) => keys.includes(k));
+
+/** 연습용 터미널(본문 블록·practice.terminal 공통): intro?·files·tasks·prompt? */
+function checkTerminal(t: Obj, p: string, errs: string[]): void {
+  if (t.intro !== undefined && !isFilled(t.intro)) errs.push(`${p}.intro(소개)는 비어 있지 않은 글자여야 합니다`);
+  if (t.prompt !== undefined && !(isFilled(t.prompt) && t.prompt.length <= 4 && !/\s/.test(t.prompt)))
+    errs.push(`${p}.prompt(입력 줄 앞 기호)는 빈칸 없는 4자 이하 글자여야 합니다`);
+  if (!isObj(t.files)) errs.push(`${p}.files는 { 경로: 내용 } 객체여야 합니다`);
+  else {
+    const entries = Object.entries(t.files);
+    if (entries.length > TERMINAL_FILES_MAX) errs.push(`${p}.files는 ${TERMINAL_FILES_MAX}개까지예요`);
+    for (const [path, v] of entries) {
+      if (!validFilePath(path)) errs.push(`${p}.files['${path}']: 경로는 처음 위치 기준 상대 경로여야 해요(/·~·.·..·빈칸 없이, /로 끝나면 빈 폴더)`);
+      const okFile =
+        path.endsWith('/')
+          ? v === ''
+          : (isStr(v) && v.length <= TERMINAL_FILE_MAX) ||
+            (isObj(v) &&
+              onlyKeys(v, ['content', 'output']) &&
+              (v.content === undefined || (isStr(v.content) && v.content.length <= TERMINAL_FILE_MAX)) &&
+              (v.output === undefined || (isStr(v.output) && v.output.length <= TERMINAL_FILE_MAX)));
+      if (!okFile)
+        errs.push(`${p}.files['${path}']: 파일은 내용 글자이거나 { content?, output? }(${TERMINAL_FILE_MAX}자 이하), 폴더(/로 끝남)는 빈 글자여야 합니다`);
+    }
+  }
+  if (!Array.isArray(t.tasks) || !inRange(t.tasks.length, TERMINAL_TASKS))
+    errs.push(`${p}.tasks(할 일)는 ${TERMINAL_TASKS[0]}~${TERMINAL_TASKS[1]}개 배열이어야 합니다`);
+  else
+    t.tasks.forEach((k, i) => {
+      const at = `${p}.tasks[${i}]`;
+      if (!isObj(k) || !isFilled(k.text) || !onlyKeys(k, ['text', 'check']) || !isObj(k.check))
+        return void errs.push(`${at}는 { text(할 일), check(조건) }이어야 합니다`);
+      for (const e of checkTaskKeys(k.check)) errs.push(`${at}.check: ${e}`);
+    });
+}
 
 /** 따라 하기(본문 블록·practice.walkthrough 공통): goal·need·steps·done */
 function checkWalkthrough(w: Obj, p: string, errs: string[]): void {
@@ -488,8 +604,9 @@ function checkWalkthrough(w: Obj, p: string, errs: string[]): void {
 /**
  * 형식 3 실습: 공통 steps 2~3개·prompt·check, 선택 byAi 차이 블록. 실습 소개·예시 자료·selfCheck는 쓰지 않아요.
  * walkthrough(선택)는 공통 단계 뒤에 그리는 자세한 따라 하기(준비물 → 단계 → 끝난 모습)예요.
+ * terminal(선택)은 따라 하기 앞에 두는 연습용 터미널('먼저 여기서 연습해요')이에요. 그러면 따라 하기는 '내 컴퓨터에서 해 보기' 제목을 달아요.
  */
-export type PracticeV3 = Omit<PracticeV2, 'common' | 'material' | 'selfCheck'> & { walkthrough?: Walkthrough };
+export type PracticeV3 = Omit<PracticeV2, 'common' | 'material' | 'selfCheck'> & { walkthrough?: Walkthrough; terminal?: TerminalBlock };
 
 export type LessonV3 = {
   format: typeof LESSON_FORMAT_V3;
@@ -744,7 +861,15 @@ function checkPracticeV3(pr: unknown, errs: string[]): void {
         if (!['goal', 'need', 'steps', 'done'].includes(key)) errs.push(`${p}.walkthrough.${key}: 모르는 필드예요`);
     }
   }
-  const { walkthrough: _w, ...rest } = pr;
+  if (pr.terminal !== undefined) {
+    if (!isObj(pr.terminal)) errs.push(`${p}.terminal은 { files, tasks } 객체여야 합니다`);
+    else {
+      checkTerminal(pr.terminal, `${p}.terminal`, errs);
+      for (const key of Object.keys(pr.terminal))
+        if (!['intro', 'files', 'tasks', 'prompt'].includes(key)) errs.push(`${p}.terminal.${key}: 모르는 필드예요`);
+    }
+  }
+  const { walkthrough: _w, terminal: _t, ...rest } = pr;
   checkPracticeV2Body(rest, p, false, errs);
 }
 

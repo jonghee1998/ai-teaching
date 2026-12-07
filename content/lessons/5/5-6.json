@@ -100,9 +100,21 @@
   ],
   "practice": {
     "steps": [
-      "아래 프롬프트를 내 AI에게 보내 평균을 구하는 파이썬 코드를 받아요.",
+      "아래 연습용 터미널에서 먼저 실행과 오류를 해 보고, 프롬프트를 내 AI에게 보내 평균을 구하는 파이썬 코드를 받아요.",
       "아래 따라 하기대로 '평균.py'로 저장하고 VS Code 터미널에서 python 평균.py(Mac은 python3 평균.py)로 실행해요. 오류가 나면 친 명령과 오류 문장을 그대로 AI에게 보내요."
     ],
+    "terminal": {
+      "intro": "VS Code 터미널과 비슷하게 만든 연습 칸이에요. 파일 두 개가 미리 들어 있어요. Mac처럼 python3로 쳐도 돼요.",
+      "files": {
+        "hello.py": { "content": "print(\"안녕하세요\")\n", "output": "안녕하세요" },
+        "평균.py": { "content": "scores = [72, 85, 90, 64, 88]\naverage = sum(scores) / len(scores)\nprint(\"평균:\", average)\n", "output": "평균: 79.8" }
+      },
+      "tasks": [
+        { "text": "python hello.py로 실행해 결과 보기", "check": { "cmd": "^python3? hello\\.py$", "ok": true } },
+        { "text": "없는 파일(예: python 없는파일.py)을 실행해 오류 보기", "check": { "cmd": "^python3? \\S+$", "ok": false } },
+        { "text": "python 평균.py로 평균 보기", "check": { "cmd": "^python3? 평균\\.py$", "ok": true } }
+      ]
+    },
     "prompt": "파이썬을 처음 실행해 봐요. 숫자 다섯 개(72, 85, 90, 64, 88)의 평균을 구해 화면에 보여 주는 짧은 파이썬 코드를 줘. 다른 설치 없이 기본 파이썬만으로 돌아가게 해 주고, 각 줄이 무슨 일을 하는지 한 줄씩 설명해 줘.",
     "walkthrough": {
       "goal": "내 컴퓨터에서 파이썬 파일 하나를 실행해 평균 79.8을 화면에 띄워요.",
