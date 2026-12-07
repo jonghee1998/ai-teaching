@@ -15,6 +15,7 @@ import {
   buildReport,
   feedbackCounts,
   findTodos,
+  loadExtraContent,
   loadLessons,
   mergeIntoDoc,
   updatesStatus,
@@ -131,4 +132,67 @@ test('실제 저장소 레슨으로 보고서가 만들어지고 문서에 절�
     assert.ok(doc.includes(s), `문서에 '${s}'`);
   }
   assert.ok(doc.indexOf(START) < doc.indexOf('| 레슨 수 |'), '도구 결과가 표시 안에 들어 있어야 해요');
+});
+
+// 레슨 밖 파일(content/providers.json·content/glossary.json) — 지어낸 가짜 파일로만
+function writeExtras(root, { providers, glossary }) {
+  const put = (rel, text) => {
+    const p = path.join(root, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, text);
+  };
+  if (providers !== undefined) put('content/providers.json', providers);
+  if (glossary !== undefined) put('content/glossary.json', glossary);
+}
+
+test('레슨 밖 파일: TODO 자리가 요약 수와 파일별 칸에 나옴', () => {
+  const root = makeFixture();
+  writeExtras(root, {
+    providers: JSON.stringify({ providers: [{ id: 'fake-ai', plans: [{ id: 'free', note: `한도 ${TOKEN}` }, { id: 'pro', note: `가격 ${TOKEN}` }] }] }),
+    glossary: JSON.stringify({ terms: [{ term: '가짜 용어', short: `뜻 ${TOKEN}` }, { term: '다른 용어', short: '설명' }] }),
+  });
+  const extras = loadExtraContent(root);
+  assert.deepEqual(extras.map((x) => [x.file, x.todos.length]), [['content/providers.json', 2], ['content/glossary.json', 1]]);
+  execFileSync(process.execPath, [SCRIPT, '--root', root, '--today', '2026-12-04', '--no-db'], { env });
+  const doc = fs.readFileSync(path.join(root, 'docs', 'CONTENT_REVIEW.md'), 'utf8');
+  assert.match(doc, /\| TODO\(확인 필요\) 자리 \| 2 \(레슨 1개\) \|/, '레슨 수는 그대로');
+  assert.match(doc, /\| 레슨 밖 파일의 TODO\(확인 필요\) 자리 \| 3 \(파일 2개 \/ 훑은 파일 2개\) \|/);
+  assert.match(doc, /<summary><code>content\/providers.json<\/code> — 2개<\/summary>/);
+  assert.match(doc, /<summary><code>content\/glossary.json<\/code> — 1개<\/summary>/);
+  assert.match(doc, /`providers\[0\]\.plans\[1\]\.note` \| 가격 TODO\(확인 필요\) \|/);
+  assert.match(doc, /`terms\[0\]\.short`/);
+  // 파일별 칸은 레슨 목록 뒤
+  assert.ok(doc.indexOf('content/lessons/1/1-1.json') < doc.indexOf('<code>content/providers.json</code>'));
+});
+
+test('레슨 밖 파일이 없으면 0이고 오류가 아니며, 출력은 예전과 같음', () => {
+  const root = makeFixture();
+  assert.deepEqual(loadExtraContent(root), []);
+  execFileSync(process.execPath, [SCRIPT, '--root', root, '--today', '2026-12-04', '--no-db'], { env });
+  const doc = fs.readFileSync(path.join(root, 'docs', 'CONTENT_REVIEW.md'), 'utf8');
+  assert.ok(!doc.includes('레슨 밖 파일'));
+  const lessons = loadLessons(root);
+  const base = { lessons, today: '2026-12-04', staleDays: 90, feedback: { status: '건너뜀', counts: null } };
+  assert.equal(buildReport({ ...base, extras: [] }), buildReport(base));
+  // 파일은 있지만 자리가 0개면 요약 줄은 0, 파일별 칸은 없음
+  writeExtras(root, { glossary: JSON.stringify({ terms: [{ term: '가짜', short: '설명' }] }) });
+  const report = buildReport({ ...base, extras: loadExtraContent(root) });
+  assert.match(report, /\| 레슨 밖 파일의 TODO\(확인 필요\) 자리 \| 0 \(파일 0개 \/ 훑은 파일 1개\) \|/);
+  assert.ok(!report.includes('<code>content/glossary.json</code>'));
+});
+
+test('레슨 밖 파일의 JSON이 깨졌으면 실패 코드와 파일 이름', () => {
+  const root = makeFixture();
+  writeExtras(root, { providers: '{}', glossary: '{ "terms": [ 깨진' });
+  assert.throws(() => loadExtraContent(root), /content\/glossary\.json/);
+  let failed = null;
+  try {
+    execFileSync(process.execPath, [SCRIPT, '--root', root, '--today', '2026-12-04', '--no-db'], { env, stdio: 'pipe', encoding: 'utf8' });
+  } catch (err) {
+    failed = err;
+  }
+  assert.ok(failed, '실패 코드로 끝나야 해요');
+  assert.notEqual(failed.status, 0);
+  assert.match(failed.stderr, /content\/glossary\.json/);
+  assert.equal(fs.existsSync(path.join(root, 'docs', 'CONTENT_REVIEW.md')), false, '깨지면 결과 파일을 쓰지 않아요');
 });
