@@ -211,6 +211,25 @@ test('없는 아이디와 틀린 비밀번호는 같은 문구(아이디 존재�
   assert.equal(ra.data.error, rc.data.error);
 });
 
+test('로그인 실패 응답은 틀린 비밀번호·없는 아이디·형식 밖 아이디 모두 상태·본문·쿠키가 같다(docs/LOGIN_REVIEW.md ②)', async () => {
+  const u = await newUser();
+  const ghost = uid('tghost');
+  createdIds.add(ghost);
+  const odd = 'zz'; // LOGIN_ID_RE 밖(DB를 묻지 않고 더미 검증)
+  createdIds.add(odd);
+  const rs = [
+    await client().login({ loginId: u.loginId, password: 'wrong-pass-000' }),
+    await client().login({ loginId: ghost, password: 'wrong-pass-000' }),
+    await client().login({ loginId: odd, password: 'wrong-pass-000' }),
+  ];
+  for (const r of rs) {
+    assert.equal(r.status, 401);
+    assert.equal(r.text, rs[0].text, '본문이 글자 그대로 같음');
+    assert.equal(r.cookie, undefined, '세션 쿠키 없음');
+    assert.equal(r.res.headers.get('cache-control'), 'no-store');
+  }
+});
+
 // ---------- 남의 세션 ----------
 test('남의 세션·가짜 세션은 거부되고 자기 계정만 바뀐다', async () => {
   const a = await newUser();
