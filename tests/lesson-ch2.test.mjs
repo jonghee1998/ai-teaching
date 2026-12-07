@@ -1,5 +1,7 @@
 // 2장 레슨(2-1~2-4, AI는 어떻게 동작하나)을 '기초 = 짧게' 구성으로 다시 쓴 결과 검사(docs/CONTENT_GUIDE.md '장 성격별 구성').
-// - 레슨마다 도입 문단 1개, 소제목 1~2개(수준마다 같음), 읽는 시간 3분 이하, 체크 0~1개, 자주 하는 실수 0~2개.
+// - 레슨마다 도입 문단 1개, 소제목 1~3개(수준마다 같음), 읽는 시간 4분 이하, 체크 0~1개, 자주 하는 실수 0~2개.
+// - 2026-12-07 겹침 정리: 2-1은 다음 말 예측(조각)·흔한/드문 내용만, 토큰은 2-2에서 처음 설명(토큰 쪼개 보기도 2-2에만),
+//   2-3은 '왜 생기나요'(환각이 생기는 구조), 2-4는 두 모델이 답을 내는 순서의 구조 비교.
 // - 실습은 직접 해 봐야 감이 오는 2-2(컨텍스트 창 — 새 대화로 옮기기)에만 짧게 있어요.
 // - 비교는 두 칸 비교(pair), 순서는 흐름(flow)·번호 단계(steps)로 보여 줘요.
 import { test } from 'node:test';
@@ -41,14 +43,14 @@ test('2장 네 레슨은 형식 3이고 스키마·분량·금지 표현·구조
   }
 });
 
-test('기초 = 짧게: 도입 1문단, 소제목 1~2개(수준마다 같음), 읽는 시간 3분 이하, 체크 0~1개, 실수 0~2개', () => {
+test('기초 = 짧게: 도입 1문단, 소제목 1~3개(수준마다 같음), 읽는 시간 4분 이하, 체크 0~1개, 실수 0~2개', () => {
   for (const l of CH2) {
     assert.equal(l.why.length, 1, `${l.id}: 도입 문단 하나`);
-    assert.ok(l.sections.length >= 1 && l.sections.length <= 2, `${l.id}: 소제목 ${l.sections.length}개`);
+    assert.ok(l.sections.length >= 1 && l.sections.length <= 3, `${l.id}: 소제목 ${l.sections.length}개`);
     assert.ok(l.sections.every((s) => !s.levels), `${l.id}: 조금 더 소제목 없음`);
     for (const lv of LEVELS) assert.equal(v3Sections(l, lv).length, l.sections.length, `${l.id} ${lv}`);
     const min = v3ReadingMinutes(l);
-    assert.ok(min <= 3, `${l.id}: 읽는 데 ${min}분`);
+    assert.ok(min <= 4, `${l.id}: 읽는 데 ${min}분`);
     assert.match(v3MetaLine(l, '2장'), new RegExp(`읽는 데 ${min}분`));
     assert.ok(l.quiz.length <= 1, `${l.id}: 체크 ${l.quiz.length}개`);
     assert.ok(l.mistakes.length <= 2, `${l.id}: 실수 ${l.mistakes.length}개`);
@@ -68,33 +70,79 @@ test('체크는 흔한 오해를 잡는 2-1(다시 물으면 다른 답)·2-3(�
   }
 });
 
-test('비교·순서는 블록으로: 2-1 흐름+토큰 쪼개 보기+두 칸 비교, 2-2 토큰 쪼개 보기(창 막대)+흐름, 2-3 점 목록+번호 단계, 2-4 두 칸 비교(소제목 하나라 목차 없음)', () => {
+test('비교·순서는 블록으로: 2-1 흐름+두 칸 비교, 2-2 토큰 쪼개 보기(창 막대)+흐름, 2-3 흐름+강조+점 목록+번호 단계, 2-4 구조 비교(두 칸)+점 목록', () => {
   const kinds = (id) => lessonOf(id).sections.flatMap((s) => s.paragraphs.filter((b) => typeof b === 'object').map((b) => b.type));
-  assert.deepEqual(kinds('2-1'), ['flow', 'tokens', 'pair']);
+  assert.deepEqual(kinds('2-1'), ['flow', 'pair']);
   assert.deepEqual(kinds('2-2'), ['tokens', 'callout', 'flow']);
-  assert.deepEqual(kinds('2-3'), ['list', 'steps']);
-  assert.deepEqual(kinds('2-4'), ['pair', 'callout']);
-  assert.deepEqual(blocksOf(lessonOf('2-1'), 'flow')[0].steps, ['내 질문', '토큰으로 나누기', '다음 토큰 고르기', '붙이고 되풀이']);
-  assert.equal(lessonOf('2-4').sections.length, 1);
+  assert.deepEqual(kinds('2-3'), ['flow', 'callout', 'list', 'steps']);
+  assert.deepEqual(kinds('2-4'), ['pair', 'list', 'callout']);
+  assert.deepEqual(blocksOf(lessonOf('2-1'), 'flow')[0].steps, ['내 질문', '다음 조각 고르기', '답에 붙이기', '다시 고르기']);
   for (const l of CH2) assert.ok(l.sections.every((s) => !s.diagram), `${l.id}: 아이콘 도식 없음`);
 });
 
-test('토큰 쪼개 보기: 토큰을 처음 소개하는 2-1과 컨텍스트 창 레슨 2-2 첫 소제목에 있고, 2-2만 설명용 작은 창(windowSize) 막대를 둬요', () => {
+test('역할 나누기: 2-1은 토큰이라는 말 없이 조각으로만 쓰고, 토큰은 2-2에서 처음 설명해요(같은 문단이 두 레슨에 겹치지 않음)', () => {
   const [l1, l2] = [lessonOf('2-1'), lessonOf('2-2')];
-  const [t1] = blocksOf(l1, 'tokens');
+  const body1 = JSON.stringify({ why: l1.why, learn: l1.learn, sections: l1.sections, mistakes: l1.mistakes, quiz: l1.quiz });
+  assert.doesNotMatch(body1, /토큰/, '2-1에는 토큰이라는 말이 없어요');
+  assert.match(body1, /조각/);
+  assert.ok(!l1.terms.includes('token') && l2.terms.includes('token'));
+  assert.match(l2.sections[0].paragraphs[0], /토큰이라고 해요/, '2-2 첫 문단이 토큰을 설명');
+  const paras = (l) => l.sections.flatMap((s) => s.paragraphs.filter((b) => typeof b === 'string'));
+  const p2 = new Set(paras(l2));
+  for (const p of paras(l1)) assert.ok(!p2.has(p), `2-1·2-2 같은 문단: ${p}`);
+});
+
+test('토큰 쪼개 보기는 2장에서 2-2 첫 소제목에만 하나 있고, 설명용 작은 창(windowSize) 막대를 둬요', () => {
+  assert.deepEqual(
+    CH2.map((l) => blocksOf(l, 'tokens').length),
+    [0, 1, 0, 0],
+  );
+  const l2 = lessonOf('2-2');
   const [t2] = blocksOf(l2, 'tokens');
-  assert.ok(l1.sections[0].paragraphs.includes(t1), '2-1 첫 소제목');
   assert.ok(l2.sections[0].paragraphs.includes(t2), '2-2 첫 소제목');
-  assert.equal(t1.windowSize, undefined, '2-1은 조각·개수만');
   assert.equal(t2.windowSize, 2000, '2-2는 설명용 작은 창');
-  for (const id of ['2-3', '2-4']) assert.equal(blocksOf(lessonOf(id), 'tokens').length, 0, id);
   for (const lv of LEVELS) {
     const h1 = renderToStaticMarkup(h(LessonV3View, { lesson: lessonOf('2-1'), level: lv }));
-    const h2 = renderToStaticMarkup(h(LessonV3View, { lesson: lessonOf('2-2'), level: lv }));
-    assert.ok(h1.includes('class="v3-tk"') && !h1.includes('role="meter"'), `2-1 ${lv}`);
+    const h2 = renderToStaticMarkup(h(LessonV3View, { lesson: l2, level: lv }));
+    assert.ok(!h1.includes('class="v3-tk"'), `2-1 ${lv}: 토큰 쪼개 보기 없음`);
     assert.ok(h2.includes('class="v3-tk"') && h2.includes('role="meter"'), `2-2 ${lv}`);
     assert.ok(h2.includes(T3.tokens.real), `2-2 ${lv}: 실제 창은 훨씬 커요`);
   }
+});
+
+test("2-3: 첫 소제목 '왜 생기나요'에 질문 → 그럴듯한 다음 말 → 사실 확인 없이 완성 흐름과 근거를 주면 줄어든다는 강조가 있어요", () => {
+  const l = lessonOf('2-3');
+  assert.deepEqual(
+    l.sections.map((s) => s.title),
+    ['왜 생기나요', '이런 답은 꼭 확인해요', '출처는 직접 열어 봐요'],
+  );
+  const why = l.sections[0];
+  const flow = why.paragraphs.find((b) => b.type === 'flow');
+  assert.deepEqual(flow.steps, ['질문', '그럴듯한 다음 말', '사실 확인 없이 완성']);
+  const text = why.paragraphs.map((b) => (typeof b === 'string' ? b : b.text ?? '')).join(' ');
+  assert.match(text, /다음 말을 이어 쓰/, '① 2-1과 연결');
+  assert.match(text, /모르겠어요/, "② '모른다'보다 그럴듯한 답");
+  assert.match(text, /드물거나 최근/, '③ 잘 틀리는 곳');
+  assert.match(text, /숫자·이름·인용·링크/, '③ 정확해야 하는 것');
+  assert.match(text, /근거를 함께 주면/, '④ 근거를 주면 줄어요');
+  for (const lv of LEVELS) {
+    const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
+    assert.ok(html.includes('왜 생기나요'), `2-3 ${lv}: 소제목`);
+    assert.ok(html.includes('class="v3-toc"'), `2-3 ${lv}: 소제목 셋이라 목차`);
+  }
+});
+
+test('2-4: 빠른 모델과 생각하는 모델이 답을 내는 순서를 두 칸 비교로 보여 주고(질문 → 답 / 질문 → 생각 → 답), 고르는 기준은 목록', () => {
+  const l = lessonOf('2-4');
+  assert.equal(l.sections[0].title, '빠른 모델과 생각하는 모델');
+  const [pair] = l.sections[0].paragraphs.filter((b) => b.type === 'pair');
+  assert.ok(pair, '구조 비교 블록');
+  assert.deepEqual([pair.left.label, pair.left.title], ['빠른 모델', '질문 → 답']);
+  assert.deepEqual([pair.right.label, pair.right.title], ['생각하는 모델', '질문 → 생각 → 답']);
+  assert.ok(pair.right.items.length > pair.left.items.length, '생각하는 모델은 단계가 더 많아요');
+  assert.match(l.sections[0].paragraphs.filter((b) => typeof b === 'string').join(' '), /느리고 토큰을 더 쓰지만, 여러 단계가 필요한 문제에 강해요/);
+  const [list] = l.sections[1].paragraphs.filter((b) => b.type === 'list');
+  assert.deepEqual(list.items.map((i) => i.head).slice(0, 2), ['빠른 모델', '생각하는 모델']);
 });
 
 test('실습은 2-2(컨텍스트 창 — 새 대화로 옮기기)에만 짧게, 무료로 되는 두 단계', () => {
@@ -133,15 +181,17 @@ test('2장 네 레슨은 모든 수준에서 형식 3 화면으로 그려지고,
   }
 });
 
-test('2장 updates: 형식 3 개편 major는 그대로, 짧게 다시 정리한 minor 기록(2026-12-06)', () => {
+test('2장 updates: 형식 3 개편 major는 그대로, 짧게 다시 정리한 minor(2026-12-06)와 겹침 정리 minor(2026-12-07) 기록', () => {
   for (const l of CH2) {
     const major = (l.updates ?? []).filter((u) => u.level === 'major' && u.note.includes('형식 3 개편(진도 유지)'));
     assert.equal(major.length, 1, l.id);
     assert.equal(major[0].date, '2026-12-05', l.id);
     assert.ok(major[0].summary.some((s) => s.includes('끝낸 진도는 그대로예요')), l.id);
-    const last = l.updates.at(-1);
-    assert.deepEqual([last.date, last.level], ['2026-12-06', 'minor'], l.id);
-    assert.ok(last.note.includes('배우는 내용은 그대로예요'), l.id);
+    const [prev, last] = l.updates.slice(-2);
+    assert.deepEqual([prev.date, prev.level], ['2026-12-06', 'minor'], l.id);
+    assert.ok(prev.note.includes('배우는 내용은 그대로예요'), l.id);
+    assert.deepEqual([last.date, last.level], ['2026-12-07', 'minor'], l.id);
+    assert.ok(last.note.startsWith('내용 정리') && last.note.includes('진도는 그대로예요'), l.id);
   }
 });
 

@@ -91,9 +91,9 @@ test('써먹는 실습: 3-1~3-4에 2~3단계로 있고(무료), 개념 레슨 3-
   for (const id of ['3-1', '3-2', '3-3', '3-4']) assert.match(v3MetaLine(lessonOf(id), '3장'), /실습 있음/, id);
 });
 
-test('부탁 바꿔 보기: 3-1(한 줄/재료를 넣은)·3-2(다시 써 줘/짚어서 고쳐 묻기)·3-3(자료만/할 일 먼저)은 첫 소제목에 askswitch', () => {
+test('부탁 바꿔 보기: 3-1(처음/다듬은)·3-2(다시 써 줘/짚어서 고쳐 묻기)·3-3(자료만/할 일 먼저)은 첫 소제목에 askswitch', () => {
   const labels = {
-    '3-1': ['한 줄 부탁', '재료를 넣은 부탁'],
+    '3-1': ['처음 부탁', '다듬은 부탁'],
     '3-2': ['다시 써 줘', '짚어서 고쳐 묻기'],
     '3-3': ['자료만 보냄', '할 일 먼저'],
   };
@@ -119,6 +119,18 @@ test('부탁 바꿔 보기: 3-1(한 줄/재료를 넣은)·3-2(다시 써 줘/�
   assert.equal(blocksOf(lessonOf('3-1'), 'askswitch')[0].options[1].answer.split('\n').length, 5, '다섯 줄로 뽑아 달라는 부탁에는 다섯 줄');
   assert.ok(CH3.filter((l) => blocksOf(l, 'askswitch').length > 0).length >= 2, '3장에 2개 이상');
   for (const id of ['3-4', '3-5']) assert.equal(blocksOf(lessonOf(id), 'askswitch').length, 0, `${id}: 부탁을 견주는 레슨이 아니라 없음`);
+});
+
+test("3-1: 버튼 이름 '처음 부탁'·'다듬은 부탁'을 본문·표에서도 같게 쓰고, 옛 이름('한 줄 부탁'·'재료를 넣은 부탁')은 남지 않아요", () => {
+  const l = lessonOf('3-1');
+  const text = JSON.stringify({ ...l, updates: undefined });
+  assert.doesNotMatch(text, /한 줄 부탁|재료를 넣은 부탁|더한 부탁/);
+  assert.deepEqual(blocksOf(l, 'table')[0].head, ['빠진 것', '처음 부탁', '다듬은 부탁']);
+  assert.match(l.why[0], /^처음 부탁에/);
+  for (const lv of LEVELS) {
+    const html = renderToStaticMarkup(h(LessonV3View, { lesson: l, level: lv }));
+    assert.ok(html.includes('처음 부탁') && html.includes('다듬은 부탁'), `3-1 ${lv}: 버튼 이름`);
+  }
 });
 
 test('3-1: 좋은 요청의 네 가지(목적·맥락·형식·예시)를 목록과 흐름 도식으로 보여 주고, 실습은 나쁜·좋은 요청 비교(화면 검사 대상)', () => {
@@ -201,7 +213,14 @@ test('3장 updates: 형식 3 개편 major는 그대로, 3-3~3-5 added도 그대�
     assert.equal(major.length, 1, l.id);
     assert.equal(major[0].date, '2026-12-05', l.id);
     assert.ok(major[0].summary.some((s) => s.includes('끝낸 진도는 그대로예요')), l.id);
-    const last = updatesBeforeDetail(l).at(-1);
+    // 3-1은 버튼 이름을 바꾼 '내용 정리' minor(2026-12-07)가 detail 기록 앞에 더 있어요.
+    const tidy = updatesBeforeDetail(l).filter((u) => u.note.startsWith('내용 정리'));
+    assert.equal(tidy.length, l.id === '3-1' ? 1 : 0, l.id);
+    if (tidy.length) {
+      assert.deepEqual([tidy[0].date, tidy[0].level], ['2026-12-07', 'minor'], l.id);
+      assert.ok(tidy[0].note.includes('처음 부탁') && tidy[0].note.includes('진도는 그대로예요'), l.id);
+    }
+    const last = updatesBeforeDetail(l).filter((u) => !tidy.includes(u)).at(-1);
     assert.deepEqual([last.date, last.level], ['2026-12-06', 'minor'], l.id);
     assert.ok(last.note.includes('배우는 내용은 그대로예요'), l.id);
   }
