@@ -209,10 +209,10 @@ test('토큰 계산기(js-tiktoken o200k_base)는 따로 떨어진 chunk라 어�
   const manifest = JSON.parse(readFileSync(new URL('.next/app-build-manifest.json', root), 'utf8'));
   for (const [page, list] of Object.entries(manifest.pages))
     for (const f of tk) assert.ok(!list.includes(f), `${page}: 첫 묶음에 ${f}가 들어가면 안 돼요`);
-  // 정적 HTML: tokens 블록은 2-1·2-2에만, 다른 레슨에는 없어요. 어느 HTML도 토크나이저 chunk를 바로 부르지 않아요
+  // 정적 HTML: tokens 블록은 2-2에만, 다른 레슨에는 없어요. 어느 HTML도 토크나이저 chunk를 바로 부르지 않아요
   for (const l of lessons) {
     const html = readApp(`learn/${l.id}.html`);
-    assert.equal(html.includes('class="v3-tk"'), ['2-1', '2-2'].includes(l.id), `${l.id}: tokens 블록`);
+    assert.equal(html.includes('class="v3-tk"'), l.id === '2-2', `${l.id}: tokens 블록`);
     assert.equal(html.includes('class="v3-term"'), ['5-4', '5-6'].includes(l.id), `${l.id}: 연습용 터미널`);
     for (const f of tk) assert.ok(!html.includes(f.replace('static/chunks/', '')), `${l.id}: 토크나이저 chunk`);
   }
