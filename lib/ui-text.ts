@@ -237,6 +237,30 @@ export const UI_TEXT = {
       /** 바꿨을 때 스크린 리더에 알리는 한 줄 */
       live: (chars: string, tokens: string, fill: string) => `글자 ${chars}자, 토큰 약 ${tokens}개.${fill ? ` ${fill}` : ''}`,
     },
+    /** 연습용 터미널(terminal) */
+    terminal: {
+      /** 실습 칸 안 두 제목: 터미널(앞) · 원래 따라 하기(뒤) */
+      tryHere: '먼저 여기서 연습해요',
+      tryMine: '내 컴퓨터에서 해 보기',
+      /** 터미널 영역 이름(스크린 리더) */
+      region: '연습용 터미널',
+      note: '브라우저 안의 연습용 터미널이에요. 실제 컴퓨터에는 아무것도 바뀌지 않고, 새로 열면 처음으로 돌아가요.',
+      input: '명령 입력',
+      hint: 'Enter로 실행 · 위·아래 화살표로 전에 친 명령 · help로 명령 목록',
+      run: '실행',
+      reset: '처음부터',
+      tasks: '할 일',
+      progress: (done: number, all: number) => `${done}/${all}`,
+      taskDone: '끝남',
+      taskTodo: '아직',
+      allDone: '할 일을 모두 끝냈어요. 이제 내 컴퓨터에서 해 봐요.',
+      /** 스크린 리더 알림 */
+      liveDone: (text: string) => `할 일 끝: ${text}.`,
+      liveOutput: (lines: string) => `결과: ${lines}`,
+      liveNoOutput: '결과 없이 끝났어요.',
+      liveReset: '처음 상태로 돌아왔어요.',
+      liveClear: '화면을 지웠어요.',
+    },
   },
   account: {
     login: '로그인',
