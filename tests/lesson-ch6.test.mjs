@@ -194,8 +194,8 @@ test('6-2: 커넥터 → MCP → 연결의 값(장단점·권한) → 만든 곳
   assert.equal(titles.length, 4);
   assert.match(titles[0], /커넥터/);
   assert.match(titles[1], /^MCP/);
-  assert.match(titles[2], /값/);
-  assert.match(titles[3], /만든 곳/);
+  assert.match(titles[2], /비용/);
+  assert.match(titles[3], /연결 관리/);
   const first = sectionText(l.sections[0]);
   for (const ref of ['6-1', '5-10', 'API']) assert.ok(first.includes(ref), ref);
   const meet = l.sections[0].paragraphs.find((b) => b.type === 'list');
@@ -215,7 +215,7 @@ test('6-5: 하네스 네 부품 표와 7장 연결, 지시문 장단점 뒤에 �
   const body = bodyText(l);
   for (const ref of ['6-1', '6-2', '6-4', '7-1', '7-3', '7-4', '7-6', '2-2에서 본 컨텍스트 창', '권한 설정']) assert.ok(body.includes(ref), ref);
   const rules = l.sections.find((s) => s.paragraphs.some((b) => b.type === 'proscons'));
-  assert.match(rules.title, /권한은 잠금/);
+  assert.match(rules.title, /규칙 파일과 권한/);
   assert.ok(rules.paragraphs.some((b) => b.type === 'callout' && b.tone === 'caution'));
   assert.match(l.sections.at(-1).title, /7장/);
 });
@@ -224,7 +224,7 @@ test('6-6: 내 계정 → 승인 요청 → 다시 묻지 않기 → 샌드박�
   const l = lessonOf('6-6');
   const titles = l.sections.map((s) => s.title);
   assert.equal(titles.length, 4);
-  assert.match(titles[0], /내 계정/);
+  assert.match(titles[0], /계정 권한/);
   assert.match(titles[1], /승인 요청/);
   assert.match(titles[2], /다시 묻지 않기/);
   assert.match(titles[3], /샌드박스/);

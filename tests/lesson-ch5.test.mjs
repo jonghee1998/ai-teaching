@@ -254,8 +254,8 @@ test('5-5: 실행 방법 여섯 가지 비교 표, 설치 없이·내 컴퓨터�
   // 장단점: 설치 없이(소제목 2) · 내 컴퓨터에서(소제목 3), 아래 한 줄 표에 설치·비용, 요금·한도 숫자는 쓰지 않아요
   const pcs = blocksOf(l, 'proscons');
   assert.equal(pcs.length, 2);
-  assert.match(l.sections[1].title, /설치 없이/);
-  assert.match(l.sections[2].title, /내 컴퓨터/);
+  assert.match(l.sections[1].title, /설치 없는 실행/);
+  assert.match(l.sections[2].title, /로컬 실행/);
   for (const [i, pc] of pcs.entries()) {
     assert.ok(pc.pros.length >= 2 && pc.cons.length >= 2, `${i}: 좋은 점·조심할 점 둘 이상`);
     const labels = pc.cost.map((c) => c.label);
@@ -365,7 +365,7 @@ test('5-7: Git만 다루고 GitHub 설명이 없다, 되돌리기가 AI 코딩�
 test('5-8: 이 강의는 GitHub에 올려서 쓴다고 맨 앞에 밝히고, 왜 올리나 목록·Git과 GitHub 비교 표·저장소 화면 screen 도식·낱말 목록', () => {
   const l = lessonOf('5-8');
   assert.match(l.why[0], /^이 강의는 앞으로 만든 코드를 GitHub에 올려서 써요/);
-  assert.match(l.sections[0].title, /GitHub에 올려서 써요/);
+  assert.match(l.sections[0].title, /GitHub를 쓰는 이유/);
   // 왜 올리나: 고장·다른 기기와 사람·AI 코딩 에이전트·내 컴퓨터를 꺼도
   const [why] = l.sections[0].paragraphs.filter((b) => b.type === 'list');
   const whyText = why.items.map((it) => it.head + it.text).join(' ');

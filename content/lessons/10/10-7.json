@@ -15,7 +15,7 @@
   ],
   "sections": [
     {
-      "title": "1. 배포 순서: main에 반영하면 저절로 올라가요",
+      "title": "1. 배포 순서",
       "paragraphs": [
         "10-4에서 저장소를 Vercel에 이어 두었어요. 그래서 main 브랜치에 새 커밋이 들어가면 Vercel이 알아서 새로 배포해요.",
         { "type": "flow", "steps": ["main에 반영", "Vercel 자동 배포", "Ready 확인", "주소 열기"] },
