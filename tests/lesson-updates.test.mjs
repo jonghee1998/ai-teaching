@@ -273,8 +273,10 @@ test('실제 콘텐츠: 1-1에 minor·major, added는 git 기록상 마지막에
   assert.deepEqual(l11.map((u) => [u.date, u.level]), [['2026-12-04', 'minor'], ['2026-12-05', 'minor'], ['2026-12-05', 'major'], ['2026-12-06', 'minor']]);
   assert.ok(l11.every((u) => !JSON.stringify(u).includes('TODO')), '1-1 updates에 예시·확인 필요 항목이 남지 않아요');
   // 1장 다시 쓰기(2026-12-05 minor) 뒤 형식 3 개편(2026-12-05 major, 진도 유지), 짧게 정리(2026-12-06 minor)가 1-1~1-4 모두에 있어요.
+  // 1-3은 도식 칸 설명(detail)을 채운 minor(2026-12-07) 한 줄이 더 있어요.
+  const DETAIL = ['2026-12-07', 'minor'];
   for (const id of ['1-2', '1-3', '1-4'])
-    assert.deepEqual(read(id).updates.map((u) => [u.date, u.level]), [['2026-12-05', 'minor'], ['2026-12-05', 'major'], ['2026-12-06', 'minor']]);
+    assert.deepEqual(read(id).updates.map((u) => [u.date, u.level]), [['2026-12-05', 'minor'], ['2026-12-05', 'major'], ['2026-12-06', 'minor'], ...(id === '1-3' ? [DETAIL] : [])]);
   for (const id of ['1-1', '1-2', '1-3', '1-4']) {
     const v3 = read(id).updates.filter((u) => u.note.startsWith('형식 3 개편(진도 유지)'));
     assert.equal(v3.length, 1, `${id}: 형식 3 개편 기록`);
@@ -286,7 +288,8 @@ test('실제 콘텐츠: 1-1에 minor·major, added는 git 기록상 마지막에
   // 마지막 minor(2026-12-06): 바로 써먹는 장이라 짧게 정리(배우는 내용은 그대로라 다시 보기 권장 없음).
   for (const id of ['3-3', '3-4', '3-5'])
     assert.deepEqual(read(id).updates.map((u) => [u.date, u.level]), [['2026-12-04', 'added'], ['2026-12-05', 'major'], ['2026-12-06', 'minor']]);
-  for (const id of ['3-1', '3-2']) assert.deepEqual(read(id).updates.map((u) => [u.date, u.level]), [['2026-12-05', 'major'], ['2026-12-06', 'minor']]);
+  for (const id of ['3-1', '3-2'])
+    assert.deepEqual(read(id).updates.map((u) => [u.date, u.level]), [['2026-12-05', 'major'], ['2026-12-06', 'minor'], ...(id === '3-1' ? [DETAIL] : [])]);
   // 화면 검사(npm run screens)가 쓰는 값: 그 날짜보다 이른 seenAt·startedAt이면 보여요.
   assert.equal(lessonNotice(l11, '2026-12-01T03:00:00.000Z', true).kind, 'review');
 });

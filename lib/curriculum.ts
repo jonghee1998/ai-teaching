@@ -53,7 +53,12 @@ export type DiagramNode = {
   row?: number;
   col: number;
   emphasis?: boolean;
+  /** 누르면 펼쳐지는 자세한 설명(선택, 1~2문장 해요체, DIAGRAM_DETAIL_MAX자 이하). 없으면 누를 수 없는 칸이에요. */
+  detail?: string;
 };
+
+/** 아이콘 도식 칸 detail(누르면 보이는 자세한 설명) 글자 상한(공백 포함) */
+export const DIAGRAM_DETAIL_MAX = 120;
 
 export type IconDiagram = {
   kind: IconDiagramKind;
@@ -891,6 +896,19 @@ function checkDiagram(d: unknown, iconNames: Set<string> | undefined, errs: stri
     if (n.row !== undefined && (!isInt(n.row) || n.row < 0)) errs.push(`${p}.row는 0 이상 정수여야 합니다`);
     if (!isInt(n.col) || n.col < 0) errs.push(`${p}.col은 0 이상 정수여야 합니다`);
     if (n.emphasis !== undefined && typeof n.emphasis !== 'boolean') errs.push(`${p}.emphasis는 true/false여야 합니다`);
+    if (n.detail !== undefined) {
+      if (!isFilled(n.detail)) errs.push(`${p}.detail(누르면 보이는 설명)은 비어 있지 않은 문자열이어야 합니다`);
+      else if ([...n.detail].length > DIAGRAM_DETAIL_MAX) errs.push(`${p}.detail은 ${DIAGRAM_DETAIL_MAX}자까지예요(지금 ${[...n.detail].length}자)`);
+    }
+  });
+  // detail이 있는 칸은 버튼이 되므로 이름(label)이 겹치면 안 돼요.
+  const seen = new Map<string, number>();
+  d.nodes.forEach((n, i) => {
+    if (!isObj(n) || n.detail === undefined || !isFilled(n.label)) return;
+    const key = n.label.trim();
+    const first = seen.get(key);
+    if (first !== undefined) errs.push(`diagram.nodes[${i}].label: detail이 있는 nodes[${first}]와 이름 '${key}'이 겹칩니다(누르는 칸 이름은 서로 달라야 해요)`);
+    else seen.set(key, i);
   });
 }
 

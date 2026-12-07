@@ -41,6 +41,12 @@ import {
   levelPath,
   normalizeText,
   shotName,
+  DIAGRAM_DETAIL,
+  detailButtonsMatch,
+  detailExpandedOk,
+  detailPanelShows,
+  diagramDetailPlan,
+  diagramDetailShots,
 } from '../scripts/screens/checks.mjs';
 import { LEVELS } from '../lib/curriculum.ts';
 import { homeNews, lessonNotice } from '../lib/lesson-updates.ts';
@@ -493,3 +499,88 @@ test('run.mjs: 위쪽 바 상태 검사 연결, 장수가 8장이 아니거나 �
   assert.match(src, /if \(failures\.length > 0\) \{[\s\S]*process\.exitCode = 1/);
   assert.match(src, /위쪽 바 8장\(header-/);
 });
+
+// ---------- 도식 칸 설명(detail) 클릭 검사 ----------
+const lessonJson = (id) => JSON.parse(read(`content/lessons/${id.split('-')[0]}/${id}.json`));
+
+test('도식 칸 설명 클릭 검사: 실제 레슨 1-3(PAGES에 있는 진짜 페이지)에서 화면 순서 첫·둘째 detail 칸을 눌러요', () => {
+  assert.equal(DIAGRAM_DETAIL.path, `/learn/${DIAGRAM_DETAIL.lesson}`);
+  assert.ok(PAGES.some((p) => p.path.split('?')[0] === DIAGRAM_DETAIL.path && !p.v3Guide), '하이드레이션되는 진짜 레슨 페이지(정적 픽스처 아님)');
+  const plan = diagramDetailPlan(lessonJson(DIAGRAM_DETAIL.lesson));
+  assert.ok(plan, '1-3 도식에 detail 칸 2개 이상');
+  assert.deepEqual(plan.items.map((it) => it.label), ['내 폰·컴퓨터', '요청', '서버', '응답'], 'flow는 col 순서');
+  assert.equal(plan.first.label, '내 폰·컴퓨터');
+  assert.equal(plan.second.label, '요청');
+  assert.ok(plan.items.every((it) => it.detail.length > 0));
+});
+
+test('diagramDetailPlan: 화면 순서(col)로 고르고, 도식이 없거나 detail 칸이 2개 미만이면 null', () => {
+  const nodes = [
+    { icon: 'a', label: '셋째', col: 2, detail: 'C' },
+    { icon: 'b', label: '첫째', col: 0, detail: 'A' },
+    { icon: 'c', label: '둘째', col: 1 },
+  ];
+  const lesson = (ns, kind = 'flow') => ({ sections: [{ heading: 'x' }, { diagram: { kind, caption: 'c', nodes: ns } }] });
+  const plan = diagramDetailPlan(lesson(nodes));
+  assert.deepEqual(plan.items.map((it) => [it.key, it.label]), [[1, '첫째'], [0, '셋째']]);
+  assert.equal(plan.first.label, '첫째');
+  assert.equal(diagramDetailPlan(lesson(nodes.slice(0, 1))), null);
+  assert.equal(diagramDetailPlan({ sections: [{ heading: 'x' }] }), null);
+  assert.equal(diagramDetailPlan(null), null);
+});
+
+test('detailExpandedOk: 하나만 열림(열린 칸 이름이 같아야), null이면 모두 닫힘, 버튼이 없으면 실패', () => {
+  const b = (open) => ['가', '나', '다'].map((label) => ({ label, expanded: String(label === open) }));
+  assert.equal(detailExpandedOk(b('가'), '가'), true);
+  assert.equal(detailExpandedOk(b('나'), '가'), false, '다른 칸이 열림');
+  assert.equal(detailExpandedOk(b(null), null), true);
+  assert.equal(detailExpandedOk(b('가'), null), false);
+  assert.equal(detailExpandedOk([{ label: '가', expanded: 'true' }, { label: '나', expanded: 'true' }], '가'), false, '둘이 열리면 실패');
+  assert.equal(detailExpandedOk([{ label: '가', expanded: true }], '가'), true, '불리언도 받아요');
+  assert.equal(detailExpandedOk([], null), false);
+  assert.equal(detailExpandedOk(undefined, null), false);
+});
+
+test('detailButtonsMatch·detailPanelShows: 버튼 순서는 화면 순서와 같고, 설명 칸은 이름과 detail을 담는다(공백 차이 무시)', () => {
+  const plan = diagramDetailPlan(lessonJson('1-3'));
+  assert.equal(detailButtonsMatch(['내 폰·컴퓨터', '요청', '서버', '응답'], plan), true);
+  assert.equal(detailButtonsMatch(['요청', '내 폰·컴퓨터', '서버', '응답'], plan), false);
+  assert.equal(detailButtonsMatch(['내 폰·컴퓨터', '요청'], plan), false);
+  assert.equal(detailButtonsMatch(null, plan), false);
+  assert.equal(detailButtonsMatch([], null), false);
+  const it = plan.first;
+  assert.equal(detailPanelShows(`${it.label}\n  ${it.detail}`, it), true);
+  assert.equal(detailPanelShows(it.detail, it), false, '이름 없음');
+  assert.equal(detailPanelShows(`${it.label} ${plan.second.detail}`, it), false, '다른 칸 설명');
+  assert.equal(detailPanelShows('', it), false);
+  assert.equal(detailPanelShows('아무 글', undefined), false);
+});
+
+test('도식 칸 설명 캡처: 크기마다 한 장(desktop-/mobile-diagram-detail.png), PAGES·다른 캡처와 이름이 겹치지 않고 PAGES 30장은 그대로', () => {
+  const names = SIZES.flatMap((s) => diagramDetailShots().map((x) => shotName(s.name, x.slug)));
+  assert.deepEqual(names, ['desktop-diagram-detail.png', 'mobile-diagram-detail.png']);
+  const others = new Set(
+    SIZES.flatMap((s) => [...PAGES.map((p) => p.slug), ...feedbackShots(s.name).map((x) => x.slug)].map((slug) => shotName(s.name, slug))),
+  );
+  assert.ok(names.every((n) => !others.has(n)));
+  assert.ok(!PAGES.some((p) => p.slug === DIAGRAM_DETAIL.slug), 'PAGES에 넣지 않아요');
+  assert.equal(SIZES.length * PAGES.length, 30);
+});
+
+test('run.mjs: 도식 칸 설명 검사 연결(펼침·하나만 열림·다시 누르면 닫힘·가로 넘침), 장수가 다르면 실패로 센다', () => {
+  const src = read('scripts/screens/run.mjs');
+  const fn = src.slice(src.indexOf('async function checkDiagramDetail('), src.indexOf("// 본문 글자 버튼(entry 'inline'"));
+  assert.ok(fn.length > 0);
+  for (const name of ['diagramDetailPlan', 'detailButtonsMatch', 'detailExpandedOk', 'detailPanelShows', 'noHorizontalScroll', 'diagramDetailShots']) {
+    assert.ok(fn.includes(name), `checkDiagramDetail이 ${name}을 써요`);
+  }
+  assert.match(fn, /detailExpandedOk\(first, null\)/, '처음에는 모두 닫힘');
+  assert.match(fn, /detailExpandedOk\(s1, plan\.first\.label\)/, '첫 칸 열림');
+  assert.match(fn, /detailExpandedOk\(s2, plan\.second\.label\)/, '다른 칸을 누르면 그 칸만');
+  assert.match(fn, /detailExpandedOk\(s3, null\)/, '같은 칸을 다시 누르면 닫힘');
+  assert.match(fn, /newPassContext\(browser/);
+  assert.ok(!fn.includes('swapInV3Guide'), '정적 픽스처를 쓰지 않아요');
+  assert.match(src, /if \(on\.diagramDetail\) await checkDiagramDetail\(browser, base, size, detailShots\)/);
+  assert.match(src, /if \(detailShots\.length !== want\.diagramDetail\) fail\(/);
+});
+

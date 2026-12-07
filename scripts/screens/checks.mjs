@@ -3,6 +3,7 @@ import { aiName, aiPlanUnverified, aiWithPlan } from '../../lib/lesson-page.ts';
 import { parseAiQuery, practiceChoice } from '../../lib/lesson-view.ts';
 import { practiceNoteReasons } from '../../lib/practice-note.ts';
 import { UI_TEXT } from '../../lib/ui-text.ts';
+import { detailItems } from '../../components/DiagramExploreView.ts';
 import { displayUnverified } from '../../lib/unverified.ts';
 
 /**
@@ -519,3 +520,51 @@ export const FEEDBACK_FLOW = {
   body: '예시 문장이 잘 이해되지 않아요.',
   expect: { kind: 'confused', page: '/learn/1-3', lessonId: '1-3', level: 'advanced', ai: 'claude', levelLabel: '숙련자', aiLabel: 'Claude' },
 };
+
+// ── 도식 칸 설명(detail) 클릭 검사 ──
+// 하이드레이션되는 진짜 레슨 페이지에서 칸 버튼을 눌러 봐요(v3Guide 픽스처는 정적 HTML이라 클릭 검사에 못 써요).
+// 캡처는 PAGES와 따로 크기마다 한 장(desktop-/mobile-diagram-detail.png)이라 PAGES 30장 단언은 그대로예요.
+
+/** 클릭 검사에 쓰는 실제 레슨(1-3: 첫 소제목의 요청 → 서버 → 응답 흐름 도식) */
+export const DIAGRAM_DETAIL = { lesson: '1-3', path: '/learn/1-3', slug: 'diagram-detail' };
+
+/** 크기별 펼친 상태 캡처(PAGES 장수와 따로, 크기마다 같은 목록) */
+export function diagramDetailShots() {
+  return [{ slug: DIAGRAM_DETAIL.slug, path: DIAGRAM_DETAIL.path }];
+}
+
+/**
+ * 레슨의 첫 아이콘 도식에서 누를 칸을 골라요. 화면 순서(detailItems — 화면과 같은 규칙)로 detail 있는 칸만.
+ * 결과: { items: [{key,label,detail}], first, second } — 첫 칸을 열고, 둘째 칸으로 바꾸고, 둘째 칸을 다시 눌러 닫아요.
+ * 아이콘 도식이 없거나 detail 칸이 2개 미만이면 null(검사 실패로 다뤄요).
+ */
+export function diagramDetailPlan(lesson) {
+  const d = (lesson?.sections ?? []).map((s) => s.diagram).find((x) => x && Array.isArray(x.nodes));
+  if (!d) return null;
+  const items = detailItems(d);
+  if (items.length < 2) return null;
+  return { items, first: items[0], second: items[1] };
+}
+
+/**
+ * 버튼들의 펼침 상태가 기대와 같은지: openLabel 칸만 aria-expanded=true(null이면 모두 false).
+ * buttons: [{ label, expanded }] — label은 버튼 aria-label, expanded는 aria-expanded 글자('true'|'false')나 불리언.
+ */
+export function detailExpandedOk(buttons, openLabel) {
+  if (!Array.isArray(buttons) || buttons.length === 0) return false;
+  const on = buttons.filter((b) => b.expanded === true || b.expanded === 'true').map((b) => b.label);
+  return openLabel === null ? on.length === 0 : on.length === 1 && on[0] === openLabel;
+}
+
+/** 버튼 이름 목록이 고른 칸과 같은 순서인지(화면 순서 = detailItems 순서) */
+export function detailButtonsMatch(labels, plan) {
+  if (!plan || !Array.isArray(labels)) return false;
+  return JSON.stringify(labels.map(normalizeText)) === JSON.stringify(plan.items.map((it) => normalizeText(it.label)));
+}
+
+/** 설명 칸 글이 그 칸의 이름과 detail을 담는지(공백 차이는 무시) */
+export function detailPanelShows(panelText, item) {
+  if (!item) return false;
+  const t = normalizeText(panelText);
+  return t.includes(normalizeText(item.label)) && t.includes(normalizeText(item.detail));
+}

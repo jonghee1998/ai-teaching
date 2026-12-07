@@ -3,6 +3,7 @@
 // 결과: SCREENS_DIR(기본 .screens)에 desktop-*.png·mobile-*.png 30장(용어·내 진도·AI 둘 고른 레슨·안내 도식 레슨 5-3·5-7·5-8·레슨 본문 v3 8-1·새 블록 픽스처 lesson-v3-guide 포함) + 시트 2장 + 수준 진단 2장 + 홈 진도 10장(home-*) + 내용 변경 표시 4장(updates-*)
 //       + 의견 시트 5장(feedback-*: 데스크톱 상단 바·레슨 버튼, 모바일 하단 메뉴·상단 바 모바일 버튼·레슨 버튼)
 //       + 404·오류 화면 4장(*-not-found·*-error: 본문 '의견 보내기' 검사 뒤).
+//       + 도식 칸 설명 펼침 2장(desktop-/mobile-diagram-detail.png: 실제 레슨 1-3에서 칸을 눌러 펼침·하나만 열림·다시 누르면 닫힘·가로 넘침 검사 뒤).
 // 본문 '의견 보내기'(inline) 검사는 서버 세 개로 해요: 기본 서버(/about·404), DATABASE_URL을 빈 값으로 띄운 두 번째 서버
 // (/login = 저장 준비 중), 별도 프로젝트 scripts/screens/error-fixture를 빌드해 띄운 세 번째 서버(/boom = app/error,
 // /layout-boom = app/global-error). 두·세 번째 서버는 spawn env로 최소 값만 넘기고(isolatedServerEnv), 끝나면 셋 다 꺼요.
@@ -46,6 +47,12 @@ import {
   expectedFeedbackEntry,
   feedbackEntryOk,
   feedbackShots,
+  DIAGRAM_DETAIL,
+  detailButtonsMatch,
+  detailExpandedOk,
+  detailPanelShows,
+  diagramDetailPlan,
+  diagramDetailShots,
   homeFlows,
   expectedNewsIds,
   updateFlows,
@@ -1416,6 +1423,90 @@ async function checkFeedbackEntries(browser, base, size, shots) {
   }
 }
 
+// 도식 칸 설명(detail) 클릭 검사: 하이드레이션되는 실제 레슨(DIAGRAM_DETAIL, /learn/1-3)을 크기마다 열어요.
+// 누를 칸·기대값은 checks.mjs 순수 함수(diagramDetailPlan·detailExpandedOk·detailButtonsMatch·detailPanelShows)로 정해요.
+// 순서: 버튼이 화면 순서대로 있고 모두 닫힘 → 첫 칸 열림(설명 칸 보임·가로 넘침 없음) → 둘째 칸을 누르면 첫 칸은 닫히고 둘째만 열림
+// → 둘째 칸을 다시 누르면 모두 닫힘(설명 칸 숨음) → 첫 칸을 다시 열고 캡처(diagramDetailShots — PAGES 장수와 따로).
+async function checkDiagramDetail(browser, base, size, shots) {
+  const context = await newPassContext(browser, {
+    viewport: { width: size.width, height: size.height },
+    isMobile: size.name === 'mobile',
+    hasTouch: size.name === 'mobile',
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err?.message ?? err}`));
+  const label = `${size.name} 도식 칸 설명 ${DIAGRAM_DETAIL.path}`;
+  console.log(`\n${label}`);
+  try {
+    const plan = diagramDetailPlan(readLesson(DIAGRAM_DETAIL.lesson));
+    check(plan !== null, `${label}: 레슨 ${DIAGRAM_DETAIL.lesson} 도식에 detail 칸 2개 이상`);
+    if (!plan) return;
+    await page.goto(base + DIAGRAM_DETAIL.path, { waitUntil: 'networkidle' });
+    const btns = page.locator('figure.dg-fig .dg-cell-btn');
+    // 버튼은 하이드레이션(mounted) 뒤에 생겨요.
+    await btns.first().waitFor({ state: 'visible', timeout: WAIT_MS });
+    const states = () => btns.evaluateAll((els) => els.map((el) => ({ label: el.getAttribute('aria-label'), expanded: el.getAttribute('aria-expanded') })));
+    const btnOf = (item) => page.locator(`figure.dg-fig .dg-cell-btn[aria-label="${item.label}"]`);
+    const panelId = await btns.first().getAttribute('aria-controls');
+    const panel = page.locator(`[id="${panelId}"]`);
+    const panelState = () =>
+      panel.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const shown = getComputedStyle(el).display !== 'none' && r.width > 0 && r.height > 0;
+        return { shown, text: el.textContent ?? '', left: r.left, right: r.right };
+      });
+    const panelInside = (p) => p.left >= 0 && p.right <= size.width + 1;
+
+    const first = await states();
+    check(detailButtonsMatch(first.map((b) => b.label), plan), `${label}: 칸 버튼이 화면 순서대로 (${first.map((b) => b.label).join('·')})`);
+    check(detailExpandedOk(first, null), `${label}: 처음에는 모두 닫힘`);
+
+    await btnOf(plan.first).click();
+    await page.waitForFunction((id) => document.getElementById(id)?.textContent !== '', panelId, { timeout: WAIT_MS });
+    const s1 = await states();
+    check(detailExpandedOk(s1, plan.first.label), `${label}: '${plan.first.label}' 누르면 aria-expanded=true (${JSON.stringify(s1.map((b) => b.expanded))})`);
+    const p1 = await panelState();
+    check(p1.shown && detailPanelShows(p1.text, plan.first), `${label}: 설명 칸이 보이고 '${plan.first.label}' 설명을 담음`);
+    check(panelInside(p1), `${label}: 설명 칸이 화면 폭 안 (${Math.round(p1.left)}~${Math.round(p1.right)} / ${size.width})`);
+    await noHorizontalScroll(page, size, `${label}(첫 칸 열림)`);
+
+    await btnOf(plan.second).click();
+    const s2 = await states();
+    check(detailExpandedOk(s2, plan.second.label), `${label}: '${plan.second.label}' 누르면 그 칸만 열리고 '${plan.first.label}'은 aria-expanded=false (${JSON.stringify(s2.map((b) => b.expanded))})`);
+    const p2 = await panelState();
+    check(p2.shown && detailPanelShows(p2.text, plan.second), `${label}: 설명 칸이 '${plan.second.label}' 설명으로 바뀜`);
+    await noHorizontalScroll(page, size, `${label}(둘째 칸 열림)`);
+
+    await btnOf(plan.second).click();
+    const s3 = await states();
+    check(detailExpandedOk(s3, null), `${label}: 같은 칸을 다시 누르면 닫힘 (${JSON.stringify(s3.map((b) => b.expanded))})`);
+    const p3 = await panelState();
+    check(!p3.shown, `${label}: 닫으면 설명 칸이 숨음`);
+
+    for (const s of diagramDetailShots()) {
+      await btnOf(plan.first).click();
+      check(detailExpandedOk(await states(), plan.first.label), `${label}: 캡처 전 '${plan.first.label}' 펼침`);
+      await page.locator('figure.dg-fig').first().scrollIntoViewIfNeeded();
+      await page.evaluate(() => {
+        const fig = document.querySelector('figure.dg-fig');
+        if (fig) window.scrollBy(0, fig.getBoundingClientRect().top - 72);
+      });
+      await page.waitForTimeout(200);
+      await noHorizontalScroll(page, size, `${label}(캡처)`);
+      const file = join(OUT, shotName(size.name, s.slug));
+      await page.screenshot({ path: file });
+      shots.push(file);
+    }
+  } catch (err) {
+    fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+  } finally {
+    check(errors.length === 0, `${label}: 페이지 예외 없음${errors.length ? ` (${errors[0]})` : ''}`);
+    await page.close();
+    await context.close();
+  }
+}
+
 // 본문 글자 버튼(entry 'inline' — 빈·오류·저장 준비 중·소개): 보이는 버튼이 하나이고, 눌러 대화상자가 정확히 하나 열리며,
 // Esc로 닫히면 그 버튼으로 포커스가 돌아오고, 열림·닫힘 모두 가로 넘침이 없는지 봐요. 실제 전송은 누르지 않아요.
 // headerWant: 상단 바·하단 탭 진입점 기대값('header'·'header-mobile'), 오류 화면(StatusShell 머리)은 null(진입점 없음).
@@ -2033,6 +2124,7 @@ async function main() {
   const feedbackShotFiles = [];
   const inlineShots = [];
   const headerShots = [];
+  const detailShots = [];
   try {
     await waitReady(base, server);
     browser = await chromium.launch();
@@ -2114,6 +2206,7 @@ async function main() {
       if (on.entryGate) await checkEntryGate(browser, base, size);
       if (on.feedback) await checkFeedbackEntries(browser, base, size, feedbackShotFiles);
       if (on.headerStates) await checkHeaderStates(browser, base, size, headerShots);
+      if (on.diagramDetail) await checkDiagramDetail(browser, base, size, detailShots);
       if (on.allLessons) {
         console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
         await checkAllLessons(page, base, size.name);
@@ -2185,6 +2278,7 @@ async function main() {
       feedback: SIZES.reduce((n, s) => n + feedbackShots(s.name).length, 0),
       inline: SIZES.length * Object.values(INLINE_FEEDBACK_PAGES).flat().filter((p) => p.shot).length,
       header: SIZES.length * HEADER_STATES.length,
+      diagramDetail: SIZES.length * diagramDetailShots().length,
     };
     const drift = Object.keys(legacy).filter((k) => want[k] !== legacy[k]);
     if (drift.length) fail(`전체 검사 기대 장수가 고정값과 달라요: ${drift.map((k) => `${k} ${want[k]}≠${legacy[k]}`).join(', ')}`);
@@ -2211,6 +2305,8 @@ async function main() {
   const headerWant = want.header;
   console.log(`위쪽 바 스크린샷 ${headerShots.length}장`);
   if (headerShots.length !== headerWant) fail(`위쪽 바 스크린샷 ${headerWant}장이어야 해요(${headerShots.length}장)`);
+  console.log(`도식 칸 설명 스크린샷 ${detailShots.length}장`);
+  if (detailShots.length !== want.diagramDetail) fail(`도식 칸 설명 스크린샷 ${want.diagramDetail}장이어야 해요(${detailShots.length}장)`);
   if (failures.length > 0) {
     console.log(`\n실패 ${failures.length}개:`);
     for (const f of failures) console.log(`  - ${f}`);
