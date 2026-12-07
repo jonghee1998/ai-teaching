@@ -18,6 +18,7 @@ import { lessonStyleProblems, v3BodyWarnings, v3StructureProblems } from '../lib
 import { v3Sections } from '../lib/lesson-view.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
 import { loadIconNames } from './helpers/icons.mjs';
+import { assertDiagramDetail, updatesBeforeDetail } from './helpers/diagram-detail.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const lessonOf = (id) => JSON.parse(read(`content/lessons/6/${id}.json`));
@@ -297,10 +298,15 @@ test('6장 updates(2026-12-07): 여섯 레슨 모두 major + summary(진도 유�
     const first = l.updates.filter((u) => u.level === 'major' && u.note.includes('형식 3 개편(진도 유지)'));
     assert.equal(first.length, 1, `${l.id}: 2026-12-05 기록 유지`);
     assert.equal(first[0].date, '2026-12-05', l.id);
-    const last = l.updates.at(-1);
+    const last = updatesBeforeDetail(l).at(-1);
     assert.deepEqual([last.date, last.level], ['2026-12-07', 'major'], l.id);
     assert.ok(last.summary.length >= 1 && last.summary.length <= 3, l.id);
     assert.ok(last.summary.some((s) => s.includes('끝낸 진도는 그대로예요')), l.id);
     assert.equal(l.updates.filter((u) => u.date === '2026-12-06').length, 1, `${l.id}: 2026-12-06 기록 유지`);
   }
+});
+
+// 도식 칸을 누르면 보이는 설명(detail): 레슨 본문을 읽고 칸마다 한 단계 자세한 장면을 적었어요.
+test('6-1·6-4: 이 레슨 도식은 detail 칸이 2개 이상이고 강조 칸에 detail이 있다(updates에 minor 한 줄)', () => {
+  for (const id of ['6-1', '6-4']) assertDiagramDetail(lessonOf(id));
 });

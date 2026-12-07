@@ -16,6 +16,7 @@ import { glossaryIds } from '../lib/glossary.ts';
 import { lessonStyleProblems, v3BodyWarnings, v3StructureProblems } from '../lib/lesson-style.ts';
 import { v3Sections } from '../lib/lesson-view.ts';
 import { loadIconNames } from './helpers/icons.mjs';
+import { assertDiagramDetail } from './helpers/diagram-detail.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const lessonOf = (id) => JSON.parse(read(`content/lessons/9/${id}.json`));
@@ -275,4 +276,9 @@ test('9장은 해요체이고, 지어낸 모델 이름·실데이터를 쓰지 �
     assert.doesNotMatch(text, /ai-orchestrator|github\.com|github\.io/i, `${l.id}: 사례는 실명 없이`);
     assert.doesNotMatch(text, /\d{2,3}-\d{3,4}-\d{4}|@[a-z0-9-]+\.[a-z]|https?:\/\//i, `${l.id}: 연락처·실제 주소`);
   }
+});
+
+// 도식 칸을 누르면 보이는 설명(detail): 레슨 본문을 읽고 칸마다 한 단계 자세한 장면을 적었어요.
+test('9-2·9-3: 이 레슨 도식은 detail 칸이 2개 이상이고 강조 칸에 detail이 있다(updates에 minor 한 줄)', () => {
+  for (const id of ['9-2', '9-3']) assertDiagramDetail(lessonOf(id));
 });

@@ -91,10 +91,10 @@
         "kind": "flow",
         "caption": "내 폴더를 push하면 GitHub 저장소에 남고, Codespace가 그 파일로 화면을 그려 내 브라우저로 보내요",
         "nodes": [
-          { "icon": "desktop", "label": "내 컴퓨터 폴더", "note": "first-page", "col": 0 },
-          { "icon": "cloud-arrow-up", "label": "GitHub 저장소", "note": "push한 파일이 남아요", "col": 1 },
-          { "icon": "terminal-window", "label": "Codespace", "note": "GitHub 컴퓨터가 서버를 켜요", "col": 2 },
-          { "icon": "browser", "label": "내 브라우저 탭", "note": "그려진 화면을 받아요", "col": 3, "emphasis": true }
+          { "icon": "desktop", "label": "내 컴퓨터 폴더", "note": "first-page", "col": 0, "detail": "index.html이 든 first-page 폴더예요. push하기 전에는 이 노트북에만 있어서 다른 컴퓨터에서는 열 수 없어요." },
+          { "icon": "cloud-arrow-up", "label": "GitHub 저장소", "note": "push한 파일이 남아요", "col": 1, "detail": "push한 index.html과 커밋 기록이 그대로 보관돼요. 보관만 하는 곳이라 파일을 열면 그려진 화면이 아니라 코드 글자가 보여요." },
+          { "icon": "terminal-window", "label": "Codespace", "note": "GitHub 컴퓨터가 서버를 켜요", "col": 2, "detail": "GitHub의 컴퓨터가 저장소 파일을 꺼내 작은 웹 서버를 켜요. 내 노트북이 아니라 GitHub 쪽에서 돌아가는 컴퓨터예요." },
+          { "icon": "browser", "label": "내 브라우저 탭", "note": "그려진 화면을 받아요", "col": 3, "emphasis": true, "detail": "새 탭에 뜬 페이지는 노트북의 파일이 아니라 Codespace가 보낸 화면이에요. 서버를 끄고 새로고침하면 더는 열리지 않아요." }
         ]
       },
       "terms": [
@@ -226,6 +226,11 @@
       "date": "2026-12-06",
       "level": "minor",
       "note": "올리기와 Codespaces에서 열기를 단계마다 성공 모습·막히면이 붙은 따라 하기로 바꾸고, GitHub에 두고 여는 방식의 좋은 점·조심할 점과 드는 것(요금·대기 시간·보안)을 더했어요. 체크는 두 문제로 줄였어요."
+    },
+    {
+      "date": "2026-12-07",
+      "level": "minor",
+      "note": "도식 칸을 누르면 자세한 설명이 보이게 했어요. 배우는 내용은 그대로예요."
     }
   ]
 }

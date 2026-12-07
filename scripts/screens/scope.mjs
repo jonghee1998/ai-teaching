@@ -3,7 +3,7 @@
 // decideScope는 순수 함수라 tests/screens-scope.test.mjs에서 브라우저·git 없이 검사해요.
 import { execFileSync } from 'node:child_process';
 import { A11Y_EXTRA_PAGES } from './a11y.mjs';
-import { HEADER_STATES, INLINE_FEEDBACK_PAGES, PAGES, SIZES, feedbackShots, homeFlows, updateFlows } from './checks.mjs';
+import { DIAGRAM_DETAIL, HEADER_STATES, INLINE_FEEDBACK_PAGES, PAGES, SIZES, diagramDetailShots, feedbackShots, homeFlows, updateFlows } from './checks.mjs';
 
 /** app/<이름>/** 가 곧바로 '/<이름>' 한 화면에 대응하는 이름(허용 목록) */
 export const SCOPED_APP_DIRS = ['login', 'signup', 'start', 'about', 'glossary', 'progress', 'recover', 'privacy', 'terms'];
@@ -138,6 +138,7 @@ export function scopeLine(scope) {
  * - sheet·homeFlows·updateFlows·feedback·headerStates·longName: 홈('/')을 고를 때만
  * - loginRedirects·entryGate·saveUnavailable: 로그인('/login')을 고를 때만(saveUnavailable은 두 번째 서버)
  * - inlineFeedback·errorFixture: 본문 의견 버튼·오류 화면 fixture(세 번째 서버) — full에서만
+ * - diagramDetail: 도식 칸 설명 클릭 검사(실제 레슨 DIAGRAM_DETAIL) — 그 레슨 화면이나 레슨 파일을 고를 때만
  */
 export const BUNDLE_KEYS = [
   'lessonHtml',
@@ -154,6 +155,7 @@ export const BUNDLE_KEYS = [
   'inlineFeedback',
   'saveUnavailable',
   'errorFixture',
+  'diagramDetail',
 ];
 
 const HOME_BUNDLE = (s) => s.pathnames.has('/');
@@ -176,6 +178,7 @@ const SCOPED_BUNDLE_RULES = {
   // 이 화면들을 고르는 규칙이 없어요(app/error.tsx·not-found.tsx는 decideScope에서 full) → scoped에선 항상 꺼요.
   inlineFeedback: () => false,
   errorFixture: () => false,
+  diagramDetail: (s) => s.pathnames.has(DIAGRAM_DETAIL.path) || s.lessons.includes(DIAGRAM_DETAIL.lesson),
 };
 
 /**
@@ -226,5 +229,6 @@ export function expectedShotCounts(selection, { sizes = SIZES } = {}) {
     feedback: sizes.reduce((sum, s) => sum + feedbackShots(s.name).length, 0) * on('feedback'),
     inline: n * Object.values(INLINE_FEEDBACK_PAGES).flat().filter((p) => p.shot).length * on('inlineFeedback'),
     header: n * HEADER_STATES.length * on('headerStates'),
+    diagramDetail: n * diagramDetailShots().length * on('diagramDetail'),
   };
 }

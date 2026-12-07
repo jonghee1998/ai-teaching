@@ -23,10 +23,10 @@
         "kind": "flow",
         "caption": "질문은 요청으로 서버에 가고, 답은 응답으로 돌아와요",
         "nodes": [
-          { "icon": "device-mobile", "label": "내 폰·컴퓨터", "note": "질문을 보내고 답을 보여 줘요", "col": 0 },
-          { "icon": "paper-plane-tilt", "label": "요청", "note": "내 질문", "col": 1 },
-          { "icon": "hard-drives", "label": "서버", "note": "모델이 답을 만들어요", "col": 2, "emphasis": true },
-          { "icon": "chat-text", "label": "응답", "note": "AI의 답", "col": 3 }
+          { "icon": "device-mobile", "label": "내 폰·컴퓨터", "note": "질문을 보내고 답을 보여 줘요", "col": 0, "detail": "질문을 쓰고 보내기를 누르면 내 기기가 할 일은 거의 끝나요. 답이 오면 받아서 화면에 글자로 띄워 줘요." },
+          { "icon": "paper-plane-tilt", "label": "요청", "note": "내 질문", "col": 1, "detail": "내가 쓴 질문 글이 인터넷을 타고 AI 회사 서버로 가요. 내 인터넷이 끊기면 여기서 멈춰서 답이 오지 않아요." },
+          { "icon": "hard-drives", "label": "서버", "note": "모델이 답을 만들어요", "col": 2, "emphasis": true, "detail": "서버 안에서 모델이 내 질문을 읽고 답을 지어요. 같은 질문이라도 어느 모델이 맡느냐에 따라 답의 수준이 달라져요." },
+          { "icon": "chat-text", "label": "응답", "note": "AI의 답", "col": 3, "detail": "만든 답이 다시 인터넷을 타고 내 기기로 와요. 답이 한 번에 뜨지 않고 조금씩 나타나는 건 만든 만큼씩 보내 주기 때문이에요." }
         ]
       },
       "terms": [
@@ -86,6 +86,11 @@
       "date": "2026-12-06",
       "level": "minor",
       "note": "기초 장이라 짧게 정리했어요. 답이 안 올 때와 한도가 뜰 때를 한 소제목으로 묶고, 실습은 내 AI의 모델 이름 찾기 두 단계로 줄이고 체크는 뺐어요. 배우는 내용은 그대로예요."
+    },
+    {
+      "date": "2026-12-07",
+      "level": "minor",
+      "note": "도식 칸을 누르면 자세한 설명이 보이게 했어요. 배우는 내용은 그대로예요."
     }
   ]
 }

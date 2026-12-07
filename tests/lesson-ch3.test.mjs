@@ -15,6 +15,7 @@ import { lessonStyleProblems, v3BodyWarnings, v3StructureProblems } from '../lib
 import { v3MetaLine, v3ReadingMinutes, v3Sections } from '../lib/lesson-view.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
 import { loadIconNames } from './helpers/icons.mjs';
+import { assertDiagramDetail, updatesBeforeDetail } from './helpers/diagram-detail.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const lessonOf = (id) => JSON.parse(read(`content/lessons/3/${id}.json`));
@@ -200,7 +201,7 @@ test('3장 updates: 형식 3 개편 major는 그대로, 3-3~3-5 added도 그대�
     assert.equal(major.length, 1, l.id);
     assert.equal(major[0].date, '2026-12-05', l.id);
     assert.ok(major[0].summary.some((s) => s.includes('끝낸 진도는 그대로예요')), l.id);
-    const last = l.updates.at(-1);
+    const last = updatesBeforeDetail(l).at(-1);
     assert.deepEqual([last.date, last.level], ['2026-12-06', 'minor'], l.id);
     assert.ok(last.note.includes('배우는 내용은 그대로예요'), l.id);
   }
@@ -214,4 +215,9 @@ test('3장은 지어낸 수치·모델 이름·실데이터를 쓰지 않는다'
     assert.doesNotMatch(text, /GPT-\d|Claude \d|Gemini \d|Opus|Sonnet|Haiku|o\d-|Flash|Pro\b|Plus\b/, `${l.id}: 특정 모델·요금제 이름`);
     assert.doesNotMatch(text, /\d{2,3}-\d{3,4}-\d{4}|@[a-z0-9-]+\.[a-z]/i, `${l.id}: 연락처`);
   }
+});
+
+// 도식 칸을 누르면 보이는 설명(detail): 레슨 본문을 읽고 칸마다 한 단계 자세한 장면을 적었어요.
+test('3-1: 이 레슨 도식은 detail 칸이 2개 이상이고 강조 칸에 detail이 있다(updates에 minor 한 줄)', () => {
+  for (const id of ['3-1']) assertDiagramDetail(lessonOf(id));
 });
