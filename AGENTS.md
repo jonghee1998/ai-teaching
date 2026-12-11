@@ -1,6 +1,6 @@
 # AGENTS
 
-ai-teaching은 코딩을 모르는 초보자가 AI를 자유자재로 쓰게 돕는 교육 웹사이트(Next.js 15 + TypeScript, DB 없음)입니다. 개발은 ai-orchestrator 엔진(`scripts/orch/`)이 계획 Issue를 스텝 단위로 Claude에게 구현시키는 방식입니다. **공개 저장소**입니다.
+ai-teaching은 코딩을 모르는 초보자가 AI를 자유자재로 쓰게 돕는 교육 웹사이트(Next.js 15 + TypeScript, DB 없음)입니다. 개발은 ai-orchestrator 엔진(허브에만 있고, 이 저장소의 `.github/workflows/` 호출 파일이 `@engine-stable`로 부름)이 계획 Issue를 스텝 단위로 Claude에게 구현시키는 방식입니다. **공개 저장소**입니다.
 
 ## 검수 기준 (Codex 독립 검수)
 
