@@ -16,6 +16,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { availableParallelism } from 'node:os';
 import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -38,6 +39,7 @@ import {
   INLINE_FEEDBACK_PAGES,
   errorBoundaryOk,
   isolatedServerEnv,
+  lessonWorkers,
   HEADER_BOXES,
   HEADER_ITEMS,
   HEADER_PATHS,
@@ -2012,20 +2014,46 @@ function selectedLessons() {
 }
 
 // 모든 레슨(content/lessons에서 읽음, scoped면 고른 레슨만) x 수준 x AI 쿼리를 열어 실습 블록(수·제목·via·안내)과 TODO 없음을 검사해요. 스크린샷은 찍지 않아요.
-async function checkAllLessons(page, base, sizeName) {
+// 레슨마다 페이지를 하나씩 차례로 여는 게 화면 검사 시간의 대부분이라(2026-12 CI: 크기마다 약 370초), 레슨을 갈래(lessonWorkers)로 나눠 동시에 열어요.
+// 갈래마다 따로 컨텍스트를 열고 원래 컨텍스트의 쿠키·저장값(storageState)을 복사해 시작 상태를 같게 해요. 레슨 하나는 한 갈래가 처음부터 끝까지 차례로 봐요.
+async function checkAllLessons(browser, context, base, size) {
+  const sizeName = size.name;
+  const lessons = selectedLessons();
+  const n = Math.max(1, Math.min(lessonWorkers(process.env, availableParallelism()), lessons.length));
+  const state = await context.storageState();
+  const queue = [...lessons];
+  const counts = { bad: 0, total: 0 };
+  const worker = async () => {
+    const ctx = await newPassContext(browser, {
+      viewport: { width: size.width, height: size.height },
+      isMobile: size.name === 'mobile',
+      hasTouch: size.name === 'mobile',
+      storageState: state,
+    });
+    const page = await ctx.newPage();
+    try {
+      for (let lesson = queue.shift(); lesson; lesson = queue.shift()) await checkLessonBlocks(page, base, sizeName, lesson, counts);
+    } finally {
+      await ctx.close();
+    }
+  };
+  console.log(`  (${lessons.length}개 레슨을 ${n}갈래로)`);
+  await Promise.all(Array.from({ length: n }, worker));
+  check(counts.bad === 0, `${sizeName}: 레슨 실습 블록 순회 ${counts.total}곳 (어긋남 ${counts.bad}곳)`);
+}
+
+async function checkLessonBlocks(page, base, sizeName, lesson, counts) {
   const providers = JSON.parse(readFileSync(join(ROOT, 'content/providers.json'), 'utf8'));
   const queries = ['chatgpt:free,claude:free,gemini:free', 'none'];
-  let bad = 0;
-  let total = 0;
   const report = (msg) => {
-    bad++;
+    counts.bad++;
     fail(msg);
   };
-  for (const lesson of selectedLessons()) {
+  {
     const ledes = levelSignals(lesson);
     for (const lv of LEVEL_KEYS) {
       for (const q of queries) {
-        total++;
+        counts.total++;
         const label = `${sizeName} ${lesson.id} ${lv} ai=${q}`;
         await page.goto(base + levelPath(lesson.id, lv, q), { waitUntil: 'networkidle' });
         if (!(await levelShows(page, ledes[lv]))) {
@@ -2083,7 +2111,6 @@ async function checkAllLessons(page, base, sizeName) {
       }
     }
   }
-  check(bad === 0, `${sizeName}: 레슨 실습 블록 순회 ${total}곳 (어긋남 ${bad}곳)`);
 }
 
 async function main() {
@@ -2209,7 +2236,7 @@ async function main() {
       if (on.diagramDetail) await checkDiagramDetail(browser, base, size, detailShots);
       if (on.allLessons) {
         console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
-        await checkAllLessons(page, base, size.name);
+        await checkAllLessons(browser, context, base, size);
       }
       await context.close();
     }

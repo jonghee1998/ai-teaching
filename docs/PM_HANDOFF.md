@@ -22,6 +22,7 @@ _마지막 갱신: 2026-12-04 (#58 Step 6: 내용 변경 표시)_
 - 계획 초안 표: `docs/plans/README.md` — 3단계·4단계(4a·04b·04c) 초안은 모두 반영됨.
 - 2026-12-04 run #96 Step 5: 월 1회 내용 점검 도구 `npm run content:check`(`scripts/content-check.mjs`) — 전 레슨의 `TODO(확인 필요)` 자리(레슨·필드 경로)·오래된 updates(없음 또는 90일 넘음)·레슨별 피드백 수(`DATABASE_URL` 있을 때만, 읽기만·개수만)를 `docs/CONTENT_REVIEW.md` 표시 사이에 써요. 절차(도구 실행 → 확인 필요 항목 웹 확인 → 레슨 수정 계획 → updates 등급 기록)는 같은 문서. 첫 실행 결과(2026-12-04, DB 없음): 레슨 49개, 확인 필요 471자리(레슨 13개 — 1~3모듈), updates 없음 45개.
 - 콘텐츠: 4~6모듈 18레슨(4-1~4-6·5-1~5-6·6-1~6-6) 작성 완료(2026-12-04, #60), TODO(확인 필요) 65개
+- 2026-12-11: CI 화면 검사 단축 — '레슨 전체 실습 블록 순회'(크기마다 약 370초, 화면 검사 17분 중 12분)를 레슨별로 최대 4갈래 동시 실행(`lessonWorkers`, `SCREENS_WORKERS`로 조절). 검사 수·기준 그대로, `tests/screens-workers.test.mjs`가 지킴.
 - 2026-12-11: 엔진 2.24.0 호출 파일·공통 도구 맞춤(허브 `sync-engine`): .claude/agents/, .claude/skills/tdd-workflow, .claude/skills/verification-loop. 엔진 본문은 허브 @engine-stable.
 
 ## 결정한 것
