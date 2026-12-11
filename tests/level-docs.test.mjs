@@ -22,14 +22,37 @@ const REQUIRED_ITEMS = {
     "`levels`가 붙은 소제목(보통·숙련자용 '조금 더' 소제목 등)은 제목만이 아니라 그 안의 본문 블록(도식 포함)까지 통째로 그 수준에만 보인다.",
 };
 
-/** 문서 전체에서 HTML 주석(여러 줄 포함)과 ``` 코드 블록을 지워요. 절 밖에서 시작한 주석도 함께 처리돼요. */
+/**
+ * 펜스 코드 블록을 지워요(Markdown 규칙): 여는 구분자는 ` 또는 ~ 3개 이상, 닫는 구분자는 같은 문자로
+ * 여는 것 이상 길이이고 뒤에 공백만 와야 해요. 닫히지 않은 블록은 문서 끝까지 코드로 봐요.
+ */
+function stripFences(md) {
+  const out = [];
+  let fence = null; // { ch, len }
+  for (const line of md.split('\n')) {
+    if (fence) {
+      const close = /^[ \t]*(`{3,}|~{3,})[ \t]*$/.exec(line);
+      if (close && close[1][0] === fence.ch && close[1].length >= fence.len) fence = null;
+      continue;
+    }
+    const open = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(line);
+    // 백틱 펜스의 정보 문자열에는 백틱이 올 수 없어요(그러면 인라인 코드).
+    if (open && !(open[1][0] === '`' && open[2].includes('`'))) {
+      fence = { ch: open[1][0], len: open[1].length };
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
+/** 문서 전체에서 HTML 주석(여러 줄 포함)과 펜스 코드 블록을 지워요. 절 밖에서 시작한 주석도 함께 처리돼요. */
 function stripNonClaims(md) {
   let out = md.replace(/<!--[\s\S]*?-->/g, '');
   // 닫히지 않은 주석은 끝까지 주석으로 봐요(주장으로 세지 않음).
   const open = out.indexOf('<!--');
   if (open >= 0) out = out.slice(0, open);
-  out = out.replace(/^[ \t]*(```|~~~)[^\n]*\n[\s\S]*?^[ \t]*\1[ \t]*$/gm, '');
-  return out;
+  return stripFences(out);
 }
 
 /** 수준 안내 절: '- **코스는 모두 같고' 항목 줄부터 '- 이미 아는 모듈' 항목 줄까지. 없으면 null. */
@@ -122,6 +145,19 @@ test('반례: 주석·코드 블록 안 예시 문장은 주장으로 세지 않
   assert.deepEqual(missingClaims(withComment), ['common', 'terms', 'levels']);
   const withFence = removed.replace('- 이미 아는 모듈', `\`\`\`\n${fakes}\n\`\`\`\n  - 이미 아는 모듈`);
   assert.deepEqual(missingClaims(withFence), ['common', 'terms', 'levels']);
+});
+
+test('반례: 핵심 세 줄을 물결표 4개 코드 블록으로 감싸고 닫기 직전에 예시 줄을 더해도 실패해요', () => {
+  const block = Object.values(REQUIRED_ITEMS).map((s) => `    - ${s}`).join('\n');
+  assert.ok(plan.includes(block), '반례 준비 실패: 핵심 세 줄이 붙어 있지 않아요');
+  assert.deepEqual(missingClaims(plan.replace(block, `    ~~~~\n${block}\n    - 예시\n    ~~~~`)), ['common', 'terms', 'levels']);
+  // 닫는 구분자가 여는 것보다 길어도 닫혀요(그 뒤 정상 문서는 그대로 읽혀요).
+  assert.deepEqual(missingClaims(plan.replace(block, `    ~~~~\n- 예시\n    ~~~~~~\n${block}`)), []);
+  // 백틱 4개 블록 안의 ``` 줄이나 짧은 ~~~ 줄은 블록을 닫지 못해요.
+  assert.deepEqual(missingClaims(plan.replace(block, `    \`\`\`\`\n    \`\`\`\n${block}\n    \`\`\`\``)), ['common', 'terms', 'levels']);
+  assert.deepEqual(missingClaims(plan.replace(block, `    ~~~~\n    ~~~\n${block}\n    ~~~~`)), ['common', 'terms', 'levels']);
+  // 닫히지 않은 코드 블록은 문서 끝까지 코드라서 주장으로 세지 않아요.
+  assert.deepEqual(missingClaims(plan.replace(block, `    ~~~~\n${block}`)), ['section']);
 });
 
 test('반례: 부정형·다른 주어면 실패해요', () => {
