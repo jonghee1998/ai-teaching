@@ -77,6 +77,18 @@ export const LOGIN_REDIRECTS = [{ from: '/me', to: '/login?next=/me' }];
  */
 export const SCREENS_DB_PLACEHOLDER = 'postgres://127.0.0.1:9/screens-placeholder';
 
+/**
+ * 레슨 전체 실습 블록 순회를 몇 갈래로 나눠 돌지. 검사 수는 그대로, 레슨을 갈래마다 하나씩 가져가 동시에 열어요.
+ * SCREENS_WORKERS(1 이상 정수)가 있으면 그 값, 없으면 CPU 수(최대 4). 1이면 예전처럼 한 줄로 돌아요.
+ */
+export const LESSON_WORKERS_MAX = 4;
+export function lessonWorkers(env, cpus) {
+  const v = Number(env?.SCREENS_WORKERS);
+  if (Number.isInteger(v) && v >= 1) return v;
+  const c = Number.isInteger(cpus) && cpus >= 1 ? cpus : 1;
+  return Math.min(LESSON_WORKERS_MAX, c);
+}
+
 export function screensDatabaseUrl(env) {
   const url = env?.DATABASE_URL;
   return typeof url === 'string' && url.trim() ? url : SCREENS_DB_PLACEHOLDER;
