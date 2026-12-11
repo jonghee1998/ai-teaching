@@ -2012,7 +2012,13 @@ function selectedLessons() {
 }
 
 // 모든 레슨(content/lessons에서 읽음, scoped면 고른 레슨만) x 수준 x AI 쿼리를 열어 실습 블록(수·제목·via·안내)과 TODO 없음을 검사해요. 스크린샷은 찍지 않아요.
-async function checkAllLessons(page, base, sizeName) {
+// 레슨×수준×AI 조합(크기마다 약 470곳)을 한 탭으로 차례로 열면 CI에서 크기마다 5분 넘게 걸려(화면 잡 14분 중 11분, 2026-12-11 측정)
+// 탭 여러 개로 나눠 동시에 열어요. 탭 0은 앞 검사들의 브라우저 기억을 그대로 쓰는 원래 탭, 나머지는 새 컨텍스트(기억 없음).
+// 기대값은 방문마다 그 탭의 기억(ait:practice-ai)을 읽어 계산하므로 순서·탭이 달라도 판정은 같아요.
+const LESSON_WORKERS = Math.max(1, Number(process.env.SCREENS_LESSON_WORKERS) || 4);
+
+async function checkAllLessons(browser, page, base, size) {
+  const sizeName = size.name;
   const providers = JSON.parse(readFileSync(join(ROOT, 'content/providers.json'), 'utf8'));
   const queries = ['chatgpt:free,claude:free,gemini:free', 'none'];
   let bad = 0;
@@ -2021,16 +2027,26 @@ async function checkAllLessons(page, base, sizeName) {
     bad++;
     fail(msg);
   };
+  const jobs = [];
   for (const lesson of selectedLessons()) {
     const ledes = levelSignals(lesson);
-    for (const lv of LEVEL_KEYS) {
-      for (const q of queries) {
+    for (const lv of LEVEL_KEYS) for (const q of queries) jobs.push({ lesson, ledes, lv, q });
+  }
+  const extra = [];
+  const pages = [page];
+  for (let i = 1; i < Math.min(LESSON_WORKERS, jobs.length); i++) {
+    const ctx = await newPassContext(browser, { viewport: { width: size.width, height: size.height }, isMobile: size.name === 'mobile', hasTouch: size.name === 'mobile' });
+    extra.push(ctx);
+    pages.push(await ctx.newPage());
+  }
+  let next = 0;
+  const visit = async (page, { lesson, ledes, lv, q }) => {
         total++;
         const label = `${sizeName} ${lesson.id} ${lv} ai=${q}`;
         await page.goto(base + levelPath(lesson.id, lv, q), { waitUntil: 'networkidle' });
         if (!(await levelShows(page, ledes[lv]))) {
           report(`${label}: 수준 본문(explain[0] 또는 형식 3 소제목)이 안 보여요`);
-          continue;
+          return;
         }
         const picked = await page.evaluate(() => {
           try {
@@ -2064,7 +2080,7 @@ async function checkAllLessons(page, base, sizeName) {
         );
         if (got.length !== want.length) {
           report(`${label}: 블록 ${got.length}개, 기대 ${want.length}개`);
-          continue;
+          return;
         }
         const tabs = (await page.locator('section.practice .pr-pick label').allInnerTexts()).map(normalizeText);
         const wantTabs = want[0]?.tabs ?? [];
@@ -2080,9 +2096,15 @@ async function checkAllLessons(page, base, sizeName) {
         });
         const text = await page.evaluate(() => document.body.innerText);
         if (text.includes('TODO')) report(`${label}: 화면 글자에 TODO가 있어요`);
-      }
-    }
+  };
+  try {
+    await Promise.all(pages.map(async (p) => {
+      while (next < jobs.length) await visit(p, jobs[next++]);
+    }));
+  } finally {
+    await Promise.all(extra.map((c) => c.close()));
   }
+  check(total === jobs.length, `${sizeName}: 레슨 순회 조합 ${jobs.length}곳 모두 열어 봄 (탭 ${pages.length}개)`);
   check(bad === 0, `${sizeName}: 레슨 실습 블록 순회 ${total}곳 (어긋남 ${bad}곳)`);
 }
 
@@ -2209,7 +2231,7 @@ async function main() {
       if (on.diagramDetail) await checkDiagramDetail(browser, base, size, detailShots);
       if (on.allLessons) {
         console.log(`\n${size.name} 레슨 전체 실습 블록 순회`);
-        await checkAllLessons(page, base, size.name);
+        await checkAllLessons(browser, page, base, size);
       }
       await context.close();
     }
