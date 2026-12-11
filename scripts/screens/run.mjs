@@ -2039,6 +2039,8 @@ async function checkAllLessons(browser, context, base, size) {
   };
   console.log(`  (${lessons.length}개 레슨을 ${n}갈래로)`);
   await Promise.all(Array.from({ length: n }, worker));
+  const expected = lessons.length * LEVEL_KEYS.length * 2;   // 레슨 × 수준 × AI 쿼리 2개
+  check(counts.total === expected, `${sizeName}: 레슨 순회 조합 ${expected}곳 모두 열어 봄 (${n}갈래)`);
   check(counts.bad === 0, `${sizeName}: 레슨 실습 블록 순회 ${counts.total}곳 (어긋남 ${counts.bad}곳)`);
 }
 

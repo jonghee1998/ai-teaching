@@ -32,6 +32,8 @@ test('레슨 순회: 고른 레슨을 하나도 빼지 않고 갈래마다 나�
   assert.match(all, /await Promise\.all\(Array\.from\(\{ length: n \}, worker\)\);/);
   assert.match(all, /storageState: state,/, '원래 컨텍스트의 쿠키·저장값을 복사해요');
   assert.match(all, /newPassContext\(browser,/, '첫 진입 게이트를 건너뛰는 같은 방식으로 열어요');
+  assert.match(all, /const expected = lessons\.length \* LEVEL_KEYS\.length \* 2;/, '돌린 뒤에도 조합 수를 세어 빠짐이 없는지 확인해요');
+  assert.match(all, /check\(counts\.total === expected,/);
   assert.match(all, /check\(counts\.bad === 0, `\$\{sizeName\}: 레슨 실습 블록 순회 \$\{counts\.total\}곳/);
   const one = fn('checkLessonBlocks');
   assert.match(one, /for \(const lv of LEVEL_KEYS\) \{\n\s+for \(const q of queries\) \{\n\s+counts\.total\+\+;/, '레슨마다 수준 × AI 쿼리를 모두 열어요');
