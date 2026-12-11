@@ -24,6 +24,7 @@ _마지막 갱신: 2026-12-04 (#58 Step 6: 내용 변경 표시)_
 - 콘텐츠: 4~6모듈 18레슨(4-1~4-6·5-1~5-6·6-1~6-6) 작성 완료(2026-12-04, #60), TODO(확인 필요) 65개
 
 ## 결정한 것
+- 2026-12-11: 허브 엔진 `@engine-stable` 전환 — 옛 복사본 `scripts/orch/` 삭제, 호출 파일 13개(허브 `sync-engine`), CI의 doc-sync·pii-scan·screens-needed는 허브 엔진 액션. `impact-map.json`에 `uiPaths`(화면 파일, impeccable 필수)·`screensSkipPaths`(화면 무관 경로) 추가, 옛 '엔진 버전' 규칙 삭제. 동시 실행 `ORCH_PARALLEL`=2. 토큰은 사용자가 모든 저장소·만료 없음 토큰 하나로 통일(BOT_PAT).
 - PM PR 자동 반영(2026-12-05, 엔진 2.11.0): PM이 올린 PR에는 라벨 `orch:pm`을 붙인다. CI 통과 + 그 커밋의 Codex 검수 지적 없음이면 엔진 `pm-merge`가 squash 반영한다. 운영 DB 마이그레이션·주문·매매 실행 코드가 든 PR은 건너뛰고 사람 반영 댓글을 남긴다.
 - 2026-12-04: 공개 저장소. 나중에 일반 공개할 수 있게 설계.
 - 게임(롤) 테마 없이 일상 비유로 설명.
@@ -52,7 +53,7 @@ _마지막 갱신: 2026-12-04 (#58 Step 6: 내용 변경 표시)_
   - 시도 기록·만료 세션 정리는 요청이 올 때만 일어나요(cron 없음). 그래서 문구도 '다음 가입·로그인 시도 때 함께 지워요(이용이 없으면 늦어질 수 있어요)'로 적었어요. 요청과 상관없는 정기 정리(예: Vercel Cron)는 이번 범위 밖 — 필요하면 나중에 더하고, 그때 처리방침 문구도 같이 고쳐요.
   - 동작(보관·삭제 범위)을 바꾸면 `lib/legal-text.ts`와 `tests/legal-text.test.mjs`도 같이 고쳐요.
 - 2026-12-04(#45 Step 6): 내 정보 화면(/me) 계정 칸 — 이름·비밀번호 바꾸기(바꾸면 다른 기기는 로그아웃), 로그아웃, 회원 탈퇴(비밀번호 다시 확인). 비로그인은 /login?next=/me로 보냄(쿠키 없으면 DB 안 감). 내 AI 구성·진도 칸은 자리만('곧 저장돼요') — 4b에서 연결.
-- 2026-12-04(#45): **인증·DB를 바꾸는 실행은 auto_merge false이고, 최종 PR은 사람이 확인한 뒤 반영**해요. 엔진은 자동 모드(ORCH_AUTO)가 켜져 있으면 auto_merge를 무시하므로(scripts/orch/main.mjs openFinal), 그런 실행 동안은 운영자가 ORCH_AUTO를 꺼 두고 최종 PR을 직접 확인해요.
+- 2026-12-04(#45): **인증·DB를 바꾸는 실행은 auto_merge false이고, 최종 PR은 사람이 확인한 뒤 반영**해요. 엔진은 자동 모드(ORCH_AUTO)가 켜져 있으면 auto_merge를 무시하므로(허브 엔진 scripts/orch/main.mjs openFinal), 그런 실행 동안은 운영자가 ORCH_AUTO를 꺼 두고 최종 PR을 직접 확인해요.
 
 - 2026-12-04(run #91 Step 3): 관리자 = `ADMIN_LOGIN_IDS`에 든 아이디 **그리고** 발급 스크립트가 채운 `users.admin_issued_at`. 관리자 아이디는 공개 가입에서 예약(금칙어와 같은 문구), 운영자가 `scripts/admin-account.mjs`로만 발급·재발급(`--reset`). 공개 가입으로 먼저 만든 일반 계정과 겹치면 발급을 거부하고 새 아이디를 고름(승격 없음). 공통 가드 `lib/admin.ts`는 읽기 전용(만료 세션 행도 안 지움), 비관리자는 모두 404.
 - 2026-12-04(run #91 Step 4): `GET /api/auth/me` 응답이 유효한 세션일 때 `{ user, admin }`으로 바뀜(admin은 서버가 `isAdminSession`으로 판정, 발급된 관리자만 true). 쿠키 없음·무효·만료의 `{ user: null }` 계약(쿠키 없음은 DB 안 감, 무효·만료는 쿠키 삭제)은 그대로. 상단 바 '관리' 링크는 `AccountLink`가 이 값으로 브라우저에서 그림(SiteHeader·레슨·홈 정적 생성 유지). 관리 화면 `/admin`(가입자)·`/admin/feedback`(피드백)은 틀과 빈 상태 안내만 — 페이지는 `requireAdminPage()` → 페이지 전용 로더(`lib/admin-pages.ts`) 순서, 두 경로는 `ADMIN_ROUTES`에 GET 항목. 새 마이그레이션 없음.

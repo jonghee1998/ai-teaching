@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs scripts/orch/*.test.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "screens": "npm run test:build && node scripts/screens/run.mjs",
     "screens:quality": "node scripts/screens/run.mjs --quality",
     "screens:admin": "node --experimental-strip-types scripts/screens/admin-frame.mjs",
@@ -15,7 +15,6 @@
     "test:build": "node --experimental-strip-types --test tests/build-meta.test.mjs",
     "content:check": "node scripts/content-check.mjs",
     "content:v3-warnings": "node --experimental-strip-types scripts/lesson-v3-warnings.mjs",
-    "pii-scan": "node scripts/orch/pii-scan.mjs",
     "test:db": "node --experimental-strip-types --test --test-concurrency=1 tests/db/*.test.mjs"
   },
   "dependencies": {
