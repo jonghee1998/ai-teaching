@@ -24,6 +24,7 @@ _마지막 갱신: 2026-12-04 (#58 Step 6: 내용 변경 표시)_
 - 콘텐츠: 4~6모듈 18레슨(4-1~4-6·5-1~5-6·6-1~6-6) 작성 완료(2026-12-04, #60), TODO(확인 필요) 65개
 - 2026-12-11: CI 화면 검사 단축 — '레슨 전체 실습 블록 순회'(크기마다 약 370초, 화면 검사 17분 중 12분)를 레슨별로 최대 4갈래 동시 실행(`lessonWorkers`, `SCREENS_WORKERS`로 조절). 검사 수·기준 그대로, `tests/screens-workers.test.mjs`가 지킴.
 - 2026-12-11: 엔진 2.24.0 호출 파일·공통 도구 맞춤(허브 `sync-engine`): .claude/agents/, .claude/skills/tdd-workflow, .claude/skills/verification-loop. 엔진 본문은 허브 @engine-stable.
+- 2026-12-12: 엔진 2.30.0 호출 파일·공통 도구 맞춤(허브 `sync-engine`): orchestrator.yml. 엔진 본문은 허브 @engine-stable.
 
 ## 결정한 것
 - 2026-12-11: 허브 엔진 `@engine-stable` 전환 — 옛 복사본 `scripts/orch/` 삭제, 호출 파일 13개(허브 `sync-engine`), CI의 doc-sync·pii-scan·screens-needed는 허브 엔진 액션. `impact-map.json`에 `uiPaths`(화면 파일, impeccable 필수)·`screensSkipPaths`(화면 무관 경로) 추가, 옛 '엔진 버전' 규칙 삭제. 동시 실행은 엔진 기본 2(변수 없음, 2.23.3). 토큰은 사용자가 모든 저장소·만료 없음 토큰 하나로 통일(BOT_PAT).
