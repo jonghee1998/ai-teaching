@@ -10,6 +10,7 @@
 // Step 7: 피드백 탭 가짜 의견 목록(feedback-list: 순위·거르기·의견 카드·처리 상태·쪽 넘기기, 본문에 '<script>' 글자와 줄바꿈)도 찍고,
 // 거르기 칸·의견 카드가 화면 안에 있는지, 본문이 글자로만 보이는지(script 요소 없음) 봐요.
 // 결과: admin-{users,feedback,users-list,user-detail,user-reset-confirm,user-reset-done,feedback-list}.png × 두 크기 = 14장.
+// 2026-12-12: 진짜 관리 경로(admin-routes.mjs)도 열어, 로그인 안 함·가짜 세션 쿠키면 404인지 먼저 봐요. CI `npm run screens`가 이 파일까지 돌려요.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -21,6 +22,7 @@ import { AdminResetView, AdminUserView, AdminView } from '../../components/Admin
 import { summarizeProgress } from '../../lib/admin-progress-calc.ts';
 import { DEFAULT_FEEDBACK_FILTER } from '../../lib/admin-feedback-calc.ts';
 import { SIZES, boxInside } from './checks.mjs';
+import { ADMIN_PATHS, lockedOk } from './admin-routes.mjs';
 
 const ROOT = process.cwd();
 const OUT = resolve(ROOT, process.env.SCREENS_DIR || '.screens');
@@ -170,6 +172,13 @@ async function main() {
       }
       if (Date.now() > until) throw new Error('next start가 준비되지 않았어요');
       await new Promise((r) => setTimeout(r, 300));
+    }
+    console.log('\n진짜 관리 경로: 관리자가 아니면 404');
+    for (const { path } of ADMIN_PATHS) {
+      for (const [who, headers] of [['로그인 안 함', {}], ['가짜 세션', { cookie: `sid=${'a'.repeat(64)}` }]]) {
+        const res = await fetch(base + path, { headers, redirect: 'manual' });
+        check(lockedOk(res.status), `${path} (${who}): 404 (${res.status})`);
+      }
     }
     for (const size of SIZES) {
       for (const view of VIEWS) {

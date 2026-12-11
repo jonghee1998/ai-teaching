@@ -8,7 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "screens": "npm run test:build && node scripts/screens/run.mjs",
+    "screens": "npm run test:build && node scripts/screens/run.mjs && npm run screens:admin",
     "screens:quality": "node scripts/screens/run.mjs --quality",
     "screens:admin": "node --experimental-strip-types scripts/screens/admin-frame.mjs",
     "admin-account": "node --experimental-strip-types scripts/admin-account.mjs",
