@@ -37,21 +37,83 @@ for (const [name, doc] of [
   });
 }
 
-test('PROJECT_PLAN 수준 안내 절은 형식 3 실제 동작 세 가지를 각각 말해요', () => {
+/**
+ * 형식 3 동작을 말하는 긍정형 문장 세 가지. 서술어는 문장 끝에 긍정형으로 와야 해요
+ * ('같지 않다'·'보이지 않는다'·'같다고 할 수 없다'처럼 뒤집으면 통과하지 않음).
+ */
+// '~만이 아니라'(범위를 넓히는 말)는 부정이 아니에요.
+const NEGATION = /않|아니(?!라)|없다|못 ?하|못 ?보|다르다|달라진다/;
+/** 서술어 뒤 문장 끝(마침표 선택)까지만 허용. */
+const END = String.raw`\.?\s*$`;
+const POSITIVE_CLAIMS = [
+  {
+    label: '공통 소제목의 본문·실수·실습·체크는 모든 수준이 같다',
+    // 주어부: 공통 소제목 … 본문·실수·실습·체크 / 서술어: '모든 수준이 같다'로 끝남
+    subject: (l) => l.includes('공통 소제목') && ['본문', '실수', '실습', '체크'].every((w) => l.includes(w)),
+    predicate: new RegExp(`모든 수준이 (똑)?같다${END}`),
+  },
+  {
+    label: '용어 풀이는 왕초보에게만 보인다',
+    subject: (l) => l.includes('용어 풀이'),
+    predicate: new RegExp(`왕초보(\\([^)]*\\))?에게만 보인다${END}`),
+  },
+  {
+    label: 'levels 소제목은 그 안의 본문까지 해당 수준에만 보인다',
+    subject: (l) => l.includes('`levels`가 붙은 소제목') && /본문[^.]*까지/.test(l),
+    predicate: new RegExp(`(해당|그) 수준에만 보인다${END}`),
+  },
+];
+
+/** 한 줄이 긍정형 주장 하나를 말하는지: 주어부 포함 + 긍정 서술어로 끝남 + 서술어 부분에 부정 없음. */
+function saysPositively(line, claim) {
+  const text = line.replace(/^\s*-\s*/, '');
+  if (!claim.subject(text)) return false;
+  const m = claim.predicate.exec(text);
+  if (!m) return false;
+  // 서술어 직전 절(마지막 쉼표 뒤)에 부정 표현이 끼어 있으면 안 됨(예: '같지 않고 모든 수준이 같다' 같은 뒤집기 방지)
+  const lastClause = text.slice(0, m.index).split(/[,，]/).pop();
+  return !NEGATION.test(lastClause) && !NEGATION.test(m[0]);
+}
+
+test('PROJECT_PLAN 수준 안내 절은 형식 3 실제 동작 세 가지를 각각 긍정형으로 말해요', () => {
   const section = levelGuideSection(PLAN);
-  const has = (pred) => section.some(pred);
-  assert.ok(
-    has((l) => l.includes('공통 소제목') && ['본문', '실수', '실습', '체크'].every((w) => l.includes(w)) && l.includes('같')),
-    '수준 안내 절에 "공통 소제목의 본문·실수·실습·체크는 모든 수준이 같다"는 문장이 없어요',
-  );
-  assert.ok(
-    has((l) => l.includes('왕초보') && l.includes('용어 풀이') && l.includes('에게만')),
-    '수준 안내 절에 "왕초보에게만 용어 풀이가 보인다"는 문장이 없어요',
-  );
-  assert.ok(
-    has((l) => l.includes('levels') && l.includes('본문') && /(해당|그) 수준에만/.test(l)),
-    '수준 안내 절에 "levels 소제목은 그 안의 본문까지 해당 수준에만 보인다"는 문장이 없어요',
-  );
+  for (const claim of POSITIVE_CLAIMS) {
+    assert.ok(
+      section.some((l) => saysPositively(l, claim)),
+      `수준 안내 절에 "${claim.label}"는 긍정형 문장이 없어요(서술어가 문장 끝에 긍정형으로 와야 해요)`,
+    );
+  }
+});
+
+test('긍정형 검사는 부정으로 뒤집힌 문장을 통과시키지 않아요', () => {
+  const good = [
+    '- 공통 소제목(`levels` 없음)의 본문·자주 하는 실수·실습·체크는 모든 수준이 같다.',
+    '- 용어 풀이 한 줄(`sections[].terms`)은 왕초보(`beginner0`)에게만 보인다.',
+    "- `levels`가 붙은 소제목(보통·숙련자 '조금 더' 소제목 등)은 제목만이 아니라 그 안의 본문 블록(도식 포함)까지 통째로 해당 수준에만 보인다.",
+  ];
+  const bad = [
+    [
+      '- 공통 소제목(`levels` 없음)의 본문·자주 하는 실수·실습·체크는 모든 수준이 같지 않다.',
+      '- 공통 소제목(`levels` 없음)의 본문·자주 하는 실수·실습·체크는 모든 수준이 같다고 할 수 없다.',
+      '- 공통 소제목(`levels` 없음)의 본문·자주 하는 실수·실습·체크는 수준마다 다르다.',
+    ],
+    [
+      '- 용어 풀이 한 줄(`sections[].terms`)은 왕초보(`beginner0`)에게만 보이지 않는다.',
+      '- 용어 풀이 한 줄(`sections[].terms`)은 왕초보(`beginner0`)에게만 보인다고 할 수 없다.',
+      '- 용어 풀이 한 줄(`sections[].terms`)은 모든 수준에 보인다.',
+    ],
+    [
+      "- `levels`가 붙은 소제목(보통·숙련자 '조금 더' 소제목 등)은 제목만이 아니라 그 안의 본문 블록(도식 포함)까지 통째로 해당 수준에만 보이지 않는다.",
+      "- `levels`가 붙은 소제목(보통·숙련자 '조금 더' 소제목 등)은 제목만이 아니라 그 안의 본문 블록(도식 포함)까지 통째로 해당 수준에만 보인다고 할 수 없다.",
+      "- `levels`가 붙은 소제목(보통·숙련자 '조금 더' 소제목 등)은 제목만 해당 수준에만 보인다.",
+    ],
+  ];
+  POSITIVE_CLAIMS.forEach((claim, i) => {
+    assert.ok(saysPositively(good[i], claim), `긍정 문장을 못 알아봐요: ${claim.label}`);
+    for (const line of bad[i]) {
+      assert.ok(!saysPositively(line, claim), `뒤집힌 문장이 통과해요: ${line}`);
+    }
+  });
 });
 
 test('수준 안내 절은 수준 표 아래, 레슨 구성 절(75행 근처) 앞에 있어요 — 다른 절 문장으로 통과하지 않게', () => {
