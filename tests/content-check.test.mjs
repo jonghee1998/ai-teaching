@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
+  DEFAULT_STALE_DAYS,
   END,
   START,
   TOKEN,
@@ -128,7 +129,19 @@ test('실제 저장소 레슨으로 보고서가 만들어지고 문서에 절�
   const report = buildReport({ lessons, today: '2026-12-04', staleDays: 90, feedback: { status: '건너뜀', counts: null } });
   assert.match(report, new RegExp(`\\| 레슨 수 \\| ${lessons.length} \\|`));
   const doc = fs.readFileSync(path.join(ROOT, 'docs', 'CONTENT_REVIEW.md'), 'utf8');
-  for (const s of [START, END, '점검 절차', '확인 필요 항목 웹 확인', '레슨 수정 계획', 'updates 등급 기록', 'PM이 `.github/workflows/`에 추가']) {
+  for (const s of [
+    START,
+    END,
+    '점검 절차',
+    '확인 필요 항목 웹 확인',
+    '레슨 수정 계획',
+    'updates 등급 기록',
+    'PM이 `.github/workflows/`에 추가',
+    // 절차 1번: 레슨 밖 파일 범위
+    '레슨 밖 파일(`content/providers.json` 요금제 표시·`content/glossary.json` 용어 풀이)의 `TODO(확인 필요)` 자리도 훑어',
+    // 재생성 규칙(레슨 추가·삭제·제목 변경 포함)
+    '보고서 출력에 영향을 주는 변경(레슨의 updates·TODO(확인 필요) 변경, 레슨 추가·삭제, 레슨 제목 변경, content/providers.json·content/glossary.json의 TODO 변경)을 한 PR은 같은 PR에서 content:check를 다시 돌려 보고서를 맞춘다',
+  ]) {
     assert.ok(doc.includes(s), `문서에 '${s}'`);
   }
   assert.ok(doc.indexOf(START) < doc.indexOf('| 레슨 수 |'), '도구 결과가 표시 안에 들어 있어야 해요');
@@ -195,4 +208,149 @@ test('레슨 밖 파일의 JSON이 깨졌으면 실패 코드와 파일 이름',
   assert.notEqual(failed.status, 0);
   assert.match(failed.stderr, /content\/glossary\.json/);
   assert.equal(fs.existsSync(path.join(root, 'docs', 'CONTENT_REVIEW.md')), false, '깨지면 결과 파일을 쓰지 않아요');
+});
+
+// ── docs/CONTENT_REVIEW.md 보고서가 지금 파일과 같은지 ──────────────────────
+// 문서 머리말의 날짜·요약의 기준 일수로 실제 저장소 보고서를 다시 만들어, 표시 사이와 줄 단위로 비교해요.
+// DB에 따라 달라지는 것(요약 '피드백 수' 행, 레슨별 현황 마지막 '피드백' 칸)만 빼요.
+
+/** 문서에서 표시 사이 보고서를 꺼내요. */
+function docReport(doc) {
+  const s = doc.indexOf(START);
+  const e = doc.indexOf(END);
+  assert.ok(s >= 0 && e > s, 'docs/CONTENT_REVIEW.md에 content-check 표시가 있어야 해요');
+  return doc.slice(s + START.length, e).trim();
+}
+
+/** 보고서 머리말의 생성 날짜와 요약의 기준 일수. 못 읽으면 null. */
+function reportParams(report) {
+  const today = /^_생성: (\d{4}-\d{2}-\d{2}) /m.exec(report)?.[1] ?? null;
+  const days = /\| 오래된 updates\(없음 또는 (\d+)일 넘음\) \|/.exec(report)?.[1];
+  return { today, staleDays: days === undefined ? null : Number(days) };
+}
+
+/** 줄마다 구역(요약·현황·목록)을 붙이고, DB에 따라 달라지는 부분을 빼요. */
+function normalizeReport(report) {
+  let section = '머리말';
+  const out = [];
+  for (const line of report.split('\n')) {
+    if (line === '### 요약') section = '요약';
+    else if (line === '### 레슨별 현황') section = '현황';
+    else if (line.startsWith('### ') && line.endsWith(' 목록')) section = '목록';
+    if (section === '요약' && line.startsWith('| 피드백 수 |')) continue;
+    let text = line;
+    if (section === '현황' && /^\| [^-]/.test(line) && !line.startsWith('| 레슨 |')) {
+      text = line.replace(/ [^|]*\|$/, ' (피드백 뺌) |'); // 마지막 칸(피드백)에는 '|'가 없어요
+    }
+    out.push({ section, text });
+  }
+  return out;
+}
+
+const firstCell = (line) => /^\| ((?:[^|\\]|\\.)*?) \|/.exec(line)?.[1] ?? '(칸 없음)';
+
+/** 문서 보고서와 만든 보고서를 비교해 처음 다른 줄을 설명하는 메시지(같으면 null). */
+function compareReport(docText, builtText, { today, staleDays }) {
+  const a = normalizeReport(docText);
+  const b = normalizeReport(builtText);
+  const n = Math.max(a.length, b.length);
+  let i = 0;
+  while (i < n && a[i]?.text === b[i]?.text) i++;
+  if (i === n) return null;
+  const lines = a[i] ? a : b;
+  const at = lines[i];
+  let where;
+  if (at.section === '요약') where = `요약 '${firstCell(at.text)}' 행`;
+  else if (at.section === '현황') where = `레슨별 현황 레슨 ${firstCell(at.text)} 행`;
+  else if (at.section === '목록') {
+    // 개별 TODO 행에는 레슨 id·파일명이 없어요 — 위로 거슬러 가장 가까운 <details><summary> 줄에서 꺼내요.
+    let j = i;
+    while (j >= 0 && !lines[j].text.startsWith('<details><summary>')) j--;
+    if (j < 0) where = 'TODO 목록(첫 <details> 앞)';
+    else {
+      const s = lines[j].text;
+      const file = /^<details><summary><code>([^<]+)<\/code>/.exec(s)?.[1];
+      const lesson = /^<details><summary>(\S+) /.exec(s)?.[1];
+      where = file ? `TODO 목록 레슨 밖 파일 ${file}` : `TODO 목록 레슨 ${lesson}`;
+    }
+  } else where = '머리말';
+  const stale = staleDays === DEFAULT_STALE_DAYS ? '' : ` --stale-days ${staleDays}`;
+  const cmd = `npm run content:check -- --no-db --today ${today}${stale}`;
+  return [
+    `docs/CONTENT_REVIEW.md 보고서가 지금 파일과 달라요 — ${where} (${i + 1}번째 줄)`,
+    `  문서: ${a[i]?.text ?? '(줄 없음)'}`,
+    `  만든: ${b[i]?.text ?? '(줄 없음)'}`,
+    `\`${cmd}\`로 다시 만드세요.`,
+  ].join('\n');
+}
+
+const REVIEW_DOC = path.join(ROOT, 'docs', 'CONTENT_REVIEW.md');
+
+function buildRealReport(params) {
+  return buildReport({
+    lessons: loadLessons(ROOT),
+    extras: loadExtraContent(ROOT),
+    today: params.today,
+    staleDays: params.staleDays,
+    feedback: { status: '건너뜀(--no-db)', counts: null },
+  });
+}
+
+function readDocParams() {
+  const report = docReport(fs.readFileSync(REVIEW_DOC, 'utf8'));
+  const params = reportParams(report);
+  assert.ok(params.today, '보고서 머리말에서 `_생성: YYYY-MM-DD`를 읽지 못했어요');
+  assert.ok(Number.isInteger(params.staleDays), "요약에서 '오래된 updates(없음 또는 N일 넘음)'를 읽지 못했어요");
+  return { report, params };
+}
+
+test('docs/CONTENT_REVIEW.md 보고서(요약·레슨별 현황·TODO 목록)가 지금 파일로 다시 만든 것과 같음', () => {
+  const { report, params } = readDocParams();
+  const msg = compareReport(report, buildRealReport(params), params);
+  assert.equal(msg, null, msg ?? '');
+});
+
+test('보고서 비교 메시지: 요약 항목명·레슨 id·가장 가까운 <details> 요약의 레슨/파일과 재생성 명령', () => {
+  const { report, params } = readDocParams();
+  const built = buildRealReport(params);
+  const cmd = `npm run content:check -- --no-db --today ${params.today}`;
+  const edit = (pred, fn, offset = 0) => {
+    const lines = report.split('\n');
+    const k = lines.findIndex(pred);
+    assert.ok(k >= 0, '바꿀 줄을 찾아야 해요');
+    lines[k + offset] = fn(lines[k + offset]);
+    return lines.join('\n');
+  };
+  // 피드백 수·피드백 칸만 다르면 같다고 봐요
+  const fbOnly = report
+    .replace(/^\| 피드백 수 \| .* \|$/m, '| 피드백 수 | DB에서 읽음 |')
+    .replace(/^(\| 1-1 \| .*) — \|$/m, '$1 3 (bug 3) |');
+  assert.notEqual(fbOnly, report);
+  assert.equal(compareReport(fbOnly, built, params), null);
+  // ① 요약 행 → 항목명
+  let m = compareReport(edit((l) => l.startsWith('| 레슨 수 |'), () => '| 레슨 수 | 999 |'), built, params);
+  assert.match(m, /요약 '레슨 수' 행/);
+  assert.ok(m.includes('문서: | 레슨 수 | 999 |') && m.includes(cmd), m);
+  // ② 레슨별 현황 칸 → 레슨 id
+  m = compareReport(edit((l) => l.startsWith('| 2-3 |'), (l) => l.replace(/\| \d{4}-\d{2}-\d{2} \|/, '| 2000-01-01 |')), built, params);
+  assert.match(m, /레슨별 현황 레슨 2-3 행/);
+  assert.ok(m.includes(cmd), m);
+  // ③ 레슨 TODO 행 → 위의 가장 가까운 <details> 요약의 레슨 id (요약 줄·빈 줄·표 머리·구분 다음이 첫 TODO 행)
+  const lessonSummary = report.split('\n').find((l) => /^<details><summary>\d/.test(l));
+  assert.ok(lessonSummary, '레슨 TODO 목록이 있어야 해요');
+  const lessonId = /^<details><summary>(\S+) /.exec(lessonSummary)[1];
+  m = compareReport(edit((l) => l === lessonSummary, (l) => l.replace(TOKEN, `${TOKEN} 바뀜`), 4), built, params);
+  assert.ok(m.includes(`TODO 목록 레슨 ${lessonId}`) && m.includes(cmd), m);
+  // ③ 레슨 밖 파일 TODO 행 → 파일 이름
+  const extraSummary = report.split('\n').find((l) => l.startsWith('<details><summary><code>content/'));
+  assert.ok(extraSummary, '레슨 밖 파일 TODO 목록이 있어야 해요');
+  const file = /<code>([^<]+)<\/code>/.exec(extraSummary)[1];
+  m = compareReport(edit((l) => l === extraSummary, (l) => l.replace(TOKEN, `${TOKEN} 바뀜`), 4), built, params);
+  assert.ok(m.includes(`TODO 목록 레슨 밖 파일 ${file}`) && m.includes(cmd), m);
+  // summary 줄 자신이 다르면 그 줄에서 바로 꺼내요
+  m = compareReport(edit((l) => l === extraSummary, (l) => l.replace(/ — \d+개/, ' — 0개')), built, params);
+  assert.ok(m.includes(`TODO 목록 레슨 밖 파일 ${file}`), m);
+  // 기준 일수가 90이 아니면 --stale-days도 안내
+  m = compareReport(edit((l) => l.startsWith('| 레슨 수 |'), () => '| 레슨 수 | 0 |'), built, { ...params, staleDays: 30 });
+  assert.ok(m.includes(`${cmd} --stale-days 30\``), m);
 });
