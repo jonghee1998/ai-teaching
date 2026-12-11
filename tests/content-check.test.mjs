@@ -310,47 +310,66 @@ test('docs/CONTENT_REVIEW.md 보고서(요약·레슨별 현황·TODO 목록)가
   assert.equal(msg, null, msg ?? '');
 });
 
+// 메시지 형식은 고정 테스트 데이터(가짜 레슨·가짜 레슨 밖 파일)로 확인해요 — 실제 레슨을 지우거나
+// TODO를 모두 해결해도 이 테스트는 그대로 통과해야 해요.
+function fixtureReports() {
+  const root = makeFixture();
+  writeExtras(root, {
+    providers: JSON.stringify({ providers: [{ id: 'fake-ai', plans: [{ id: 'free', note: `한도 ${TOKEN}` }] }] }),
+    glossary: JSON.stringify({ terms: [{ term: '가짜 용어', short: `뜻 ${TOKEN}` }] }),
+  });
+  const params = { today: '2026-12-04', staleDays: DEFAULT_STALE_DAYS };
+  const base = { lessons: loadLessons(root), extras: loadExtraContent(root), ...params };
+  const skipped = buildReport({ ...base, feedback: { status: '건너뜀(--no-db)', counts: null } });
+  const fromDb = buildReport({
+    ...base,
+    feedback: { status: 'DB에서 읽음(가짜)', counts: new Map([['1-1', { total: 3, byKind: { bug: 3 } }]]) },
+  });
+  const emptyDb = buildReport({ ...base, feedback: { status: 'DB에서 읽음(빈 결과)', counts: new Map() } });
+  return { params, skipped, fromDb, emptyDb };
+}
+
 test('보고서 비교 메시지: 요약 항목명·레슨 id·가장 가까운 <details> 요약의 레슨/파일과 재생성 명령', () => {
-  const { report, params } = readDocParams();
-  const built = buildRealReport(params);
+  const { params, skipped: built, fromDb, emptyDb } = fixtureReports();
   const cmd = `npm run content:check -- --no-db --today ${params.today}`;
-  const edit = (pred, fn, offset = 0) => {
+  const edit = (report, pred, fn, offset = 0) => {
     const lines = report.split('\n');
     const k = lines.findIndex(pred);
     assert.ok(k >= 0, '바꿀 줄을 찾아야 해요');
     lines[k + offset] = fn(lines[k + offset]);
     return lines.join('\n');
   };
-  // 피드백 수·피드백 칸만 다르면 같다고 봐요
-  const fbOnly = report
-    .replace(/^\| 피드백 수 \| .* \|$/m, '| 피드백 수 | DB에서 읽음 |')
-    .replace(/^(\| 1-1 \| .*) — \|$/m, '$1 3 (bug 3) |');
-  assert.notEqual(fbOnly, report);
-  assert.equal(compareReport(fbOnly, built, params), null);
+  assert.equal(compareReport(built, built, params), null);
+  // 피드백 수·피드백 칸만 다르면 같다고 봐요(DB로 만든 보고서끼리·건너뜀 보고서와 어느 쪽으로 비교해도)
+  for (const [a, b] of [[fromDb, built], [built, fromDb], [emptyDb, built], [fromDb, emptyDb]]) {
+    assert.notEqual(a, b);
+    assert.equal(compareReport(a, b, params), null);
+  }
   // ① 요약 행 → 항목명
-  let m = compareReport(edit((l) => l.startsWith('| 레슨 수 |'), () => '| 레슨 수 | 999 |'), built, params);
+  let m = compareReport(edit(built, (l) => l.startsWith('| 레슨 수 |'), () => '| 레슨 수 | 999 |'), built, params);
   assert.match(m, /요약 '레슨 수' 행/);
   assert.ok(m.includes('문서: | 레슨 수 | 999 |') && m.includes(cmd), m);
   // ② 레슨별 현황 칸 → 레슨 id
-  m = compareReport(edit((l) => l.startsWith('| 2-3 |'), (l) => l.replace(/\| \d{4}-\d{2}-\d{2} \|/, '| 2000-01-01 |')), built, params);
-  assert.match(m, /레슨별 현황 레슨 2-3 행/);
+  m = compareReport(edit(built, (l) => l.startsWith('| 1-10 |'), (l) => l.replace(/\| \d{4}-\d{2}-\d{2} \|/, '| 2000-01-01 |')), built, params);
+  assert.match(m, /레슨별 현황 레슨 1-10 행/);
   assert.ok(m.includes(cmd), m);
   // ③ 레슨 TODO 행 → 위의 가장 가까운 <details> 요약의 레슨 id (요약 줄·빈 줄·표 머리·구분 다음이 첫 TODO 행)
-  const lessonSummary = report.split('\n').find((l) => /^<details><summary>\d/.test(l));
-  assert.ok(lessonSummary, '레슨 TODO 목록이 있어야 해요');
-  const lessonId = /^<details><summary>(\S+) /.exec(lessonSummary)[1];
-  m = compareReport(edit((l) => l === lessonSummary, (l) => l.replace(TOKEN, `${TOKEN} 바뀜`), 4), built, params);
-  assert.ok(m.includes(`TODO 목록 레슨 ${lessonId}`) && m.includes(cmd), m);
-  // ③ 레슨 밖 파일 TODO 행 → 파일 이름
-  const extraSummary = report.split('\n').find((l) => l.startsWith('<details><summary><code>content/'));
-  assert.ok(extraSummary, '레슨 밖 파일 TODO 목록이 있어야 해요');
-  const file = /<code>([^<]+)<\/code>/.exec(extraSummary)[1];
-  m = compareReport(edit((l) => l === extraSummary, (l) => l.replace(TOKEN, `${TOKEN} 바뀜`), 4), built, params);
-  assert.ok(m.includes(`TODO 목록 레슨 밖 파일 ${file}`) && m.includes(cmd), m);
-  // summary 줄 자신이 다르면 그 줄에서 바로 꺼내요
-  m = compareReport(edit((l) => l === extraSummary, (l) => l.replace(/ — \d+개/, ' — 0개')), built, params);
-  assert.ok(m.includes(`TODO 목록 레슨 밖 파일 ${file}`), m);
+  const isLessonSummary = (l) => l.startsWith('<details><summary>1-1 ');
+  m = compareReport(edit(built, isLessonSummary, (l) => l.replace(TOKEN, `${TOKEN} 바뀜`), 4), built, params);
+  assert.ok(m.includes('TODO 목록 레슨 1-1') && m.includes(cmd), m);
+  // 두 번째 TODO 행이 달라도 같은 레슨 id
+  m = compareReport(edit(built, isLessonSummary, (l) => l.replace(TOKEN, `${TOKEN} 바뀜`), 5), built, params);
+  assert.ok(m.includes('TODO 목록 레슨 1-1') && m.includes(cmd), m);
+  // ③ 레슨 밖 파일 TODO 행 → 파일 이름 (providers·glossary 각각)
+  for (const file of ['content/providers.json', 'content/glossary.json']) {
+    const isSummary = (l) => l.startsWith(`<details><summary><code>${file}</code>`);
+    m = compareReport(edit(built, isSummary, (l) => l.replace(TOKEN, `${TOKEN} 바뀜`), 4), built, params);
+    assert.ok(m.includes(`TODO 목록 레슨 밖 파일 ${file}`) && m.includes(cmd), m);
+    // summary 줄 자신이 다르면 그 줄에서 바로 꺼내요
+    m = compareReport(edit(built, isSummary, (l) => l.replace(/ — \d+개/, ' — 0개')), built, params);
+    assert.ok(m.includes(`TODO 목록 레슨 밖 파일 ${file}`), m);
+  }
   // 기준 일수가 90이 아니면 --stale-days도 안내
-  m = compareReport(edit((l) => l.startsWith('| 레슨 수 |'), () => '| 레슨 수 | 0 |'), built, { ...params, staleDays: 30 });
+  m = compareReport(edit(built, (l) => l.startsWith('| 레슨 수 |'), () => '| 레슨 수 | 0 |'), built, { ...params, staleDays: 30 });
   assert.ok(m.includes(`${cmd} --stale-days 30\``), m);
 });
