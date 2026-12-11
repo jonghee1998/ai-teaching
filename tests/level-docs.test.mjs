@@ -38,80 +38,101 @@ for (const [name, doc] of [
 }
 
 /**
- * 형식 3 동작을 말하는 긍정형 문장 세 가지. 서술어는 문장 끝에 긍정형으로 와야 해요
- * ('같지 않다'·'보이지 않는다'·'같다고 할 수 없다'처럼 뒤집으면 통과하지 않음).
+ * 형식 3 동작을 말하는 문장 세 가지. 각 목록 항목 하나가 **처음부터 끝까지** 한 문장 패턴과 맞아야 해요:
+ * 주어(무엇이)로 시작해서, 정해진 연결 말만 거쳐, 긍정 서술어(어떻게 보인다)로 끝나요.
+ * 주어와 서술어 사이에 다른 절('…다르지만, 코스는')이 끼면 주어가 바뀌므로 통과하지 않아요.
+ * 괄호 풀이 `(…)`와 '자주 하는'·'한 줄'·'제목만이 아니라'·'통째로' 같은 정해진 말만 선택으로 허용해요.
  */
-// '~만이 아니라'(범위를 넓히는 말)는 부정이 아니에요.
-const NEGATION = /않|아니(?!라)|없다|못 ?하|못 ?보|다르다|달라진다/;
-/** 서술어 뒤 문장 끝(마침표 선택)까지만 허용. */
-const END = String.raw`\.?\s*$`;
+const PAREN = String.raw`(?:\([^()]*\))?`;
+const END = String.raw`\.?$`;
 const POSITIVE_CLAIMS = [
   {
     label: '공통 소제목의 본문·실수·실습·체크는 모든 수준이 같다',
-    // 주어부: 공통 소제목 … 본문·실수·실습·체크 / 서술어: '모든 수준이 같다'로 끝남
-    subject: (l) => l.includes('공통 소제목') && ['본문', '실수', '실습', '체크'].every((w) => l.includes(w)),
-    predicate: new RegExp(`모든 수준이 (똑)?같다${END}`),
+    pattern: new RegExp(`^공통 소제목${PAREN}의 본문·(?:자주 하는 )?실수·실습·체크는 모든 수준이 (?:똑)?같다${END}`),
   },
   {
     label: '용어 풀이는 왕초보에게만 보인다',
-    subject: (l) => l.includes('용어 풀이'),
-    predicate: new RegExp(`왕초보(\\([^)]*\\))?에게만 보인다${END}`),
+    pattern: new RegExp(`^용어 풀이(?: 한 줄)?${PAREN}(?:은|는) 왕초보${PAREN}에게만 보인다${END}`),
   },
   {
     label: 'levels 소제목은 그 안의 본문까지 해당 수준에만 보인다',
-    subject: (l) => l.includes('`levels`가 붙은 소제목') && /본문[^.]*까지/.test(l),
-    predicate: new RegExp(`(해당|그) 수준에만 보인다${END}`),
+    pattern: new RegExp(
+      `^\`levels\`가 붙은 소제목${PAREN}은 (?:제목만이 아니라 )?그 안의 본문(?: 블록)?${PAREN}까지 (?:통째로 )?(?:해당|그) 수준에만 보인다${END}`,
+    ),
   },
 ];
 
-/** 한 줄이 긍정형 주장 하나를 말하는지: 주어부 포함 + 긍정 서술어로 끝남 + 서술어 부분에 부정 없음. */
+/** 목록 항목 한 줄이 주장 하나를 처음부터 끝까지 말하는지. */
 function saysPositively(line, claim) {
-  const text = line.replace(/^\s*-\s*/, '');
-  if (!claim.subject(text)) return false;
-  const m = claim.predicate.exec(text);
-  if (!m) return false;
-  // 서술어 직전 절(마지막 쉼표 뒤)에 부정 표현이 끼어 있으면 안 됨(예: '같지 않고 모든 수준이 같다' 같은 뒤집기 방지)
-  const lastClause = text.slice(0, m.index).split(/[,，]/).pop();
-  return !NEGATION.test(lastClause) && !NEGATION.test(m[0]);
+  const text = line.replace(/^\s*-\s*/, '').trim();
+  return claim.pattern.test(text);
+}
+
+/** 수준 안내 절에서 빠진 주장 이름 목록. */
+function missingClaims(doc) {
+  const section = levelGuideSection(doc);
+  return POSITIVE_CLAIMS.filter((claim) => !section.some((l) => saysPositively(l, claim))).map((c) => c.label);
 }
 
 test('PROJECT_PLAN 수준 안내 절은 형식 3 실제 동작 세 가지를 각각 긍정형으로 말해요', () => {
-  const section = levelGuideSection(PLAN);
-  for (const claim of POSITIVE_CLAIMS) {
-    assert.ok(
-      section.some((l) => saysPositively(l, claim)),
-      `수준 안내 절에 "${claim.label}"는 긍정형 문장이 없어요(서술어가 문장 끝에 긍정형으로 와야 해요)`,
-    );
-  }
+  assert.deepEqual(
+    missingClaims(PLAN),
+    [],
+    '수준 안내 절에 주어로 시작해 긍정 서술어로 끝나는 문장이 빠졌어요',
+  );
 });
 
-test('긍정형 검사는 부정으로 뒤집힌 문장을 통과시키지 않아요', () => {
-  const good = [
-    '- 공통 소제목(`levels` 없음)의 본문·자주 하는 실수·실습·체크는 모든 수준이 같다.',
-    '- 용어 풀이 한 줄(`sections[].terms`)은 왕초보(`beginner0`)에게만 보인다.',
-    "- `levels`가 붙은 소제목(보통·숙련자 '조금 더' 소제목 등)은 제목만이 아니라 그 안의 본문 블록(도식 포함)까지 통째로 해당 수준에만 보인다.",
-  ];
-  const bad = [
-    [
-      '- 공통 소제목(`levels` 없음)의 본문·자주 하는 실수·실습·체크는 모든 수준이 같지 않다.',
-      '- 공통 소제목(`levels` 없음)의 본문·자주 하는 실수·실습·체크는 모든 수준이 같다고 할 수 없다.',
-      '- 공통 소제목(`levels` 없음)의 본문·자주 하는 실수·실습·체크는 수준마다 다르다.',
-    ],
-    [
-      '- 용어 풀이 한 줄(`sections[].terms`)은 왕초보(`beginner0`)에게만 보이지 않는다.',
-      '- 용어 풀이 한 줄(`sections[].terms`)은 왕초보(`beginner0`)에게만 보인다고 할 수 없다.',
-      '- 용어 풀이 한 줄(`sections[].terms`)은 모든 수준에 보인다.',
-    ],
-    [
-      "- `levels`가 붙은 소제목(보통·숙련자 '조금 더' 소제목 등)은 제목만이 아니라 그 안의 본문 블록(도식 포함)까지 통째로 해당 수준에만 보이지 않는다.",
-      "- `levels`가 붙은 소제목(보통·숙련자 '조금 더' 소제목 등)은 제목만이 아니라 그 안의 본문 블록(도식 포함)까지 통째로 해당 수준에만 보인다고 할 수 없다.",
-      "- `levels`가 붙은 소제목(보통·숙련자 '조금 더' 소제목 등)은 제목만 해당 수준에만 보인다.",
-    ],
-  ];
+const GOOD = [
+  '- 공통 소제목(`levels` 없음)의 본문·자주 하는 실수·실습·체크는 모든 수준이 같다.',
+  '- 용어 풀이 한 줄(`sections[].terms`)은 왕초보(`beginner0`)에게만 보인다.',
+  "- `levels`가 붙은 소제목(보통·숙련자 '조금 더' 소제목 등)은 제목만이 아니라 그 안의 본문 블록(도식 포함)까지 통째로 해당 수준에만 보인다.",
+];
+const BAD = [
+  [
+    '- 공통 소제목(`levels` 없음)의 본문·자주 하는 실수·실습·체크는 모든 수준이 같지 않다.',
+    '- 공통 소제목(`levels` 없음)의 본문·자주 하는 실수·실습·체크는 모든 수준이 같다고 할 수 없다.',
+    '- 공통 소제목(`levels` 없음)의 본문·자주 하는 실수·실습·체크는 수준마다 다르다.',
+    // 검수 반례: 앞 절이 주어를 주고 뒤 절의 '같다'는 다른 주어(코스)에 걸림
+    '- 공통 소제목의 본문·실수·실습·체크는 수준마다 다르지만, 코스는 모든 수준이 같다.',
+    '- 공통 소제목(`levels` 없음)의 본문·자주 하는 실수·실습·체크는 수준마다 다르고, 레슨 순서는 모든 수준이 같다.',
+  ],
+  [
+    '- 용어 풀이 한 줄(`sections[].terms`)은 왕초보(`beginner0`)에게만 보이지 않는다.',
+    '- 용어 풀이 한 줄(`sections[].terms`)은 왕초보(`beginner0`)에게만 보인다고 할 수 없다.',
+    '- 용어 풀이 한 줄(`sections[].terms`)은 모든 수준에 보인다.',
+    '- 용어 풀이 한 줄(`sections[].terms`)은 모든 수준에 보이지만, 그림 설명은 왕초보에게만 보인다.',
+  ],
+  [
+    "- `levels`가 붙은 소제목(보통·숙련자 '조금 더' 소제목 등)은 제목만이 아니라 그 안의 본문 블록(도식 포함)까지 통째로 해당 수준에만 보이지 않는다.",
+    "- `levels`가 붙은 소제목(보통·숙련자 '조금 더' 소제목 등)은 제목만이 아니라 그 안의 본문 블록(도식 포함)까지 통째로 해당 수준에만 보인다고 할 수 없다.",
+    "- `levels`가 붙은 소제목(보통·숙련자 '조금 더' 소제목 등)은 제목만 해당 수준에만 보인다.",
+    "- `levels`가 붙은 소제목은 제목만 해당 수준에만 보이고, 그 안의 본문 블록까지 모든 수준에 보이며, 체크는 그 수준에만 보인다.",
+  ],
+];
+
+test('문장 검사는 뒤집힌 문장·주어가 바뀐 문장을 통과시키지 않아요', () => {
   POSITIVE_CLAIMS.forEach((claim, i) => {
-    assert.ok(saysPositively(good[i], claim), `긍정 문장을 못 알아봐요: ${claim.label}`);
-    for (const line of bad[i]) {
+    assert.ok(saysPositively(GOOD[i], claim), `정상 문장을 못 알아봐요: ${claim.label}`);
+    for (const line of BAD[i]) {
       assert.ok(!saysPositively(line, claim), `뒤집힌 문장이 통과해요: ${line}`);
+    }
+  });
+});
+
+test('실제 수준 안내 절에서 정상 문장만 반례로 바꾸면 절 검사가 실패해요', () => {
+  POSITIVE_CLAIMS.forEach((claim, i) => {
+    // 실제 문서의 정상 문장 한 줄(들여쓰기 포함)을 찾아 그대로 반례로 치환
+    const lines = PLAN.split('\n');
+    const idx = lines.findIndex((l) => saysPositively(l, claim));
+    assert.ok(idx >= 0, `PROJECT_PLAN에서 "${claim.label}" 문장을 못 찾았어요`);
+    const indent = lines[idx].match(/^\s*/)[0];
+    for (const bad of BAD[i]) {
+      const mutated = [...lines];
+      mutated[idx] = indent + bad;
+      assert.ok(
+        missingClaims(mutated.join('\n')).includes(claim.label),
+        `반례로 바꾼 문서가 절 검사를 통과해요: ${bad}`,
+      );
     }
   });
 });
