@@ -1,0 +1,460 @@
+// 월 1회 내용 점검 도구(scripts/content-check.mjs) — DB 없이.
+// - 실제 CLI를 임시 폴더(가짜 레슨)로 실행하면 결과 파일이 생기고 TODO 목록(레슨·필드)·오래된 updates·피드백 건너뜀이 표로 들어감
+// - 이미 있는 문서는 표시 사이만 바뀌고 절차 글은 그대로, 다시 돌려도 표시 블록은 하나
+// - 실제 저장소 레슨으로도 예외 없이 보고서가 만들어지고, docs/CONTENT_REVIEW.md에 절차·PM 메모·표시가 있음
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import {
+  DEFAULT_STALE_DAYS,
+  END,
+  START,
+  TOKEN,
+  buildReport,
+  feedbackCounts,
+  findTodos,
+  loadExtraContent,
+  loadLessons,
+  mergeIntoDoc,
+  updatesStatus,
+} from '../scripts/content-check.mjs';
+
+const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
+const SCRIPT = path.join(ROOT, 'scripts', 'content-check.mjs');
+
+function makeFixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'content-check-'));
+  const write = (rel, obj) => {
+    const p = path.join(root, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, JSON.stringify(obj));
+  };
+  // 가짜 레슨(검사기 형식 전체가 아니라 도구가 읽는 필드만)
+  write('content/lessons/1/1-1.json', {
+    id: '1-1',
+    title: '가짜 레슨 하나',
+    byLevel: {
+      beginner: {
+        explain: ['첫 문단', `버튼 이름은 ${TOKEN}예요`],
+        practice: { byAi: { chatgpt: { steps: ['메뉴 열기', `설정 위치 ${TOKEN}`] } } },
+      },
+    },
+    updates: [{ date: '2026-01-10', level: 'minor', note: '말투 정리' }],
+  });
+  write('content/lessons/1/1-10.json', { id: '1-10', title: '가짜 레슨 열', updates: [{ date: '2026-11-20', level: 'added', note: '추가' }] });
+  write('content/lessons/2/2-1.json', { id: '2-1', title: '가짜 | 파이프 제목' });
+  return root;
+}
+
+const env = { ...process.env };
+delete env.DATABASE_URL;
+
+test('CLI 실행: 결과 파일을 만들고 TODO·오래된 updates·피드백 건너뜀을 표로 씀', () => {
+  const root = makeFixture();
+  const out = path.join(root, 'docs', 'CONTENT_REVIEW.md');
+  assert.equal(fs.existsSync(out), false);
+  const stdout = execFileSync(process.execPath, [SCRIPT, '--root', root, '--today', '2026-12-04'], { env, encoding: 'utf8' });
+  assert.ok(fs.existsSync(out), '결과 파일이 생겨야 해요');
+  assert.match(stdout, /레슨 3개 점검/);
+  const doc = fs.readFileSync(out, 'utf8');
+  assert.ok(doc.includes(START) && doc.includes(END));
+  assert.match(doc, /_생성: 2026-12-04/);
+  assert.match(doc, /\| 레슨 수 \| 3 \|/);
+  assert.match(doc, /\| TODO\(확인 필요\) 자리 \| 2 \(레슨 1개\) \|/);
+  // 레슨별 현황: 정렬(1-1 < 1-10 < 2-1), 오래됨, 파이프 이스케이프, 피드백 '—'
+  assert.match(doc, /\| 1-1 \| 가짜 레슨 하나 \| 2 \| 2026-01-10 \| 328 \| 예 \| — \|/);
+  assert.match(doc, /\| 1-10 \| 가짜 레슨 열 \| 0 \| 2026-11-20 \| 14 \|  \| — \|/);
+  assert.match(doc, /\| 2-1 \| 가짜 \\\| 파이프 제목 \| 0 \| 없음 \| — \| 예 \| — \|/);
+  assert.ok(doc.indexOf('| 1-1 |') < doc.indexOf('| 1-10 |') && doc.indexOf('| 1-10 |') < doc.indexOf('| 2-1 |'));
+  assert.match(doc, /\| 오래된 updates\(없음 또는 90일 넘음\) \| 2 \|/);
+  assert.match(doc, /\| 피드백 수 \| 건너뜀\(DATABASE_URL 없음\) \|/);
+  // TODO 목록: 레슨·필드 경로
+  assert.match(doc, /<code>content\/lessons\/1\/1-1.json<\/code>/);
+  assert.match(doc, /`byLevel\.beginner\.explain\[1\]`/);
+  assert.match(doc, /`byLevel\.beginner\.practice\.byAi\.chatgpt\.steps\[1\]`/);
+});
+
+test('기존 문서는 표시 사이만 바뀌고, 다시 돌려도 블록은 하나', () => {
+  const root = makeFixture();
+  const out = path.join(root, 'review.md');
+  fs.writeFileSync(out, `# 절차\n\n손으로 쓴 절차\n\n${START}\n옛 결과\n${END}\n\n꼬리 글\n`);
+  for (let i = 0; i < 2; i++) {
+    execFileSync(process.execPath, [SCRIPT, '--root', root, '--out', out, '--today', '2026-12-04', '--stale-days', '400'], { env });
+  }
+  const doc = fs.readFileSync(out, 'utf8');
+  assert.ok(doc.startsWith('# 절차\n\n손으로 쓴 절차\n\n'));
+  assert.ok(doc.endsWith('\n\n꼬리 글\n'));
+  assert.ok(!doc.includes('옛 결과'));
+  assert.equal(doc.split(START).length, 2);
+  assert.match(doc, /\| 오래된 updates\(없음 또는 400일 넘음\) \| 1 \|/);
+});
+
+test('잘못된 옵션은 실패 코드로 끝남', () => {
+  assert.throws(() => execFileSync(process.execPath, [SCRIPT, '--today', '12/04'], { env, stdio: 'pipe' }));
+  assert.throws(() => execFileSync(process.execPath, [SCRIPT, '--what'], { env, stdio: 'pipe' }));
+});
+
+test('findTodos·updatesStatus·mergeIntoDoc 단위', () => {
+  assert.deepEqual(
+    findTodos({ a: [`x ${TOKEN} y ${TOKEN}`], b: { c: 'no' } }).map((t) => t.field),
+    ['a[0]', 'a[0]'],
+  );
+  assert.deepEqual(updatesStatus({}, '2026-12-04', 90), { last: null, days: null, stale: true });
+  assert.deepEqual(updatesStatus({ updates: [{ date: '2026-09-05' }, { date: '2026-06-01' }] }, '2026-12-04', 90), {
+    last: '2026-09-05',
+    days: 90,
+    stale: false,
+  });
+  const merged = mergeIntoDoc('# 제목만\n', '결과');
+  assert.ok(merged.startsWith('# 제목만\n\n## 점검 결과\n\n'));
+  assert.ok(merged.includes(`${START}\n결과\n${END}`));
+});
+
+test('피드백: DATABASE_URL 없음·--no-db는 건너뜀, 연결 실패는 오류 이름만', async () => {
+  assert.equal((await feedbackCounts({ env: {} })).counts, null);
+  assert.match((await feedbackCounts({ useDb: false, env: { DATABASE_URL: 'x' } })).status, /--no-db/);
+  // 열려 있지 않은 로컬 포트 — 주소·계정이 상태 문구에 나오면 안 됨
+  const r = await feedbackCounts({ env: { DATABASE_URL: 'postgres://fakeuser:fakepw@127.0.0.1:1/fakedb' } });
+  assert.equal(r.counts, null);
+  assert.match(r.status, /^건너뜀\(DB 연결·조회 실패: \w+\)$/);
+  assert.ok(!/fakeuser|fakepw|127\.0\.0\.1/.test(r.status));
+});
+
+test('실제 저장소 레슨으로 보고서가 만들어지고 문서에 절차·PM 메모·표시가 있음', () => {
+  const lessons = loadLessons(ROOT);
+  assert.ok(lessons.length > 0);
+  const report = buildReport({ lessons, today: '2026-12-04', staleDays: 90, feedback: { status: '건너뜀', counts: null } });
+  assert.match(report, new RegExp(`\\| 레슨 수 \\| ${lessons.length} \\|`));
+  const doc = fs.readFileSync(path.join(ROOT, 'docs', 'CONTENT_REVIEW.md'), 'utf8');
+  for (const s of [
+    START,
+    END,
+    '점검 절차',
+    '확인 필요 항목 웹 확인',
+    '레슨 수정 계획',
+    'updates 등급 기록',
+    'PM이 `.github/workflows/`에 추가',
+    // 절차 1번: 레슨 밖 파일 범위
+    '레슨 밖 파일(`content/providers.json` 요금제 표시·`content/glossary.json` 용어 풀이)의 `TODO(확인 필요)` 자리도 훑어',
+    // 재생성 규칙(레슨 추가·삭제·제목 변경 포함)
+    '보고서 출력에 영향을 주는 변경(레슨의 updates·TODO(확인 필요) 변경, 레슨 추가·삭제, 레슨 제목 변경, content/providers.json·content/glossary.json의 TODO 변경)을 한 PR은 같은 PR에서 content:check를 다시 돌려 보고서를 맞춘다',
+  ]) {
+    assert.ok(doc.includes(s), `문서에 '${s}'`);
+  }
+  assert.ok(doc.indexOf(START) < doc.indexOf('| 레슨 수 |'), '도구 결과가 표시 안에 들어 있어야 해요');
+});
+
+// 레슨 밖 파일(content/providers.json·content/glossary.json) — 지어낸 가짜 파일로만
+function writeExtras(root, { providers, glossary }) {
+  const put = (rel, text) => {
+    const p = path.join(root, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, text);
+  };
+  if (providers !== undefined) put('content/providers.json', providers);
+  if (glossary !== undefined) put('content/glossary.json', glossary);
+}
+
+test('레슨 밖 파일: TODO 자리가 요약 수와 파일별 칸에 나옴', () => {
+  const root = makeFixture();
+  writeExtras(root, {
+    providers: JSON.stringify({ providers: [{ id: 'fake-ai', plans: [{ id: 'free', note: `한도 ${TOKEN}` }, { id: 'pro', note: `가격 ${TOKEN}` }] }] }),
+    glossary: JSON.stringify({ terms: [{ term: '가짜 용어', short: `뜻 ${TOKEN}` }, { term: '다른 용어', short: '설명' }] }),
+  });
+  const extras = loadExtraContent(root);
+  assert.deepEqual(extras.map((x) => [x.file, x.todos.length]), [['content/providers.json', 2], ['content/glossary.json', 1]]);
+  execFileSync(process.execPath, [SCRIPT, '--root', root, '--today', '2026-12-04', '--no-db'], { env });
+  const doc = fs.readFileSync(path.join(root, 'docs', 'CONTENT_REVIEW.md'), 'utf8');
+  assert.match(doc, /\| TODO\(확인 필요\) 자리 \| 2 \(레슨 1개\) \|/, '레슨 수는 그대로');
+  assert.match(doc, /\| 레슨 밖 파일의 TODO\(확인 필요\) 자리 \| 3 \(파일 2개 \/ 훑은 파일 2개\) \|/);
+  assert.match(doc, /<summary><code>content\/providers.json<\/code> — 2개<\/summary>/);
+  assert.match(doc, /<summary><code>content\/glossary.json<\/code> — 1개<\/summary>/);
+  assert.match(doc, /`providers\[0\]\.plans\[1\]\.note` \| 가격 TODO\(확인 필요\) \|/);
+  assert.match(doc, /`terms\[0\]\.short`/);
+  // 파일별 칸은 레슨 목록 뒤
+  assert.ok(doc.indexOf('content/lessons/1/1-1.json') < doc.indexOf('<code>content/providers.json</code>'));
+});
+
+test('레슨 밖 파일이 없으면 0이고 오류가 아니며, 출력은 예전과 같음', () => {
+  const root = makeFixture();
+  assert.deepEqual(loadExtraContent(root), []);
+  execFileSync(process.execPath, [SCRIPT, '--root', root, '--today', '2026-12-04', '--no-db'], { env });
+  const doc = fs.readFileSync(path.join(root, 'docs', 'CONTENT_REVIEW.md'), 'utf8');
+  assert.ok(!doc.includes('레슨 밖 파일'));
+  const lessons = loadLessons(root);
+  const base = { lessons, today: '2026-12-04', staleDays: 90, feedback: { status: '건너뜀', counts: null } };
+  assert.equal(buildReport({ ...base, extras: [] }), buildReport(base));
+  // 파일은 있지만 자리가 0개면 요약 줄은 0, 파일별 칸은 없음
+  writeExtras(root, { glossary: JSON.stringify({ terms: [{ term: '가짜', short: '설명' }] }) });
+  const report = buildReport({ ...base, extras: loadExtraContent(root) });
+  assert.match(report, /\| 레슨 밖 파일의 TODO\(확인 필요\) 자리 \| 0 \(파일 0개 \/ 훑은 파일 1개\) \|/);
+  assert.ok(!report.includes('<code>content/glossary.json</code>'));
+});
+
+test('레슨 밖 파일의 JSON이 깨졌으면 실패 코드와 파일 이름', () => {
+  const root = makeFixture();
+  writeExtras(root, { providers: '{}', glossary: '{ "terms": [ 깨진' });
+  assert.throws(() => loadExtraContent(root), /content\/glossary\.json/);
+  let failed = null;
+  try {
+    execFileSync(process.execPath, [SCRIPT, '--root', root, '--today', '2026-12-04', '--no-db'], { env, stdio: 'pipe', encoding: 'utf8' });
+  } catch (err) {
+    failed = err;
+  }
+  assert.ok(failed, '실패 코드로 끝나야 해요');
+  assert.notEqual(failed.status, 0);
+  assert.match(failed.stderr, /content\/glossary\.json/);
+  assert.equal(fs.existsSync(path.join(root, 'docs', 'CONTENT_REVIEW.md')), false, '깨지면 결과 파일을 쓰지 않아요');
+});
+
+// ── 월 1회 점검 운영 기준이 세 문서·초안 yml에서 같은지 ──────────────────────
+// 기준: 점검은 `npm run content:check`(지금은 PM이 직접 실행, 정기 실행은 PM이 .github/workflows/에 등록),
+// 정기 실행 결과물은 요약 Issue, 레슨·요금제 수정은 오케스트레이터 계획으로 실행해 PR.
+const MONTHLY_RESULT = '결과는 요약 Issue';
+const MONTHLY_FIX = '수정은 계획·PR';
+
+/** 세 문서에서 월 1회 점검 기준이 어긋난 곳을 모아요(빈 배열이면 맞음). */
+function monthlyDocProblems({ plan, review, handoff }) {
+  const problems = [];
+  // PROJECT_PLAN: 월 1회 점검의 결과·진행 단계를 말하는 줄(13행 같은 '점검 대상' 언급은 빼요)
+  const planLines = plan.split('\n').filter((l) => l.includes('월 1회') && /PR|Issue|이슈|진행 단계 7/.test(l));
+  if (planLines.length === 0) problems.push('PROJECT_PLAN: 월 1회 점검 줄이 없어요');
+  for (const l of planLines) {
+    if (!l.includes(MONTHLY_RESULT)) problems.push(`PROJECT_PLAN: '${MONTHLY_RESULT}'가 없어요 — ${l}`);
+    if (!l.includes(MONTHLY_FIX)) problems.push(`PROJECT_PLAN: '${MONTHLY_FIX}'가 없어요 — ${l}`);
+    if (!l.includes('진행 단계 7')) problems.push(`PROJECT_PLAN: '진행 단계 7'이 없어요 — ${l}`);
+    if (!l.includes('(CONTENT_REVIEW.md)')) problems.push(`PROJECT_PLAN: docs/CONTENT_REVIEW.md 링크가 없어요 — ${l}`);
+    if (/PR을 올린다/.test(l) && !/Issue/.test(l)) problems.push(`PROJECT_PLAN: Issue 없이 'PR을 올린다'만 있어요 — ${l}`);
+  }
+  // CONTENT_REVIEW: '정기 실행 메모' 절
+  const s = review.indexOf('## 정기 실행 메모');
+  const e = review.indexOf('\n## ', s + 1);
+  const memo = s >= 0 ? review.slice(s, e > s ? e : undefined) : '';
+  if (!memo) problems.push("CONTENT_REVIEW: '정기 실행 메모' 절이 없어요");
+  for (const bad of ['결과로 이슈·PR', '이슈·PR 만들기', '결과로 PR', '결과 PR·이슈']) {
+    if (memo.includes(bad)) problems.push(`CONTENT_REVIEW: 혼합 문구 '${bad}'가 남아 있어요`);
+  }
+  for (const need of [
+    MONTHLY_RESULT,
+    MONTHLY_FIX,
+    '보고서가 바뀐 때에만',
+    '같은 달 열린 같은 제목 Issue가 있으면 새로 만들지 않아요',
+    '[`docs/content-check-monthly.example.yml`](content-check-monthly.example.yml)',
+  ]) {
+    if (!memo.includes(need)) problems.push(`CONTENT_REVIEW 정기 실행 메모: '${need}'가 없어요`);
+  }
+  // PM_HANDOFF: '다음 할 일'의 월 1회 내용 점검 줄
+  const handoffLines = handoff.split('\n').filter((l) => l.startsWith('- **월 1회 내용 점검'));
+  if (handoffLines.length !== 1) problems.push(`PM_HANDOFF: '월 1회 내용 점검' 줄이 하나가 아니에요(${handoffLines.length})`);
+  for (const l of handoffLines) {
+    if (!l.includes(MONTHLY_RESULT)) problems.push(`PM_HANDOFF: '${MONTHLY_RESULT}'가 없어요`);
+    if (!l.includes(MONTHLY_FIX)) problems.push(`PM_HANDOFF: '${MONTHLY_FIX}'가 없어요`);
+    if (/결과 PR·이슈|이슈·PR/.test(l)) problems.push('PM_HANDOFF: 혼합 문구(결과 PR·이슈)가 남아 있어요');
+  }
+  return problems;
+}
+
+const readDoc = (name) => fs.readFileSync(path.join(ROOT, 'docs', name), 'utf8');
+
+test('월 1회 점검 기준: 세 문서 모두 결과는 요약 Issue, 수정은 계획·PR', () => {
+  const docs = { plan: readDoc('PROJECT_PLAN.md'), review: readDoc('CONTENT_REVIEW.md'), handoff: readDoc('PM_HANDOFF.md') };
+  assert.deepEqual(monthlyDocProblems(docs), []);
+  // 옛 문장·혼합 문구로 되돌리면 잡아야 해요
+  const OLD_PLAN = 'AI 서비스 기능이 자주 바뀌므로 월 1회 오케스트레이터가 레슨 내용이 아직 맞는지 점검하고 PR을 올린다(진행 단계 7).';
+  const planLine = docs.plan.split('\n').find((l) => l.includes('월 1회') && l.includes('진행 단계 7'));
+  assert.notEqual(monthlyDocProblems({ ...docs, plan: docs.plan.replace(planLine, OLD_PLAN) }).length, 0, '옛 PROJECT_PLAN 문장');
+  const reviewMixed = docs.review.replace(MONTHLY_RESULT, '결과로 이슈·PR 만들기');
+  assert.notEqual(monthlyDocProblems({ ...docs, review: reviewMixed }).length, 0, 'CONTENT_REVIEW 혼합 문구');
+  const handoffLine = docs.handoff.split('\n').find((l) => l.startsWith('- **월 1회 내용 점검'));
+  const handoffOld = docs.handoff.replace(handoffLine, '- **월 1회 내용 점검(PM 몫)**: 정기 실행 워크플로(예: 매달 1일 실행 → 결과 PR·이슈)');
+  assert.notEqual(monthlyDocProblems({ ...docs, handoff: handoffOld }).length, 0, '옛 PM_HANDOFF 문구');
+});
+
+test('월 1회 점검 초안 yml: cron·--no-db·issues 권한·보고서 변경 조건·같은 달 중복 방지', () => {
+  const yml = readDoc('content-check-monthly.example.yml');
+  for (const s of [
+    "- cron: '0 0 1 * *'", // 매달 1일 00:00 UTC = 한국 시간 오전 9시
+    'npm run content:check -- --no-db',
+    'issues: write',
+    'contents: read',
+    'id: diff',
+    'git diff --quiet -- docs/CONTENT_REVIEW.md',
+  ]) {
+    assert.ok(yml.includes(s), `초안에 '${s}'`);
+  }
+  // 이슈 여는 단계: 보고서가 바뀐 때에만, 같은 달 열린 같은 제목이 있으면 만들지 않고 끝냄
+  const step = yml.slice(yml.indexOf('- name: 이슈 열기'));
+  assert.ok(step.includes("if: steps.diff.outputs.changed == 'true'"), '이슈는 보고서가 바뀐 때에만');
+  assert.ok(step.includes('MONTH="$(TZ=Asia/Seoul date +%Y-%m)"') && step.includes('TITLE="[content] 월 1회 점검 ${MONTH}"'));
+  const dup = step.indexOf('gh issue list --state open --search');
+  const create = step.indexOf('gh issue create');
+  assert.ok(dup >= 0 && create > dup, '중복 검사가 이슈 생성보다 먼저');
+  assert.ok(step.slice(dup, create).includes('grep -Fxq "${TITLE}"') && step.slice(dup, create).includes('exit 0'));
+});
+
+// ── docs/CONTENT_REVIEW.md 보고서가 지금 파일과 같은지 ──────────────────────
+// 문서 머리말의 날짜·요약의 기준 일수로 실제 저장소 보고서를 다시 만들어, 표시 사이와 줄 단위로 비교해요.
+// DB에 따라 달라지는 것(요약 '피드백 수' 행, 레슨별 현황 마지막 '피드백' 칸)만 빼요.
+
+/** 문서에서 표시 사이 보고서를 꺼내요. */
+function docReport(doc) {
+  const s = doc.indexOf(START);
+  const e = doc.indexOf(END);
+  assert.ok(s >= 0 && e > s, 'docs/CONTENT_REVIEW.md에 content-check 표시가 있어야 해요');
+  return doc.slice(s + START.length, e).trim();
+}
+
+/** 보고서 머리말의 생성 날짜와 요약의 기준 일수. 못 읽으면 null. */
+function reportParams(report) {
+  const today = /^_생성: (\d{4}-\d{2}-\d{2}) /m.exec(report)?.[1] ?? null;
+  const days = /\| 오래된 updates\(없음 또는 (\d+)일 넘음\) \|/.exec(report)?.[1];
+  return { today, staleDays: days === undefined ? null : Number(days) };
+}
+
+/** 줄마다 구역(요약·현황·목록)을 붙이고, DB에 따라 달라지는 부분을 빼요. */
+function normalizeReport(report) {
+  let section = '머리말';
+  const out = [];
+  for (const line of report.split('\n')) {
+    if (line === '### 요약') section = '요약';
+    else if (line === '### 레슨별 현황') section = '현황';
+    else if (line.startsWith('### ') && line.endsWith(' 목록')) section = '목록';
+    if (section === '요약' && line.startsWith('| 피드백 수 |')) continue;
+    let text = line;
+    if (section === '현황' && /^\| [^-]/.test(line) && !line.startsWith('| 레슨 |')) {
+      text = line.replace(/ [^|]*\|$/, ' (피드백 뺌) |'); // 마지막 칸(피드백)에는 '|'가 없어요
+    }
+    out.push({ section, text });
+  }
+  return out;
+}
+
+const firstCell = (line) => /^\| ((?:[^|\\]|\\.)*?) \|/.exec(line)?.[1] ?? '(칸 없음)';
+
+/** 문서 보고서와 만든 보고서를 비교해 처음 다른 줄을 설명하는 메시지(같으면 null). */
+function compareReport(docText, builtText, { today, staleDays }) {
+  const a = normalizeReport(docText);
+  const b = normalizeReport(builtText);
+  const n = Math.max(a.length, b.length);
+  let i = 0;
+  while (i < n && a[i]?.text === b[i]?.text) i++;
+  if (i === n) return null;
+  const lines = a[i] ? a : b;
+  const at = lines[i];
+  let where;
+  if (at.section === '요약') where = `요약 '${firstCell(at.text)}' 행`;
+  else if (at.section === '현황') where = `레슨별 현황 레슨 ${firstCell(at.text)} 행`;
+  else if (at.section === '목록') {
+    // 개별 TODO 행에는 레슨 id·파일명이 없어요 — 위로 거슬러 가장 가까운 <details><summary> 줄에서 꺼내요.
+    let j = i;
+    while (j >= 0 && !lines[j].text.startsWith('<details><summary>')) j--;
+    if (j < 0) where = 'TODO 목록(첫 <details> 앞)';
+    else {
+      const s = lines[j].text;
+      const file = /^<details><summary><code>([^<]+)<\/code>/.exec(s)?.[1];
+      const lesson = /^<details><summary>(\S+) /.exec(s)?.[1];
+      where = file ? `TODO 목록 레슨 밖 파일 ${file}` : `TODO 목록 레슨 ${lesson}`;
+    }
+  } else where = '머리말';
+  const stale = staleDays === DEFAULT_STALE_DAYS ? '' : ` --stale-days ${staleDays}`;
+  const cmd = `npm run content:check -- --no-db --today ${today}${stale}`;
+  return [
+    `docs/CONTENT_REVIEW.md 보고서가 지금 파일과 달라요 — ${where} (${i + 1}번째 줄)`,
+    `  문서: ${a[i]?.text ?? '(줄 없음)'}`,
+    `  만든: ${b[i]?.text ?? '(줄 없음)'}`,
+    `\`${cmd}\`로 다시 만드세요.`,
+  ].join('\n');
+}
+
+const REVIEW_DOC = path.join(ROOT, 'docs', 'CONTENT_REVIEW.md');
+
+function buildRealReport(params) {
+  return buildReport({
+    lessons: loadLessons(ROOT),
+    extras: loadExtraContent(ROOT),
+    today: params.today,
+    staleDays: params.staleDays,
+    feedback: { status: '건너뜀(--no-db)', counts: null },
+  });
+}
+
+function readDocParams() {
+  const report = docReport(fs.readFileSync(REVIEW_DOC, 'utf8'));
+  const params = reportParams(report);
+  assert.ok(params.today, '보고서 머리말에서 `_생성: YYYY-MM-DD`를 읽지 못했어요');
+  assert.ok(Number.isInteger(params.staleDays), "요약에서 '오래된 updates(없음 또는 N일 넘음)'를 읽지 못했어요");
+  return { report, params };
+}
+
+test('docs/CONTENT_REVIEW.md 보고서(요약·레슨별 현황·TODO 목록)가 지금 파일로 다시 만든 것과 같음', () => {
+  const { report, params } = readDocParams();
+  const msg = compareReport(report, buildRealReport(params), params);
+  assert.equal(msg, null, msg ?? '');
+});
+
+// 메시지 형식은 고정 테스트 데이터(가짜 레슨·가짜 레슨 밖 파일)로 확인해요 — 실제 레슨을 지우거나
+// TODO를 모두 해결해도 이 테스트는 그대로 통과해야 해요.
+function fixtureReports() {
+  const root = makeFixture();
+  writeExtras(root, {
+    providers: JSON.stringify({ providers: [{ id: 'fake-ai', plans: [{ id: 'free', note: `한도 ${TOKEN}` }] }] }),
+    glossary: JSON.stringify({ terms: [{ term: '가짜 용어', short: `뜻 ${TOKEN}` }] }),
+  });
+  const params = { today: '2026-12-04', staleDays: DEFAULT_STALE_DAYS };
+  const base = { lessons: loadLessons(root), extras: loadExtraContent(root), ...params };
+  const skipped = buildReport({ ...base, feedback: { status: '건너뜀(--no-db)', counts: null } });
+  const fromDb = buildReport({
+    ...base,
+    feedback: { status: 'DB에서 읽음(가짜)', counts: new Map([['1-1', { total: 3, byKind: { bug: 3 } }]]) },
+  });
+  const emptyDb = buildReport({ ...base, feedback: { status: 'DB에서 읽음(빈 결과)', counts: new Map() } });
+  return { params, skipped, fromDb, emptyDb };
+}
+
+test('보고서 비교 메시지: 요약 항목명·레슨 id·가장 가까운 <details> 요약의 레슨/파일과 재생성 명령', () => {
+  const { params, skipped: built, fromDb, emptyDb } = fixtureReports();
+  const cmd = `npm run content:check -- --no-db --today ${params.today}`;
+  const edit = (report, pred, fn, offset = 0) => {
+    const lines = report.split('\n');
+    const k = lines.findIndex(pred);
+    assert.ok(k >= 0, '바꿀 줄을 찾아야 해요');
+    lines[k + offset] = fn(lines[k + offset]);
+    return lines.join('\n');
+  };
+  assert.equal(compareReport(built, built, params), null);
+  // 피드백 수·피드백 칸만 다르면 같다고 봐요(DB로 만든 보고서끼리·건너뜀 보고서와 어느 쪽으로 비교해도)
+  for (const [a, b] of [[fromDb, built], [built, fromDb], [emptyDb, built], [fromDb, emptyDb]]) {
+    assert.notEqual(a, b);
+    assert.equal(compareReport(a, b, params), null);
+  }
+  // ① 요약 행 → 항목명
+  let m = compareReport(edit(built, (l) => l.startsWith('| 레슨 수 |'), () => '| 레슨 수 | 999 |'), built, params);
+  assert.match(m, /요약 '레슨 수' 행/);
+  assert.ok(m.includes('문서: | 레슨 수 | 999 |') && m.includes(cmd), m);
+  // ② 레슨별 현황 칸 → 레슨 id
+  m = compareReport(edit(built, (l) => l.startsWith('| 1-10 |'), (l) => l.replace(/\| \d{4}-\d{2}-\d{2} \|/, '| 2000-01-01 |')), built, params);
+  assert.match(m, /레슨별 현황 레슨 1-10 행/);
+  assert.ok(m.includes(cmd), m);
+  // ③ 레슨 TODO 행 → 위의 가장 가까운 <details> 요약의 레슨 id (요약 줄·빈 줄·표 머리·구분 다음이 첫 TODO 행)
+  const isLessonSummary = (l) => l.startsWith('<details><summary>1-1 ');
+  m = compareReport(edit(built, isLessonSummary, (l) => l.replace(TOKEN, `${TOKEN} 바뀜`), 4), built, params);
+  assert.ok(m.includes('TODO 목록 레슨 1-1') && m.includes(cmd), m);
+  // 두 번째 TODO 행이 달라도 같은 레슨 id
+  m = compareReport(edit(built, isLessonSummary, (l) => l.replace(TOKEN, `${TOKEN} 바뀜`), 5), built, params);
+  assert.ok(m.includes('TODO 목록 레슨 1-1') && m.includes(cmd), m);
+  // ③ 레슨 밖 파일 TODO 행 → 파일 이름 (providers·glossary 각각)
+  for (const file of ['content/providers.json', 'content/glossary.json']) {
+    const isSummary = (l) => l.startsWith(`<details><summary><code>${file}</code>`);
+    m = compareReport(edit(built, isSummary, (l) => l.replace(TOKEN, `${TOKEN} 바뀜`), 4), built, params);
+    assert.ok(m.includes(`TODO 목록 레슨 밖 파일 ${file}`) && m.includes(cmd), m);
+    // summary 줄 자신이 다르면 그 줄에서 바로 꺼내요
+    m = compareReport(edit(built, isSummary, (l) => l.replace(/ — \d+개/, ' — 0개')), built, params);
+    assert.ok(m.includes(`TODO 목록 레슨 밖 파일 ${file}`), m);
+  }
+  // 기준 일수가 90이 아니면 --stale-days도 안내
+  m = compareReport(edit(built, (l) => l.startsWith('| 레슨 수 |'), () => '| 레슨 수 | 0 |'), built, { ...params, staleDays: 30 });
+  assert.ok(m.includes(`${cmd} --stale-days 30\``), m);
+});
