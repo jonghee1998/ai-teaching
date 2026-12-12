@@ -96,17 +96,50 @@ test('aiPillLabel: 미선택 null, 하나면 이름+요금제, 여럿이면 이�
   assert.equal(aiPillLabel(parseAiQuery('none', PROVIDERS), PROVIDERS).short, '안 써봄');
 });
 
-test('aiWithPlan·aiPillLabel: 확인 안 된 요금제는 TODO 없는 글자 + full에 확인 중 안내', () => {
-  const go = parseAiQuery('chatgpt:go', PROVIDERS);
-  assert.equal(aiWithPlan(go, PROVIDERS, 'chatgpt'), 'ChatGPT Go');
-  assert.equal(aiPlanUnverified(go, PROVIDERS, 'chatgpt'), true);
-  const pill = aiPillLabel(go, PROVIDERS);
-  assert.equal(pill.short, 'ChatGPT Go');
+// 고정 예시: 이름에 TODO(a-todo), 이름·설명 모두 확인됨(a-ok), 이름은 확인됐고 설명에만 TODO(a-desc)
+const TODO = 'TODO(확인 필요)';
+const FREE = [
+  { id: 'free', label: '무료', paid: false, desc: '무료예요.' },
+  { id: 'unknown', label: '잘 모르겠음', paid: false, desc: '무료로 봐요.' },
+];
+const FIXED = [
+  {
+    ai: 'chatgpt',
+    plans: [
+      ...FREE,
+      { id: 'a-todo', label: `이름A ${TODO}`, paid: true, desc: '설명이에요.' },
+      { id: 'a-ok', label: '이름B', paid: true, desc: '설명이에요.' },
+      { id: 'a-desc', label: '이름C', paid: true, desc: `설명이에요. ${TODO}` },
+    ],
+  },
+  { ai: 'claude', plans: FREE },
+  { ai: 'gemini', plans: [...FREE, { id: 'g-todo', label: `이름G ${TODO}`, paid: true, desc: '설명이에요.' }] },
+  { ai: 'none', plans: [] },
+];
+
+test('aiPlanUnverified·aiWithPlan·aiPillLabel: 고정 예시 — 이름 TODO만 확인 중, 설명만 TODO면 안내 없음', () => {
+  const todo = parseAiQuery('chatgpt:a-todo', FIXED);
+  assert.equal(aiWithPlan(todo, FIXED, 'chatgpt'), 'ChatGPT 이름A');
+  assert.equal(aiPlanUnverified(todo, FIXED, 'chatgpt'), true);
+  const pill = aiPillLabel(todo, FIXED);
+  assert.equal(pill.short, 'ChatGPT 이름A');
   assert.ok(!pill.short.includes('TODO') && !pill.full.includes('TODO'));
-  assert.ok(pill.full.startsWith('ChatGPT Go') && pill.full.includes(UI_TEXT.lesson.planPending));
-  const multi = aiPillLabel(parseAiQuery('chatgpt:free,gemini:ai-pro', PROVIDERS), PROVIDERS);
+  assert.ok(pill.full.startsWith('ChatGPT 이름A') && pill.full.includes(UI_TEXT.lesson.planPending));
+  const multi = aiPillLabel(parseAiQuery('chatgpt:free,gemini:g-todo', FIXED), FIXED);
   assert.equal(multi.short, 'ChatGPT · Gemini');
   assert.ok(multi.full.includes(UI_TEXT.lesson.planPending) && !multi.full.includes('TODO'));
+  for (const id of ['a-ok', 'a-desc']) {
+    const prof = parseAiQuery(`chatgpt:${id}`, FIXED);
+    assert.equal(aiPlanUnverified(prof, FIXED, 'chatgpt'), false, id);
+    assert.ok(!aiPillLabel(prof, FIXED).full.includes(UI_TEXT.lesson.planPending), id);
+    assert.ok(!aiWithPlan(prof, FIXED, 'chatgpt').includes('TODO'), id);
+  }
+  // 고정 예시의 TODO를 모두 지운 상태에서도 같은 함수가 안내 없이 돌아요
+  const cleared = JSON.parse(JSON.stringify(FIXED).split(` ${TODO}`).join(''));
+  for (const pl of ['a-todo', 'a-ok', 'a-desc']) assert.equal(aiPlanUnverified(parseAiQuery(`chatgpt:${pl}`, cleared), cleared, 'chatgpt'), false, pl);
+});
+
+test('aiWithPlan·aiPillLabel: 실제 providers.json — 이름 TODO 여부로 계산한 값과 같고 글자에 TODO 없음', () => {
   for (const p of PROVIDERS)
     for (const pl of p.plans) {
       const prof = parseAiQuery(`${p.ai}:${pl.id}`, PROVIDERS);
