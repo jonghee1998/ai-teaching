@@ -339,8 +339,30 @@ test('내 AI 구성 칸: 가짜 profile 응답(AI 두 개)을 그대로 — 수�
 test('내 AI 구성 칸: 프로필 없음은 고르기 안내, 확인 중 요금제 표시, 401·5xx 상태', async () => {
   const none = renderToStaticMarkup(createElement(MeAiConfigView, { state: { status: 'ready', profile: null }, providers: PROVIDERS }));
   assert.match(none, /아직 고른 AI가 없어요/);
+  // 고정 예시: 이름 TODO → 확인 중, 이름 확인(설명만 TODO여도) → 확인 중 아님
+  const FIXED = [
+    {
+      ai: 'chatgpt',
+      plans: [
+        { id: 'a-todo', label: 'Aa TODO(확인 필요)', paid: true, desc: '설명이에요.' },
+        { id: 'a-ok', label: 'Bb', paid: true, desc: '설명이에요.' },
+        { id: 'a-desc', label: 'Cc', paid: true, desc: '설명이에요. TODO(확인 필요)' },
+      ],
+    },
+  ];
+  const fixedRow = (plan) => meAiRows({ level: 'beginner0', ais: [{ ai: 'chatgpt', plan }, { ai: 'none' }], updatedAt: T(1) }, FIXED);
+  assert.deepEqual(fixedRow('a-todo')[0], { ai: 'chatgpt', name: 'ChatGPT', plan: 'Aa', planPending: true });
+  assert.deepEqual(fixedRow('a-ok')[0], { ai: 'chatgpt', name: 'ChatGPT', plan: 'Bb', planPending: false });
+  assert.deepEqual(fixedRow('a-desc')[0], { ai: 'chatgpt', name: 'ChatGPT', plan: 'Cc', planPending: false });
+  // 실제 데이터: Go가 지금 TODO인지 계산해 비교(TODO가 지워져도 통과)
+  const goLabel = PROVIDERS.find((p) => p.ai === 'chatgpt').plans.find((pl) => pl.id === 'go').label;
   const rows = meAiRows({ level: 'beginner0', ais: [{ ai: 'chatgpt', plan: 'go' }, { ai: 'none' }], updatedAt: T(1) }, PROVIDERS);
-  assert.deepEqual(rows[0], { ai: 'chatgpt', name: 'ChatGPT', plan: 'Go', planPending: true });
+  assert.deepEqual(rows[0], {
+    ai: 'chatgpt',
+    name: 'ChatGPT',
+    plan: goLabel.replace('TODO(확인 필요)', '').replace(/\s+/g, ' ').trim(),
+    planPending: goLabel.includes('TODO(확인 필요)'),
+  });
   assert.equal(rows[1].name, ME_TEXT.aiNone);
   for (const [out, want] of [
     [[401, { error: 'x' }], 'logged-out'],
