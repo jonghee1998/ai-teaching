@@ -11,6 +11,7 @@ _마지막 갱신: 2026-12-04 (#60 Step 6: 6모듈 후반 에이전트·하네�
 _마지막 갱신: 2026-12-04 (#58 Step 6: 내용 변경 표시)_
 
 ## 현재 상태
+- 2026-12-12 보안 알림 대응: GitHub 보안 알림(Dependabot alerts)을 켜자 postcss 4건(높음 2)이 뜸 — Next가 묶어 쓰는 postcss 8.4.31. `package.json` `overrides.postcss`로 8.5.35에 맞춤. 테스트 `tests/dependency-floor.test.mjs`(잠금 파일의 모든 postcss가 8.5.23 이상, overrides 있음).
 - 2026-12-12 보안 헤더: `next.config.ts` `headers()`로 모든 경로에 기본 네 가지(허브 상황판 2.41.0·점검 S3와 같음). 테스트 `tests/security-headers.test.mjs`. CSP는 사람이 정함.
 - 2026-12-12 관리 화면도 CI 화면 테스트에: `npm run screens`가 `screens:admin`(가짜 데이터 14장)까지 돌고, 진짜 관리 경로 세 개를 열어 로그인 안 함·형식이 틀린 가짜 세션이면 404인지 확인(유효한 일반 계정 세션 거부와 발급된 관리자 통과는 `tests/db/admin.test.mjs`의 DB 잡이 확인)(`scripts/screens/admin-routes.mjs`, 빠진 경로는 `tests/admin-screens-routes.test.mjs`).
 - 1단계 완료(2026-12-04): 연결 테스트 #15 → PR #17 자동 반영. 구조 탭 사용자 확인 완료. 스위치 제어 확인은 건너뜀(사용자 결정).
