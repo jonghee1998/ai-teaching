@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { formatAiQuery, parseAiQuery, parseLevel } from '../lib/lesson-view.ts';
-import { toggleAi, plansFor, aiHasUnverifiedPlan, planDisplayLabel, surveyProfile, surveyHref, surveyDoneHref, FIRST_LESSON_ID } from '../lib/survey.ts';
+import { toggleAi, plansFor, aiHasUnverifiedPlan, planDescription, planDisplayLabel, surveyProfile, surveyHref, surveyDoneHref, FIRST_LESSON_ID } from '../lib/survey.ts';
 import { firstLessonByModule } from '../lib/home.ts';
 
 const root = new URL('../content/', import.meta.url);
@@ -36,9 +36,21 @@ test("planDisplayLabel: 'TODO(확인 필요)'는 지우고 확인 여부를 함�
       assert.equal(d.unverified, pl.label.includes('TODO(확인 필요)'), pl.label);
       assert.ok(d.text.length > 0);
     }
-  assert.equal(aiHasUnverifiedPlan(PROVIDERS, 'chatgpt'), true);
-  assert.equal(aiHasUnverifiedPlan(PROVIDERS, 'gemini'), true);
+  // 실제 데이터는 지금 이름(label)의 TODO 여부로 계산한 값과 비교해요(특정 AI가 true라고 가정하지 않아요).
+  for (const ai of ['chatgpt', 'claude', 'gemini'])
+    assert.equal(aiHasUnverifiedPlan(PROVIDERS, ai), plansFor(PROVIDERS, ai).some((pl) => pl.label.includes('TODO(확인 필요)')), ai);
   assert.equal(aiHasUnverifiedPlan(PROVIDERS, 'none'), false);
+});
+
+test('aiHasUnverifiedPlan: 이름 기준 — 고정 예시 세 가지', () => {
+  const T = 'TODO(확인 필요)';
+  const mk = (label, desc) => [{ ai: 'chatgpt', plans: [{ id: 'free', label: '무료', paid: false, desc: '무료예요.' }, { id: 'x', label, paid: true, desc }] }];
+  assert.equal(aiHasUnverifiedPlan(mk(`이름 ${T}`, '설명이에요.'), 'chatgpt'), true);
+  assert.equal(aiHasUnverifiedPlan(mk('이름', '설명이에요.'), 'chatgpt'), false);
+  // 이름은 확인됐고 설명에만 TODO가 있으면 이름 기준 안내는 없어요(설명은 planDescription이 따로 표시)
+  const descOnly = mk('이름', `설명이에요. ${T}`);
+  assert.equal(aiHasUnverifiedPlan(descOnly, 'chatgpt'), false);
+  assert.equal(planDescription(descOnly, 'chatgpt', 'x').unverified, true);
 });
 
 test('StartSurvey: 라디오 계약 유지, 이름은 planDisplayLabel로 그림, 안내는 AI 줄마다 한 번', () => {
