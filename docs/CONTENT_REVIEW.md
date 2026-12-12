@@ -19,9 +19,10 @@ AI 서비스의 버튼 위치·기능 이름·요금제는 자주 바뀌어요. 
 
 ## 정기 실행 메모 (PM 몫)
 
-- 지금은 사람이 매달 직접 실행해요. **정기 실행 워크플로(예: 매달 1일 `npm run content:check` → 결과로 이슈·PR 만들기)는 PM이 `.github/workflows/`에 추가**해요. 구현 AI는 `.github/`를 고치지 않아요.
+- 지금은 사람(PM)이 매달 직접 실행해요. **정기 실행 워크플로(예: 매달 1일 `npm run content:check` → 결과는 요약 Issue)는 PM이 `.github/workflows/`에 추가**해요. 구현 AI는 `.github/`를 고치지 않아요.
+- 결과는 요약 Issue, 수정은 계획·PR이에요. 워크플로는 Issue만 열고 파일을 커밋하지 않아요. 레슨·요금제를 고치는 일은 위 점검 절차 3번처럼 `docs/plans/` 계획을 오케스트레이터로 실행해 PR로 올려요.
 - 워크플로에서 피드백 수까지 보려면 읽기 전용 DB 계정의 연결 문자열을 Secret으로 넣어야 해요. 넣지 않으면 피드백 수만 '건너뜀'이 돼요. 워크플로를 더하면 `docs/ORCH_MANUAL.md` '이 저장소 설정' 표와 `docs/PM_HANDOFF.md`도 같이 고쳐요.
-- 정기 실행 초안은 [`docs/content-check-monthly.example.yml`](content-check-monthly.example.yml)에 있어요(매달 1일 한국 시간 오전 9시, DB 없이 실행 → 요약 표만 담은 이슈). 사람이 `.github/workflows/`로 옮기면 `docs/ORCH_MANUAL.md` 설정 표·`docs/PM_HANDOFF.md`도 고쳐요.
+- 정기 실행 초안은 [`docs/content-check-monthly.example.yml`](content-check-monthly.example.yml)에 있어요(매달 1일 한국 시간 오전 9시, DB 없이 실행 → 요약 표만 담은 Issue). Issue는 보고서가 바뀐 때에만 열고, 같은 달 열린 같은 제목 Issue가 있으면 새로 만들지 않아요(제목 `[content] 월 1회 점검 YYYY-MM`). 보고서 첫 줄의 생성 날짜가 매번 바뀌므로 실제로는 매달 하나씩 열려요. 사람이 `.github/workflows/`로 옮기면 `docs/ORCH_MANUAL.md` 설정 표·`docs/PM_HANDOFF.md`도 고쳐요.
 
 ## 점검 결과
 
