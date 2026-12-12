@@ -44,13 +44,19 @@ test('providers.json 요금제 이름', () => {
     }
   };
   walk(p);
-  const changed = labels.filter((l) => l.includes(T));
-  assert.equal(changed.length, 5);
-  const texts = changed.map((l) => d(l).text);
-  for (const t of texts) assert.ok(!t.includes('TODO'));
-  assert.ok(texts.includes('Go'));
-  assert.ok(texts.includes('Google AI Pro'));
-  assert.ok(texts.includes('회사·학교 요금제(Team·Enterprise 등)'));
+  assert.ok(labels.length > 0);
+  // 지금 TODO가 몇 개인지·어느 요금제인지는 가정하지 않아요(확인이 끝나 0개여도 통과). TODO가 붙은 이름은 지운 뒤 TODO가 없고 비지 않아야 해요.
+  for (const l of labels) {
+    const r = d(l);
+    assert.equal(r.unverified, l.includes(T), l);
+    assert.ok(!r.text.includes('TODO'), l);
+    assert.ok(r.text.length > 0, l);
+  }
+});
+test('고정 예시 요금제 이름: TODO 있는 이름은 지우고 unverified, 없는 이름은 그대로', () => {
+  assert.deepEqual(d(`Go ${T}`), { text: 'Go', unverified: true });
+  assert.deepEqual(d(`회사·학교 요금제(Team·Enterprise 등) ${T}`), { text: '회사·학교 요금제(Team·Enterprise 등)', unverified: true });
+  assert.deepEqual(d('Go'), { text: 'Go', unverified: false });
 });
 test('content 전체 문자열에 적용하면 TODO·() 없음', () => {
   const strings = [];

@@ -34,6 +34,21 @@ export function expectedPracticeBlocks(lesson, level, aiQuery, providers, picked
   ];
 }
 
+/**
+ * 설문 '확인 중' 안내(data-plan-pending)가 있어야 하는지: 그 AI의 요금제 중 이름(label)에 TODO가 하나라도 있으면 true.
+ * 설명(desc)의 TODO는 안내가 아니라 PlanDesc의 pending 표시로 따로 나와서 여기선 보지 않아요.
+ */
+export function planPendingExpected(providers, ai) {
+  const p = providers.find((x) => x.ai === ai);
+  return !!p && p.plans.some((pl) => String(pl.label).includes('TODO(확인 필요)'));
+}
+
+/** 선택한 ChatGPT Go 실습 블록에 plan 안내가 붙어야 하는지: Go 이름(label)에 TODO가 있을 때만 true(desc는 무관). */
+export function goPlanPendingExpected(providers) {
+  const go = providers.find((x) => x.ai === 'chatgpt')?.plans.find((pl) => pl.id === 'go');
+  return !!go && String(go.label).includes('TODO(확인 필요)');
+}
+
 /** 찍을 두 크기 */
 export const SIZES = [
   { name: 'desktop', width: 1280, height: 800 },

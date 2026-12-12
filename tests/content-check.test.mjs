@@ -210,6 +210,91 @@ test('레슨 밖 파일의 JSON이 깨졌으면 실패 코드와 파일 이름',
   assert.equal(fs.existsSync(path.join(root, 'docs', 'CONTENT_REVIEW.md')), false, '깨지면 결과 파일을 쓰지 않아요');
 });
 
+// ── 월 1회 점검 운영 기준이 세 문서·초안 yml에서 같은지 ──────────────────────
+// 기준: 점검은 `npm run content:check`(지금은 PM이 직접 실행, 정기 실행은 PM이 .github/workflows/에 등록),
+// 정기 실행 결과물은 요약 Issue, 레슨·요금제 수정은 오케스트레이터 계획으로 실행해 PR.
+const MONTHLY_RESULT = '결과는 요약 Issue';
+const MONTHLY_FIX = '수정은 계획·PR';
+
+/** 세 문서에서 월 1회 점검 기준이 어긋난 곳을 모아요(빈 배열이면 맞음). */
+function monthlyDocProblems({ plan, review, handoff }) {
+  const problems = [];
+  // PROJECT_PLAN: 월 1회 점검의 결과·진행 단계를 말하는 줄(13행 같은 '점검 대상' 언급은 빼요)
+  const planLines = plan.split('\n').filter((l) => l.includes('월 1회') && /PR|Issue|이슈|진행 단계 7/.test(l));
+  if (planLines.length === 0) problems.push('PROJECT_PLAN: 월 1회 점검 줄이 없어요');
+  for (const l of planLines) {
+    if (!l.includes(MONTHLY_RESULT)) problems.push(`PROJECT_PLAN: '${MONTHLY_RESULT}'가 없어요 — ${l}`);
+    if (!l.includes(MONTHLY_FIX)) problems.push(`PROJECT_PLAN: '${MONTHLY_FIX}'가 없어요 — ${l}`);
+    if (!l.includes('진행 단계 7')) problems.push(`PROJECT_PLAN: '진행 단계 7'이 없어요 — ${l}`);
+    if (!l.includes('(CONTENT_REVIEW.md)')) problems.push(`PROJECT_PLAN: docs/CONTENT_REVIEW.md 링크가 없어요 — ${l}`);
+    if (/PR을 올린다/.test(l) && !/Issue/.test(l)) problems.push(`PROJECT_PLAN: Issue 없이 'PR을 올린다'만 있어요 — ${l}`);
+  }
+  // CONTENT_REVIEW: '정기 실행 메모' 절
+  const s = review.indexOf('## 정기 실행 메모');
+  const e = review.indexOf('\n## ', s + 1);
+  const memo = s >= 0 ? review.slice(s, e > s ? e : undefined) : '';
+  if (!memo) problems.push("CONTENT_REVIEW: '정기 실행 메모' 절이 없어요");
+  for (const bad of ['결과로 이슈·PR', '이슈·PR 만들기', '결과로 PR', '결과 PR·이슈']) {
+    if (memo.includes(bad)) problems.push(`CONTENT_REVIEW: 혼합 문구 '${bad}'가 남아 있어요`);
+  }
+  for (const need of [
+    MONTHLY_RESULT,
+    MONTHLY_FIX,
+    '보고서가 바뀐 때에만',
+    '같은 달 열린 같은 제목 Issue가 있으면 새로 만들지 않아요',
+    '[`docs/content-check-monthly.example.yml`](content-check-monthly.example.yml)',
+  ]) {
+    if (!memo.includes(need)) problems.push(`CONTENT_REVIEW 정기 실행 메모: '${need}'가 없어요`);
+  }
+  // PM_HANDOFF: '다음 할 일'의 월 1회 내용 점검 줄
+  const handoffLines = handoff.split('\n').filter((l) => l.startsWith('- **월 1회 내용 점검'));
+  if (handoffLines.length !== 1) problems.push(`PM_HANDOFF: '월 1회 내용 점검' 줄이 하나가 아니에요(${handoffLines.length})`);
+  for (const l of handoffLines) {
+    if (!l.includes(MONTHLY_RESULT)) problems.push(`PM_HANDOFF: '${MONTHLY_RESULT}'가 없어요`);
+    if (!l.includes(MONTHLY_FIX)) problems.push(`PM_HANDOFF: '${MONTHLY_FIX}'가 없어요`);
+    if (/결과 PR·이슈|이슈·PR/.test(l)) problems.push('PM_HANDOFF: 혼합 문구(결과 PR·이슈)가 남아 있어요');
+  }
+  return problems;
+}
+
+const readDoc = (name) => fs.readFileSync(path.join(ROOT, 'docs', name), 'utf8');
+
+test('월 1회 점검 기준: 세 문서 모두 결과는 요약 Issue, 수정은 계획·PR', () => {
+  const docs = { plan: readDoc('PROJECT_PLAN.md'), review: readDoc('CONTENT_REVIEW.md'), handoff: readDoc('PM_HANDOFF.md') };
+  assert.deepEqual(monthlyDocProblems(docs), []);
+  // 옛 문장·혼합 문구로 되돌리면 잡아야 해요
+  const OLD_PLAN = 'AI 서비스 기능이 자주 바뀌므로 월 1회 오케스트레이터가 레슨 내용이 아직 맞는지 점검하고 PR을 올린다(진행 단계 7).';
+  const planLine = docs.plan.split('\n').find((l) => l.includes('월 1회') && l.includes('진행 단계 7'));
+  assert.notEqual(monthlyDocProblems({ ...docs, plan: docs.plan.replace(planLine, OLD_PLAN) }).length, 0, '옛 PROJECT_PLAN 문장');
+  const reviewMixed = docs.review.replace(MONTHLY_RESULT, '결과로 이슈·PR 만들기');
+  assert.notEqual(monthlyDocProblems({ ...docs, review: reviewMixed }).length, 0, 'CONTENT_REVIEW 혼합 문구');
+  const handoffLine = docs.handoff.split('\n').find((l) => l.startsWith('- **월 1회 내용 점검'));
+  const handoffOld = docs.handoff.replace(handoffLine, '- **월 1회 내용 점검(PM 몫)**: 정기 실행 워크플로(예: 매달 1일 실행 → 결과 PR·이슈)');
+  assert.notEqual(monthlyDocProblems({ ...docs, handoff: handoffOld }).length, 0, '옛 PM_HANDOFF 문구');
+});
+
+test('월 1회 점검 초안 yml: cron·--no-db·issues 권한·보고서 변경 조건·같은 달 중복 방지', () => {
+  const yml = readDoc('content-check-monthly.example.yml');
+  for (const s of [
+    "- cron: '0 0 1 * *'", // 매달 1일 00:00 UTC = 한국 시간 오전 9시
+    'npm run content:check -- --no-db',
+    'issues: write',
+    'contents: read',
+    'id: diff',
+    'git diff --quiet -- docs/CONTENT_REVIEW.md',
+  ]) {
+    assert.ok(yml.includes(s), `초안에 '${s}'`);
+  }
+  // 이슈 여는 단계: 보고서가 바뀐 때에만, 같은 달 열린 같은 제목이 있으면 만들지 않고 끝냄
+  const step = yml.slice(yml.indexOf('- name: 이슈 열기'));
+  assert.ok(step.includes("if: steps.diff.outputs.changed == 'true'"), '이슈는 보고서가 바뀐 때에만');
+  assert.ok(step.includes('MONTH="$(TZ=Asia/Seoul date +%Y-%m)"') && step.includes('TITLE="[content] 월 1회 점검 ${MONTH}"'));
+  const dup = step.indexOf('gh issue list --state open --search');
+  const create = step.indexOf('gh issue create');
+  assert.ok(dup >= 0 && create > dup, '중복 검사가 이슈 생성보다 먼저');
+  assert.ok(step.slice(dup, create).includes('grep -Fxq "${TITLE}"') && step.slice(dup, create).includes('exit 0'));
+});
+
 // ── docs/CONTENT_REVIEW.md 보고서가 지금 파일과 같은지 ──────────────────────
 // 문서 머리말의 날짜·요약의 기준 일수로 실제 저장소 보고서를 다시 만들어, 표시 사이와 줄 단위로 비교해요.
 // DB에 따라 달라지는 것(요약 '피드백 수' 행, 레슨별 현황 마지막 '피드백' 칸)만 빼요.
