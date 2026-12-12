@@ -3,7 +3,7 @@
 // - 레슨마다 장단점(proscons) 블록 하나: 좋은 점·조심할 점 + 아래 한 줄 표(cost)에 토큰·기다리는 시간·요금·보안 같은 체감 비용.
 //   요금·한도 숫자는 지어내지 않아요(cost 값에 숫자 없음, 요금은 '공식 안내 확인').
 // - 여섯 레슨 모두 따라 하기(practice.walkthrough): 7-1에서 만든 agent-연습 폴더를 7-2·7-4·7-5·7-6이 이어 쓰고,
-//   7-3은 연습 저장소를 클라우드 에이전트에 맡겨요. 무료로 되는 경로(Gemini CLI)가 기본, 다른 AI는 byAi에 TODO(확인 필요).
+//   7-3은 연습 저장소를 클라우드 에이전트에 맡겨요. 무료로 되는 경로(Gemini CLI)가 기본, 다른 AI는 byAi에 안내(확실하지 않으면 TODO(확인 필요)로 남겨요, 지워도 통과).
 // - 체크는 판단이 필요한 만큼 1~2문제(상황 판단 꼭 하나), 자주 하는 실수는 3개.
 // - 진도는 되돌리지 않아요: id 그대로, 여섯 레슨 모두 2026-12-07 major + summary(진도 유지).
 import { test } from 'node:test';
@@ -124,13 +124,12 @@ test('7-1 따라 하기: 연습 폴더를 커밋한 뒤 Gemini CLI를 깔아 켜
     assert.ok(w.includes(want), want);
   const steps = p.walkthrough.steps.map((s) => s.do);
   assert.ok(steps.findIndex((s) => s.includes('커밋')) < steps.findIndex((s) => s.includes('npm install')), '설치 전에 저장 지점');
-  assert.ok(p.walkthrough.steps.some((s) => s.do.includes(TODO) || s.ifStuck?.includes(TODO)), '화면 문구 TODO');
-  // 다른 AI를 쓰는 사람: 실제 도구 이름과 설치 명령, 무료 여부는 TODO, 안 되면 Gemini CLI로
+  // 다른 AI를 쓰는 사람: 실제 도구 이름과 설치 명령, 무료 여부가 불확실하면 TODO(확인 필요)로 남겨요(지워도 통과), 안 되면 Gemini CLI로
   assert.match(p.byAi.chatgpt.note, /Codex CLI/);
   assert.match(p.byAi.chatgpt.note, /@openai\/codex/);
   assert.match(p.byAi.claude.note, /Claude Code/);
   assert.match(p.byAi.claude.note, /@anthropic-ai\/claude-code/);
-  for (const ai of ['chatgpt', 'claude', 'gemini']) assert.ok(p.byAi[ai].note.includes(TODO), ai);
+  for (const ai of ['chatgpt', 'claude', 'gemini']) assert.ok(typeof p.byAi[ai].note === 'string' && p.byAi[ai].note.trim() !== '', ai);
   for (const ai of ['chatgpt', 'claude']) assert.match(p.byAi[ai].note, /안 되면 위 Gemini CLI로 해요/, ai);
 });
 
@@ -166,7 +165,7 @@ test('7-3 따라 하기: 공식 안내로 요금제부터 확인하고, 연습 �
   assert.match(p.byAi.claude.note, /Claude Code/);
   assert.match(p.byAi.gemini.note, /Jules/);
   for (const ai of ['chatgpt', 'claude', 'gemini']) {
-    assert.ok(p.byAi[ai].note.includes(TODO), ai);
+    assert.ok(typeof p.byAi[ai].note === 'string' && p.byAi[ai].note.trim() !== '', ai);
     assert.equal(p.byAi[ai].paidOnly, undefined, `${ai}: 요금제는 1단계에서 확인`);
   }
 });
