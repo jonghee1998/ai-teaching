@@ -2,7 +2,7 @@
 // - 레슨마다 도입 문단 1개, 소제목 1~2개(수준마다 같음, '조금 더' 없음), 읽는 시간 4분 이하, 체크 0~1개, 자주 하는 실수 0~2개.
 // - 바로 써먹는 장이라 3-1~3-4에는 짧은 실습(2~3단계)을 두고, 3-1·3-2·3-3은 첫 소제목에 부탁 바꿔 보기(askswitch — 보낸 부탁과 AI 답 예시를 바꿔 봄)를 둬요.
 // - 3-1은 화면 검사(PAGES lesson-3-1, 숙련자·Claude)가 여는 레슨이라 네 가지 재료 흐름 도식과 실습을 유지해요.
-// - 메모리·프로젝트의 AI별 이름·위치는 3-4 실습의 AI별 차이 블록에만, 확실하지 않은 곳은 TODO(확인 필요)로 둬요.
+// - 메모리·프로젝트의 AI별 이름·위치는 3-4 실습의 AI별 차이 블록에만, 확실하지 않은 곳은 TODO(확인 필요)로 남겨요(확인 뒤 지워도 테스트는 통과).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -154,12 +154,12 @@ test('3-1: 좋은 요청의 네 가지(목적·맥락·형식·예시)를 목록
   for (const x of CH3.filter((y) => y.id !== '3-1')) assert.equal(x.sections.filter((y) => y.diagram).length, 0, x.id);
 });
 
-test('3-4: 메모리·프로젝트의 AI별 이름·위치는 차이 블록에, 확실하지 않은 곳은 TODO(확인 필요)와 무료 대안', () => {
+test('3-4: 메모리·프로젝트의 AI별 이름·위치는 차이 블록에, 확실하지 않으면 TODO(확인 필요)로 남겨요(지워도 통과)와 무료 대안', () => {
   const l = lessonOf('3-4');
   const { byAi, freeAlt } = l.practice;
   assert.deepEqual(Object.keys(byAi).sort(), ['chatgpt', 'claude', 'gemini']);
   for (const [ai, b] of Object.entries(byAi)) {
-    assert.ok(b.note.includes(TODO), `${ai}: 메뉴 위치·무료 여부는 확인 필요`);
+    assert.ok(typeof b.note === 'string' && b.note.trim().length > 0, ai);
     assert.equal(b.paidOnly, true, `${ai}: 무료 제공이 확실하지 않아 무료 대안을 보여 줘요`);
     assert.equal(b.steps, undefined, `${ai}: 공통 단계를 AI마다 복사하지 않아요`);
   }
