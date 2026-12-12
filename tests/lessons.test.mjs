@@ -209,33 +209,42 @@ test('3-3(긴 자료) 실습은 예시 자료 칸 없이 프롬프트 안에 짧
   assert.match(p.prompt, /근거/);
 });
 
-/** 형식 3 실습에서 paidOnly 차이 블록인데 note·steps에 TODO(확인 필요)가 없는 곳 목록 */
-function paidOnlyWithoutTodo(data) {
+/** 형식 3 실습에서 paidOnly 차이 블록이 있는데 freeAlt가 비어 있는 곳 목록(`레슨 · AI`) */
+function paidOnlyWithoutFreeAlt(data) {
   const out = [];
+  const freeAlt = data.practice?.freeAlt;
+  const filled = typeof freeAlt === 'string' && freeAlt.trim().length > 0;
   for (const ai of AI_IDS) {
     const b = data.practice?.byAi?.[ai];
-    if (b?.paidOnly === true && ![b.note ?? '', ...(b.steps ?? [])].some((s) => s.includes('TODO(확인 필요)'))) out.push(`${data.id} · ${ai}`);
+    if (b?.paidOnly === true && !filled) out.push(`${data.id} · ${ai}`);
   }
   return out;
 }
 
-test('3-4(메모리·프로젝트)는 AI별 이름·위치를 차이 블록에 두고, paidOnly 블록에는 TODO(확인 필요)와 무료 대안이 있다', () => {
+test('3-4(메모리·프로젝트)는 AI별 이름·위치를 차이 블록에 두고, paidOnly 블록에는 무료 대안이 있다', () => {
   const l = LESSONS.find((x) => x.data.id === '3-4').data;
   const p = l.practice;
   assert.deepEqual(Object.keys(p.byAi).sort(), ['chatgpt', 'claude', 'gemini']);
   assert.match(p.byAi.chatgpt.note, /프로젝트/);
   assert.match(p.byAi.claude.note, /프로젝트/);
   assert.match(p.byAi.gemini.note, /Gem/);
-  assert.deepEqual(paidOnlyWithoutTodo(l), []);
+  assert.deepEqual(paidOnlyWithoutFreeAlt(l), []);
   assert.ok(isFilled(p.freeAlt), '3-4: paidOnly 블록이 있는데 freeAlt가 없습니다');
   // 본문(소제목)에는 AI별 기능 이름을 쓰지 않아요(차이는 실습 블록에만).
   assert.doesNotMatch(JSON.stringify(l.sections), /ChatGPT|Claude|Gemini|Gem\b/);
 });
 
-test('paidOnly 블록에 TODO가 없으면 어느 레슨·AI인지 알려 준다(가짜 변형)', () => {
+test('paidOnly 블록이 있는데 freeAlt가 비면 어느 레슨·AI인지 알려 준다(가짜 변형)', () => {
   const l = structuredClone(LESSONS.find((x) => x.data.id === '3-4').data);
   l.practice.byAi.claude = { paidOnly: true, note: '설정을 열어요.' };
-  assert.deepEqual(paidOnlyWithoutTodo(l), ['3-4 · claude']);
+  l.practice.freeAlt = '  ';
+  assert.ok(paidOnlyWithoutFreeAlt(l).includes('3-4 · claude'));
+  l.practice.freeAlt = '메모장에 규칙을 적어 붙여요.';
+  assert.deepEqual(paidOnlyWithoutFreeAlt(l), []);
+});
+
+test('모든 실제 레슨: paidOnly 차이 블록이 있으면 freeAlt가 있다', () => {
+  for (const x of LESSONS) assert.deepEqual(paidOnlyWithoutFreeAlt(x.data), [], x.data.id);
 });
 
 test('3-5(사용량)는 개념 레슨이라 실습이 없다', () => {
