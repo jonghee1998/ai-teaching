@@ -5,11 +5,30 @@ import { practiceNeedsNote, practiceNoteReasons, sharedPracticeUnverified } from
 import { aiPlanUnverified } from '../lib/lesson-page.ts';
 import { parseAiQuery } from '../lib/lesson-view.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
-import { expectedPracticeBlocks } from '../scripts/screens/checks.mjs';
+import { expectedPracticeBlocks, goPlanPendingExpected, planPendingExpected } from '../scripts/screens/checks.mjs';
 
 const read = (p) => JSON.parse(readFileSync(new URL('../content/' + p, import.meta.url), 'utf8'));
 const providers = read('providers.json');
 const T = 'TODO(확인 필요)';
+// 고정 예시: 이름 TODO(a-todo)·모두 확인(a-ok)·이름은 확인됐고 설명에만 TODO(a-desc)
+const FREE = [
+  { id: 'free', label: '무료', paid: false, desc: '무료예요.' },
+  { id: 'unknown', label: '잘 모르겠음', paid: false, desc: '무료로 봐요.' },
+];
+const FIXED = [
+  {
+    ai: 'chatgpt',
+    plans: [
+      ...FREE,
+      { id: 'a-todo', label: `이름A ${T}`, paid: true, desc: '설명이에요.' },
+      { id: 'a-ok', label: '이름B', paid: true, desc: '설명이에요.' },
+      { id: 'a-desc', label: '이름C', paid: true, desc: `설명이에요. ${T}` },
+    ],
+  },
+  { ai: 'claude', plans: FREE },
+  { ai: 'gemini', plans: FREE },
+  { ai: 'none', plans: [] },
+];
 
 test('TODO 없는 블록은 안내 이유 없음', () => {
   const item = { block: { steps: ['열어요.'], prompt: '안녕' } };
@@ -28,21 +47,58 @@ test('단계·프롬프트·무료 대안의 TODO는 content, 제목 요금제�
 
 test('본문에 TODO 없이 제목 요금제만 확인 안 됨 → plan 한 번, 확인된 요금제면 없음', () => {
   const block = { block: { steps: ['열어요.'], prompt: '안녕' }, freeAlt: '대신 해요.' };
-  const go = parseAiQuery('chatgpt:go', providers);
-  assert.deepEqual(practiceNoteReasons(block, aiPlanUnverified(go, providers, 'chatgpt')), ['plan']);
-  assert.equal(practiceNeedsNote(block, aiPlanUnverified(go, providers, 'chatgpt')), true);
-  const free = parseAiQuery('chatgpt:free', providers);
-  assert.deepEqual(practiceNoteReasons(block, aiPlanUnverified(free, providers, 'chatgpt')), []);
-  assert.equal(practiceNeedsNote(block, aiPlanUnverified(free, providers, 'chatgpt')), false);
+  const todo = parseAiQuery('chatgpt:a-todo', FIXED);
+  assert.deepEqual(practiceNoteReasons(block, aiPlanUnverified(todo, FIXED, 'chatgpt')), ['plan']);
+  assert.equal(practiceNeedsNote(block, aiPlanUnverified(todo, FIXED, 'chatgpt')), true);
+  // 이름이 확인됐으면 설명에만 TODO가 있어도 plan 이유가 없어요
+  for (const id of ['free', 'a-ok', 'a-desc']) {
+    const prof = parseAiQuery(`chatgpt:${id}`, FIXED);
+    assert.deepEqual(practiceNoteReasons(block, aiPlanUnverified(prof, FIXED, 'chatgpt')), [], id);
+    assert.equal(practiceNeedsNote(block, aiPlanUnverified(prof, FIXED, 'chatgpt')), false, id);
+  }
 });
 
-test('expectedPracticeBlocks: 확인 안 된 요금제 제목은 plan 이유를 더한다', () => {
+test('expectedPracticeBlocks: 이름이 확인 안 된 요금제 제목은 plan 이유를 더한다(고정 예시)', () => {
   const lesson = read('lessons/1/1-1.json');
-  const blocks = expectedPracticeBlocks(lesson, 'beginner', 'chatgpt:go', providers);
-  assert.equal(blocks[0].title, 'ChatGPT Go');
+  const blocks = expectedPracticeBlocks(lesson, 'beginner', 'chatgpt:a-todo', FIXED);
+  assert.equal(blocks[0].title, 'ChatGPT 이름A');
   assert.ok(blocks[0].reasons.split(' ').includes('plan'));
-  const free = expectedPracticeBlocks(lesson, 'beginner', 'chatgpt:free', providers);
-  assert.ok(!(free[0].reasons ?? '').includes('plan'));
+  for (const id of ['free', 'a-ok', 'a-desc']) {
+    const b = expectedPracticeBlocks(lesson, 'beginner', `chatgpt:${id}`, FIXED);
+    assert.ok(!(b[0].reasons ?? '').includes('plan'), id);
+  }
+});
+
+test('expectedPracticeBlocks: 실제 providers.json — plan 이유는 고른 요금제 이름의 TODO 여부와 같다', () => {
+  const lesson = read('lessons/1/1-1.json');
+  for (const pv of providers)
+    for (const pl of pv.plans) {
+      if (pv.ai !== 'chatgpt') continue;
+      const b = expectedPracticeBlocks(lesson, 'beginner', `chatgpt:${pl.id}`, providers);
+      assert.equal((b[0].reasons ?? '').split(' ').includes('plan'), pl.label.includes(T), pl.id);
+      assert.ok(!b[0].title.includes('TODO'), pl.id);
+    }
+});
+
+test('화면 검사 기대값(planPendingExpected·goPlanPendingExpected)은 이름(label)의 TODO만 본다', () => {
+  const mk = (goLabel, goDesc) => [
+    { ai: 'chatgpt', plans: [{ id: 'free', label: '무료', paid: false, desc: '무료예요.' }, { id: 'go', label: goLabel, paid: true, desc: goDesc }] },
+    { ai: 'gemini', plans: [{ id: 'free', label: '무료', paid: false, desc: '무료예요.' }] },
+  ];
+  const cases = [
+    [mk(`Go ${T}`, '설명이에요.'), true, true],
+    [mk('Go', '설명이에요.'), false, false],
+    [mk('Go', `설명이에요. ${T}`), false, false],
+  ];
+  for (const [p, want] of cases.map(([p, a]) => [p, a])) {
+    assert.equal(planPendingExpected(p, 'chatgpt'), want);
+    assert.equal(goPlanPendingExpected(p), want);
+    assert.equal(planPendingExpected(p, 'gemini'), false);
+    assert.equal(planPendingExpected(p, 'none'), false);
+  }
+  // 실제 파일도 같은 계산(TODO가 지워져도 통과)
+  for (const ai of ['chatgpt', 'claude', 'gemini'])
+    assert.equal(planPendingExpected(providers, ai), providers.find((p) => p.ai === ai).plans.some((pl) => pl.label.includes(T)));
 });
 
 test('3-4 AI별 차이 블록: 기능 이름·위치 TODO가 note에만 있어도 content', () => {

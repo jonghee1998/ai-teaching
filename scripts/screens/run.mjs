@@ -57,6 +57,8 @@ import {
   diagramDetailShots,
   homeFlows,
   expectedNewsIds,
+  planPendingExpected,
+  goPlanPendingExpected,
   updateFlows,
   changesNewestFirst,
   homeMatches,
@@ -480,10 +482,14 @@ async function checkStartFlow(page, base, label) {
   const area = page.locator('fieldset', { has: page.locator('[role="radiogroup"]') }).first();
   const text = await area.innerText();
   check(!text.includes('TODO'), `${label}: 요금제 영역에 TODO 없음`);
+  // '확인 중' 안내는 요금제 이름(label)의 TODO만으로 정해져요(desc의 TODO는 따로 표시돼서 여기엔 안 써요).
+  const providers = JSON.parse(readFileSync(join(ROOT, 'content/providers.json'), 'utf8'));
+  const labelPending = (ai) => planPendingExpected(providers, ai);
   for (const ai of ['chatgpt', 'gemini']) {
+    const want = labelPending(ai) ? 1 : 0;
     const n = await page.locator(`[data-plan-pending="${ai}"]`).count();
     const t = n === 1 ? await page.locator(`[data-plan-pending="${ai}"]`).innerText() : '';
-    check(n === 1 && t.includes(PENDING), `${label}: ${ai} 줄에 확인 중 안내 한 번 (${n}개)`);
+    check(n === want && (want === 0 || t.includes(PENDING)), `${label}: ${ai} 줄에 확인 중 안내 ${want}번 (${n}개)`);
   }
   await pick('input[name="plan-chatgpt"][value="go"]');
   await pick('input[name="plan-gemini"][value="ai-pro"]');
@@ -530,10 +536,14 @@ async function checkStartFlow(page, base, label) {
   };
   const gpt = await info('ChatGPT');
   check(!!gpt && gpt.title.includes('Go') && !gpt.title.includes('TODO'), `${label}: ChatGPT 블록 제목에 Go, TODO 없음 (${gpt?.title})`);
-  const gr = (gpt?.reasons ?? '').split(' ');
-  // 개정한 1-1 실습 본문에는 TODO가 없어 'content'는 붙지 않고, Go 요금제 미확인('plan')만 한 번 붙어요.
+  const gr = (gpt?.reasons ?? '').split(' ').filter(Boolean);
+  // 개정한 1-1 실습 본문에는 TODO가 없어 'content'는 붙지 않아요. 'plan'은 Go 이름(label)에 TODO가 있을 때만 한 번 붙어요(desc의 TODO는 영향 없음).
   // 'content' 안내와 plan·content 중복 방지는 tests/practice-note.test.mjs가 입력을 명시해 확인해요.
-  check(!!gpt && gpt.count === 1 && gr.length === 1 && gr[0] === 'plan', `${label}: ChatGPT 안내 한 번, data-unverified는 plan만 (${gpt?.count}, '${gpt?.reasons}')`);
+  const goPending = goPlanPendingExpected(providers);
+  check(
+    !!gpt && (goPending ? gpt.count === 1 && gr.length === 1 && gr[0] === 'plan' : gpt.count === 0 && !gr.includes('plan')),
+    `${label}: ChatGPT Go 이름 ${goPending ? '미확인 → 안내 한 번, data-unverified는 plan만' : '확인됨 → 안내 없음'} (${gpt?.count}, '${gpt?.reasons}')`,
+  );
   // AI 둘(ChatGPT·Gemini): 실습은 하나만, 처음엔 처음 고른 ChatGPT. Gemini는 탭을 눌러 봐요.
   const tabs = await page.locator('section.practice .pr-pick input[type="radio"]').count();
   const shown = await page.locator('section.practice .pr-ai').count();
