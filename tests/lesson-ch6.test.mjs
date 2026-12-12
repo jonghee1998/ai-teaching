@@ -30,6 +30,7 @@ const GLOSSARY_IDS = glossaryIds(GLOSSARY);
 const ICONS = loadIconNames();
 const T3 = UI_TEXT.lessonV3;
 const TODO = 'TODO(확인 필요)';
+const isNonBlank = (s) => typeof s === 'string' && s.trim() !== '';
 const blocksOf = (l, type) => l.sections.flatMap((s) => s.paragraphs.filter((b) => typeof b === 'object' && b.type === type));
 /** 학습자에게 보이는 레슨 글(변경 기록 updates는 예전 제목을 그대로 남겨서 빼요) */
 const bodyText = (l) => JSON.stringify({ ...l, updates: undefined });
@@ -123,11 +124,10 @@ test('6-2 따라 하기: 무료 Claude 데스크톱 앱에 연습용 폴더 하�
   for (const want of ['Claude 데스크톱 앱', 'claude_desktop_config.json', '@modelcontextprotocol/server-filesystem', 'mcp-연습', 'node -v', '다른 폴더'])
     assert.ok(w.includes(want), want);
   assert.match(p.walkthrough.done, /설정 파일에서 filesystem 부분을 지우고/);
-  // 메뉴 이름·위치는 확실하지 않아 TODO, 회사 파일·개인 정보는 넣지 않게 해요.
-  assert.ok(p.walkthrough.steps.some((s) => s.do.includes(TODO)), '메뉴 위치 TODO');
+  // 메뉴 이름·위치가 확실하지 않으면 TODO(확인 필요)로 남겨요(지워도 통과). 회사 파일·개인 정보는 넣지 않게 해요.
   assert.match(w, /개인 정보는 넣지 않아요/);
-  // 다른 AI를 쓰는 사람에게는 이 실습을 무료 경로로 하라고 안내해요(요금제는 TODO).
-  for (const ai of ['chatgpt', 'claude', 'gemini']) assert.ok(p.byAi[ai].note.includes(TODO), ai);
+  // 다른 AI를 쓰는 사람에게는 이 실습을 무료 경로로 하라고 안내해요(요금제가 불확실하면 TODO, 지워도 통과).
+  for (const ai of ['chatgpt', 'claude', 'gemini']) assert.ok(isNonBlank(p.byAi[ai].note), ai);
   assert.ok(lessonOf('6-2').terms.includes('mcp-server'));
 });
 
@@ -137,16 +137,16 @@ test('6-1·6-5 따라 하기: 출처 날짜·계산기로 확인하고(6-1), 지
   const w5 = lessonOf('6-5').practice.walkthrough;
   assert.match(JSON.stringify(w5), /새 대화/);
   assert.match(w5.done, /토큰/);
-  for (const ai of ['chatgpt', 'claude', 'gemini']) assert.ok(lessonOf('6-5').practice.byAi[ai].note.includes(TODO), ai);
+  for (const ai of ['chatgpt', 'claude', 'gemini']) assert.ok(isNonBlank(lessonOf('6-5').practice.byAi[ai].note), ai);
 });
 
-test('6-3 실습은 연습용 가짜 스킬 설명서로 숨은 지시를 찾는다(실제 주소 없음), AI별 메뉴는 TODO', () => {
+test('6-3 실습은 연습용 가짜 스킬 설명서로 숨은 지시를 찾는다(실제 주소 없음), AI별 메뉴 안내는 비어 있지 않다', () => {
   const p3 = lessonOf('6-3').practice;
   assert.match(p3.prompt, /연습용 가짜 스킬/);
   assert.match(p3.prompt, /\(바깥 주소\)/);
   assert.doesNotMatch(p3.prompt, /https?:\/\//);
   assert.deepEqual(Object.keys(p3.byAi).sort(), ['chatgpt', 'claude', 'gemini']);
-  for (const b of Object.values(p3.byAi)) assert.ok(b.note.includes(TODO));
+  for (const b of Object.values(p3.byAi)) assert.ok(isNonBlank(b.note));
 });
 
 // ---------- 체크·자주 하는 실수 ----------
