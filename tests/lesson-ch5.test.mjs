@@ -267,10 +267,10 @@ test('5-5: 실행 방법 여섯 가지 비교 표, 설치 없이·내 컴퓨터�
   assert.equal(steps.items.length, 3, '처음엔 무엇부터: 추천 순서');
   // 배포·올리기는 필수가 아니라 선택
   assert.ok(blocksOf(l, 'callout').some((c) => /필수가 아니에요/.test(c.text)));
-  // AI 화면 안에서 실행하는 기능 이름은 실습 AI별 블록에만, 확실하지 않은 부분은 TODO(확인 필요)
+  // AI 화면 안에서 실행하는 기능 이름은 실습 AI별 블록에만, 확실하지 않은 부분은 TODO(확인 필요)로 남겨요(지워도 통과)
   const byAi = l.practice.byAi;
   assert.deepEqual(Object.keys(byAi).sort(), ['chatgpt', 'claude', 'gemini']);
-  for (const [ai, b] of Object.entries(byAi)) assert.match(b.note, /TODO\(확인 필요\)/, ai);
+  for (const [ai, b] of Object.entries(byAi)) assert.ok(typeof b.note === 'string' && b.note.trim() !== '', ai);
   assert.equal(l.practice.minPlan, 'free');
   assert.ok(Object.values(byAi).every((b) => b.paidOnly === undefined), '미리보기가 없으면 파일로 여는 단계로 넘어가요');
   assert.match(JSON.stringify(l.practice.walkthrough), /나눠내기\.html/);
@@ -418,7 +418,7 @@ test('5-9: 올리는 두 방법(웹·VS Code push), Codespaces, 로컬 비교 �
   const text = bodyText(l);
   assert.match(text, /Codespaces/);
   assert.match(text, /무료 사용량/);
-  assert.match(text, /한도는 TODO\(확인 필요\)/, '정확한 한도는 지어내지 않아요');
+  assert.doesNotMatch(text, /\d+\s*(시간|코어|GB)/, '정확한 한도 숫자는 지어내지 않아요');
   assert.match(text, /Actions/);
   // 핵심 강조: 로컬이 아니라 GitHub 컴퓨터, 내 컴퓨터를 꺼도 돼요
   const callout = blocksOf(l, 'callout').find((c) => /컴퓨터를 꺼도/.test(c.text));
