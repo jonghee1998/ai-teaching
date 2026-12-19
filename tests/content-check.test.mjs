@@ -458,3 +458,22 @@ test('보고서 비교 메시지: 요약 항목명·레슨 id·가장 가까운 
   m = compareReport(edit(built, (l) => l.startsWith('| 레슨 수 |'), () => '| 레슨 수 | 0 |'), built, { ...params, staleDays: 30 });
   assert.ok(m.includes(`${cmd} --stale-days 30\``), m);
 });
+
+test('레슨이 하나도 없으면 실패하고 결과 파일을 만들지 않음', () => {
+  const noDir = fs.mkdtempSync(path.join(os.tmpdir(), 'content-check-empty-'));
+  const emptyMod = fs.mkdtempSync(path.join(os.tmpdir(), 'content-check-emptymod-'));
+  fs.mkdirSync(path.join(emptyMod, 'content', 'lessons', '1'), { recursive: true });
+  for (const root of [noDir, emptyMod]) {
+    let err;
+    try {
+      execFileSync(process.execPath, [SCRIPT, '--root', root, '--today', '2026-12-04', '--no-db'], { env, stdio: 'pipe', encoding: 'utf8' });
+    } catch (e) {
+      err = e;
+    }
+    assert.ok(err, '실패해야 해요');
+    assert.notEqual(err.status, 0);
+    assert.ok(String(err.stderr).includes('레슨을 하나도 찾지 못했어요'), err.stderr);
+    assert.equal(fs.existsSync(path.join(root, 'docs', 'CONTENT_REVIEW.md')), false);
+  }
+  assert.deepEqual(loadLessons(noDir), []); // loadLessons 자체는 그대로 빈 배열
+});
