@@ -90,6 +90,17 @@ test('extractSummary: 요약 제목 위치 경계', () => {
   assert.throws(() => extractSummary(`### 요약\n${START}\n### 레슨별 현황\n${END}`), /요약 표/);
 });
 
+test('extractSummary: 종료 제목은 줄 전체가 일치해야 해요', () => {
+  for (const bad of ['### 레슨별 현황표', '### 레슨별 현황입니다', '### 레슨별 현황 없음', '### 레슨별 현황:', '#### 레슨별 현황']) {
+    assert.throws(() => extractSummary(swap('### 레슨별 현황', bad)), /요약 표/, bad);
+  }
+  for (const okTitle of ['### 레슨별 현황 ', '### 레슨별 현황\t', '### 레슨별 현황\r']) {
+    assert.ok(extractSummary(swap('### 레슨별 현황', okTitle)).includes('| 레슨 수 | 1 |'));
+  }
+  assert.ok(extractSummary(GOOD.replace('### 요약', '### 요약\r')).includes('| 레슨 수 | 1 |'));
+  assert.throws(() => extractSummary(swap('### 요약', '### 요약표')), /요약 표/);
+});
+
 test('issueTitle: 한국 날짜 기준 월', () => {
   assert.equal(issueTitle(new Date('2026-12-31T15:00:00Z')), '[content] 월 1회 점검 2027-01');
   assert.equal(issueTitle(new Date('2026-12-31T14:59:00Z')), '[content] 월 1회 점검 2026-12');
@@ -210,6 +221,52 @@ test('runMonthly: 읽기·쓰기·요약 실패는 gh 0회', () => {
   h = harness({ writeError: new Error('EACCES') });
   assert.throws(() => h.run(), /EACCES/);
   assert.equal(h.gh(), 0);
+});
+
+test('runMonthly: diff status null(error 없음)도 gh 0회', () => {
+  const h = harness({ 'git diff': { status: null } });
+  assert.throws(() => h.run(), /git diff/);
+  assert.equal(h.gh(), 0);
+  assert.equal(h.writes.length, 0);
+});
+
+test('runMonthly: 요약 표 모양이 틀리면 gh 0회', () => {
+  const lesson = '### 레슨별 현황';
+  const docs = {
+    구분선없음: swap('| --- | --- |\n| 레슨 수', '| 레슨 수'),
+    구분선이바로다음아님: swap('| 항목 | 값 |\n| --- | --- |', '| 항목 | 값 |\n\n| --- | --- |'),
+    값빈칸: swap('| 레슨 수 | 1 |', '| 레슨 수 |  |'),
+    값abc: swap('| 레슨 수 | 1 |', '| 레슨 수 | abc |'),
+    값0: swap('| 레슨 수 | 1 |', '| 레슨 수 | 0 |'),
+    '값-1': swap('| 레슨 수 | 1 |', '| 레슨 수 | -1 |'),
+    '값1.5': swap('| 레슨 수 | 1 |', '| 레슨 수 | 1.5 |'),
+    현황표: swap(lesson, `${lesson}표`),
+    현황입니다: swap(lesson, `${lesson}입니다`),
+    현황없음: swap(lesson, `${lesson} 없음`),
+  };
+  for (const [name, doc] of Object.entries(docs)) {
+    const h = harness({ doc });
+    assert.throws(() => h.run(), /요약 표/, name);
+    assert.equal(h.gh(), 0, name);
+    assert.equal(h.writes.length, 0, name);
+  }
+});
+
+test('runMonthly: 목록 형식 오류는 create 0회', () => {
+  const bads = [
+    ok([{ title: 3 }]),
+    ok([null]),
+    ok([{ title: TITLE }, { title: 3 }]),
+    ok([{ title: TITLE }, null]),
+    ok([{ title: TITLE }, { name: 'x' }]),
+    { status: 0, stdout: '{}' },
+    { status: 0 },
+  ];
+  for (const l of bads) {
+    const h = harness({ 'gh issue list': l });
+    assert.throws(() => h.run());
+    assert.equal(h.creates(), 0);
+  }
 });
 
 test('runMonthly: 목록 조회 실패는 create 0회', () => {

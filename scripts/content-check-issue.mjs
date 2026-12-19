@@ -38,9 +38,9 @@ export function extractSummary(doc) {
   if (s < 0 || e < 0) throw bad('표시가 없어요');
   if (e < s) throw bad('끝 표시가 시작 표시보다 앞이에요');
   const block = doc.slice(s + START.length, e);
-  const sumAt = block.search(/^### 요약[ \t]*$/m);
+  const sumAt = block.search(/^### 요약[ \t\r]*$/m);
   if (sumAt < 0) throw bad("'### 요약'이 없어요");
-  const lessonAt = block.search(/^### 레슨별 현황/m);
+  const lessonAt = block.search(/^### 레슨별 현황[ \t\r]*$/m);
   if (lessonAt < 0 || lessonAt < sumAt) throw bad("'### 레슨별 현황'이 없거나 '### 요약'보다 앞이에요");
   const summary = block.slice(sumAt, lessonAt).trim();
   const lines = summary.split('\n').map((l) => l.trim());
