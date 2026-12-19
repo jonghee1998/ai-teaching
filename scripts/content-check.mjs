@@ -4,6 +4,7 @@
 //   2) 오래된 updates(마지막 기록이 없거나 기준 일수보다 오래됨)
 //   1-1) 레슨 밖 파일(content/providers.json·content/glossary.json)의 'TODO(확인 필요)' 자리 — 없으면 건너뜀, JSON이 깨지면 실패
 //   3) 레슨별 피드백 수 — DATABASE_URL이 있을 때만 DB에서 셈(없거나 연결 실패면 건너뜀)
+// 레슨을 하나도 못 찾으면(폴더 없음·.json 없음) 결과 파일을 쓰기 전에 실패(종료 코드 1)해요.
 // DB는 읽기만(SELECT) 하고, 연결 문자열·오류 내용(주소가 들어 있을 수 있음)은 출력하지 않아요.
 //
 // 옵션(테스트·수동 실행용):
@@ -275,6 +276,7 @@ export async function run(argv = [], env = process.env) {
   const today = opts.today ?? kstToday();
   const out = opts.out ?? path.join(opts.root, 'docs', 'CONTENT_REVIEW.md');
   const lessons = loadLessons(opts.root);
+  if (lessons.length === 0) throw new Error('레슨을 하나도 찾지 못했어요 (content/lessons)');
   const extras = loadExtraContent(opts.root);
   const feedback = await feedbackCounts({ useDb: opts.useDb, env });
   const report = buildReport({ lessons, today, staleDays: opts.staleDays, feedback, extras });
