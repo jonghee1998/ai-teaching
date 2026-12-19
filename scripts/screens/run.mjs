@@ -19,7 +19,7 @@ import { createServer } from 'node:net';
 import { availableParallelism } from 'node:os';
 import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { chromium } from '@playwright/test';
+import { chromium, webkit } from '@playwright/test';
 import { guideV3Html } from './v3-guide-fixture.mjs';
 import {
   LEVEL_KEYS,
@@ -2291,6 +2291,9 @@ async function main() {
       if (on.inlineFeedback) for (const size of SIZES) await checkInlineFeedback(browser, size, bases, inlineShots);
       if (on.saveUnavailable) for (const size of SIZES) await checkSaveUnavailableGuest(browser, bases.saveUnavailable, size);
     }
+    // 엔진 2.141.0: 모바일 묶음은 주요 화면을 크롬 390과 사파리(WebKit) 390·360으로도 찍어요(<slug>-390.png, <slug>-webkit-<폭>.png).
+    // 아이폰은 사파리 엔진이라 크롬만으로는 못 잡는 모양이 있어요. 기대 장수(saved)에는 넣지 않아요.
+    if (!QUALITY_ONLY && SIZES.some((s) => s.name === 'mobile')) await shootSafari(browser, base);
   } catch (err) {
     fail(`실행 오류: ${err?.message ?? err}`);
   } finally {
@@ -2356,3 +2359,27 @@ async function main() {
 }
 
 await main();
+
+async function shootSafari(chromeBrowser, base) {
+  const SAFARI_PAGES = ['home', 'start', 'lesson-1-3'];
+  let wk = null;
+  try { wk = await webkit.launch(); }
+  catch (err) { (process.env.CI ? fail : console.warn)(`[webkit] 사파리 엔진을 띄우지 못함(npx playwright install --with-deps chromium webkit 필요): ${String(err?.message ?? err).split('\n')[0]}`); return; }
+  const pages = PAGES.filter((p) => SAFARI_PAGES.includes(p.slug));
+  const runs = [{ b: chromeBrowser, tag: '', widths: [390] }, { b: wk, tag: '-webkit', widths: [390, 360] }];
+  try {
+    for (const { b, tag, widths } of runs) for (const w of widths) {
+      const ctx = await b.newContext({ viewport: { width: w, height: 844 }, isMobile: true, hasTouch: true });
+      const page = await ctx.newPage();
+      for (const p of pages) {
+        const label = `사파리 사진${tag || ' (크롬)'} ${w} ${p.path}`;
+        try {
+          await page.goto(base + p.path, { waitUntil: 'networkidle' });
+          await noHorizontalScroll(page, { name: 'mobile', width: w, height: 844 }, label);
+          await page.screenshot({ path: join(OUT, `${p.slug}${tag}-${w}.png`), fullPage: true });
+        } catch (err) { fail(`${label}: 확인 실패 (${String(err?.message ?? err).split('\n')[0]})`); }
+      }
+      await ctx.close();
+    }
+  } finally { await wk.close(); }
+}
