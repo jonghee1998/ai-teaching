@@ -49,9 +49,14 @@ jobs:
 
   # 결과 화면 테스트: scripts/screens/run.mjs 가 생기면 자동으로 돈다(없으면 건너뜀).
   # 비밀값이 필요 없다.
-  screens:
+  # 2026-12-19: 데스크톱·모바일을 따로 잡으로 동시에 돌린다(한 잡 약 6분 → 크기마다 약 3분). 필수 검사 이름 'screens'는 아래 모으는 잡.
+  screens-part:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [desktop, mobile]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,15 +92,29 @@ jobs:
         run: npm run screens
         env:
           SCREENS_DIR: .screens
+          SCREENS_SIZES: ${{ matrix.size }}
       - name: Keep screenshots
         if: always() && steps.need.outputs.run != 'false'
         uses: actions/upload-artifact@v4
         with:
-          name: screens
+          name: screens-${{ matrix.size }}
           path: .screens/
           include-hidden-files: true   # .screens는 숨김 폴더라 이 줄 없으면 upload-artifact v4가 빼고 올린다(허브 엔진 2.104.1)
           retention-days: 14
           if-no-files-found: ignore
+
+  # 필수 검사 'screens': 크기마다 나눈 화면 검사가 모두 통과(또는 화면과 무관해 건너뜀)해야 통과.
+  screens:
+    runs-on: ubuntu-latest
+    needs: [screens-part]
+    if: always()
+    steps:
+      - name: 크기마다 나눈 화면 검사 결과
+        env:
+          RESULT: ${{ needs.screens-part.result }}
+        run: |
+          echo "screens-part: $RESULT"
+          [ "$RESULT" = success ] || { echo "화면 검사(데스크톱·모바일 중 하나 이상)가 통과하지 않음"; exit 1; }
 
   # DB 테스트: CI 안의 PostgreSQL(가짜 데이터)에 db/migrations/*.sql을 차례로 적용하고 npm run test:db를 돈다.
   # db/migrations가 없으면 건너뛴다. 비밀값 없음 — 운영 DB(Neon)에는 접근하지 않는다.

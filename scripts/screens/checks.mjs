@@ -50,10 +50,26 @@ export function goPlanPendingExpected(providers) {
 }
 
 /** 찍을 두 크기 */
-export const SIZES = [
+export const ALL_SIZES = [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'mobile', width: 390, height: 844 },
 ];
+
+/**
+ * 이번 실행에서 볼 화면 크기. SCREENS_SIZES(쉼표로 이름, 예: "mobile")가 있으면 그 크기만, 없으면 전부.
+ * CI는 크기마다 따로 잡(screens-part)을 동시에 돌려 화면 검사 시간을 줄여요(전체 검사 약 6분 → 크기마다 약 3분).
+ * 모르는 이름이 있으면 실수로 검사를 빼지 않게 멈춰요.
+ */
+export function sizesFor(env) {
+  const raw = String(env?.SCREENS_SIZES ?? '').trim();
+  if (!raw) return ALL_SIZES;
+  const names = [...new Set(raw.split(',').map((x) => x.trim()).filter(Boolean))];
+  const unknown = names.filter((n) => !ALL_SIZES.some((s) => s.name === n));
+  if (unknown.length || names.length === 0) throw new Error(`SCREENS_SIZES에 모르는 크기: ${unknown.join(', ') || raw} (쓸 수 있는 것: ${ALL_SIZES.map((s) => s.name).join(', ')})`);
+  return ALL_SIZES.filter((s) => names.includes(s.name));
+}
+
+export const SIZES = sizesFor(process.env);
 
 /** 찍을 페이지. slug는 파일 이름(desktop-<slug>.png)에 쓰여요. */
 export const PAGES = [
