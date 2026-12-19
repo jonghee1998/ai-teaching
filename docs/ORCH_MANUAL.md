@@ -4,6 +4,10 @@
 
 엔진 전환(2026-12-11, 허브 엔진 2.23.2): 옛 엔진 복사본 `scripts/orch/`를 지우고 허브 엔진을 `@engine-stable` 호출 파일로 부릅니다(허브 카나리를 통과한 엔진만 옵니다). CI의 `doc-sync`·`pii-scan`·`screens-needed`는 허브 엔진 액션으로 받습니다. 화면 파일 경로는 `docs/impact-map.json` `uiPaths`(바꾼 스텝은 impeccable 필수, 엔진 2.20.0), 화면과 무관한 경로는 `screensSkipPaths`(그것만 바뀐 PR은 화면 테스트를 건너뜀, 엔진 2.18.0). 동시 실행은 엔진 기본 2라 이 저장소에 변수를 넣지 않습니다(끄려면 Variable `ORCH_PARALLEL`=1, 엔진 2.23.3 — 허브 매뉴얼 8장). 토큰 점검은 순찰이 함(엔진 2.23.2).
 
+CI 화면 검사는 2026-12-19부터 크기마다 따로 돕니다: `screens-part` 잡이 matrix `size: [desktop, mobile]`로 두 개 동시에 뜨고, 각 잡은 `SCREENS_SIZES`(`scripts/screens/checks.mjs sizesFor`)로 그 크기만 봅니다. 필수 검사 이름 `screens`는 두 잡이 모두 통과해야 통과하는 모으는 잡이라 저장소 설정은 그대로입니다. 스크린샷 묶음은 `screens-desktop`·`screens-mobile`. 전체 검사(main으로 가는 PR) 잡 시간은 6분 37초 → 5분 14초(PR #308 측정, 크기마다 화면 검사 약 3분 30초 + 준비 1분). 레슨 전체 실습 블록 순회(크기마다 약 1분 15초)가 여전히 가장 깁니다. 테스트 `tests/screens-sizes.test.mjs`가 모르는 크기 이름·두 크기 합·CI 모양을 지킵니다.
+
+CI `screens` 잡의 스크린샷 업로드(`actions/upload-artifact@v4`)는 `.screens/`가 숨김 폴더라 `include-hidden-files: true`가 있어야 남습니다(빠지면 "No files were found"로 사진 0장, 2026-12-18 고침, 허브 엔진 2.104.1 — 허브 설정 점검 6번이 빠지면 알려 줌).
+
 엔진 2.9.1(2026-12-04): 일반 Claude 수정 작업은 `orch-usage` 대기열 밖에서 돌아 병렬 계획끼리 취소되지 않아요(허브 #411·#416). 이 저장소만의 차이: 공개 저장소라 실데이터 금지(CLAUDE.md), CI `db` 잡(CI 안 PostgreSQL에 `db/migrations` 적용 후 `npm run test:db`, 운영 DB 접근 없음), CI에 개인정보 검사(허브 엔진 `pii-scan`), 사용량 측정·아이디어함은 ai-orchestrator에서만 합니다.
 
 엔진 2.15.1(2026-12-11): 선행 계획을 기다리던(`orch:wait`) 계획을 취소하면 취소 상태를 남겨, 그 계획을 `after`로 기다리던 계획이 바로 시작합니다. 취소했던 계획에 `orch:go`를 다시 붙이면 처음 시작과 똑같이 선행 계획 확인과 대기 순서를 거칩니다.
@@ -31,6 +35,7 @@
 | `DATABASE_URL` | Vercel(Neon Marketplace 연결 시 자동) · 서버 비밀 — 미확인(진행 단계 5에서 연결) | 계정·세션·진도 저장, `lib/save-availability.ts`(로그인·가입·복구·내 정보 화면의 연결 여부 판정), `scripts/content-check.mjs`(`npm run content:check` 레슨별 피드백 수 — 실행하는 곳에 있을 때만 읽기) | 없으면 로그인·가입·복구·내 정보 화면이 '지금은 저장 기능을 준비 중이에요' 안내로 바뀜(레슨 열람·브라우저 저장은 그대로). 틀리면 로그인·진도 저장 실패 |
 | `ADMIN_LOGIN_IDS` | Vercel · 서버(쉼표로 구분한 관리자 아이디) — 미확인. 발급 스크립트를 돌리는 운영자 컴퓨터에도 같은 값 | `/admin`·관리자 API 접근 판정(`lib/admin.ts` — 이 목록에 있고 `users.admin_issued_at`이 채워진 계정만 관리자), 공개 가입 예약(`app/api/auth/signup` — 목록의 아이디는 금칙어와 같은 문구로 거부), 운영자 발급 스크립트 `scripts/admin-account.mjs`(목록에 있는 아이디만 발급) | 아무도 관리자가 아님(관리자 화면·API 404), 가입 예약 없음 |
 | `GITHUB_BASE_REF`·`SCREENS_FULL` | `GITHUB_BASE_REF`: GitHub Actions가 pull_request 이벤트에서 자동으로 줌(직접 설정 안 함). `SCREENS_FULL`: 선택, `1`이면 전체 검사(직접 설정할 때만) | `scripts/screens/scope.mjs resolveScope` ← `scripts/screens/run.mjs` 시작(`npm run screens`, CI screens 잡) — 화면 검사 범위(스텝 PR은 바뀐 화면만, main으로 가는 PR은 전체). 아래 '화면 검사 범위' 절 | 비었거나 `main`이거나 git 비교가 실패하면 전체 검사(안전 쪽) |
+| `SCREENS_SIZES` | 선택, 쉼표로 크기 이름(`desktop`·`mobile`). CI screens-part 잡이 matrix 값으로 넣음 | `scripts/screens/checks.mjs sizesFor` ← 화면 검사 전체(`SIZES`) — 그 크기만 검사 | 없으면 모든 크기, 모르는 이름이면 멈춤 |
 | `SCREENS_WORKERS` | 선택, 1 이상 정수(직접 설정할 때만) | `scripts/screens/checks.mjs lessonWorkers` ← `scripts/screens/run.mjs` checkAllLessons — 레슨 전체 실습 블록 순회를 몇 갈래로 동시에 돌지 | 없거나 이상한 값이면 CPU 수(최대 4) |
 | `VERCEL_PROJECT_PRODUCTION_URL` | Vercel 시스템 변수(자동, 직접 설정 안 함) · 빌드 | `lib/seo.ts siteOrigin` — 메타 정보 기준 주소(`metadataBase`)·canonical·sitemap·robots의 절대 주소 | 배포별 주소(`VERCEL_URL`) → `http://localhost:3000` 순서로 대신 씀(공유 미리보기·사이트맵 주소가 운영 도메인이 아니게 됨) |
 

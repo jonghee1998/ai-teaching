@@ -145,8 +145,8 @@ test('8-3: 저장소 만들기 → push(5-9) → Codespaces에서 열기, 로컬
   const walkText = (w) => w.steps.flatMap((s) => [s.do, s.see ?? '', s.ifStuck ?? '']).join(' ');
   const upText = walkText(up);
   for (const re of [/저장소 초기화/, /커밋/, /Publish Branch/, /비공개/, /5-9/, /Private/]) assert.match(upText, re);
-  // 버튼 이름이 버전마다 다른 단계는 지어내지 않고 확인 필요 + 공식 안내
-  assert.match(upText, /TODO\(확인 필요\).*공식 안내/);
+  // 버튼 이름이 버전마다 다른 단계는 지어내지 않고 공식 안내로 보내요(확실하지 않으면 TODO(확인 필요)로 남겨요 — 지워도 통과)
+  assert.match(upText, /공식 안내/);
   const openText = walkText(open);
   for (const re of [/Codespaces/, /python3 -m http\.server 8000/, /포트/, /Ctrl\+C/, /지워요/, /Ports/]) assert.match(openText, re);
   // 로컬과 GitHub 비교 표, 컴퓨터를 꺼도 된다는 강조

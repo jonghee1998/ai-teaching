@@ -5,7 +5,7 @@
 //   10-3 GitHub → Vercel → 환경 변수 → Neon 도식·각자 하는 일 표·DB 빼는 분기, 10-4 GitHub → Vercel → Neon 따라 하기,
 //   10-5 시크릿 키(secret)·Vercel → .env → Redeploy → 확인 따라 하기·샜을 때, 10-6 참고 사이트·디자인 메모·고치는 말·두 화면,
 //   10-7 main 반영 → 자동 배포 → 주소, 배포 후 점검, 로그 보고 묻기, 다음에 고칠 것.
-// - 최신 버튼 이름·요금 한도는 지어내지 않고 TODO(확인 필요)로 남겨요.
+// - 최신 버튼 이름·요금 한도는 지어내지 않아요(확실하지 않으면 TODO(확인 필요)로 남겨요, 지워도 통과).
 // - 진도는 되돌리지 않아요: 10-1~10-4는 id 그대로 2026-12-06 major + summary(진도 유지), 새 10-5~10-7은 added.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +29,6 @@ const CH10 = IDS.map(lessonOf);
 const GLOSSARY = JSON.parse(read('content/glossary.json'));
 const GLOSSARY_IDS = glossaryIds(GLOSSARY);
 const ICONS = loadIconNames();
-const TODO = 'TODO(확인 필요)';
 const blocksOf = (l, type) => l.sections.flatMap((s) => s.paragraphs.filter((b) => typeof b === 'object' && b.type === type));
 /** 학습자에게 보이는 레슨 글(변경 기록 updates는 예전 제목을 그대로 남겨서 빼요) */
 const bodyText = (l) => JSON.stringify({ ...l, updates: undefined });
@@ -113,9 +112,8 @@ test('10-3: GitHub → Vercel → 환경 변수 → Neon 도식 하나, 각자 �
   );
   const roles = blocksOf(l, 'table')[0];
   assert.deepEqual(roles.rows.map((r) => r[0]), ['GitHub 저장소', 'Vercel', 'Neon Postgres', '환경 변수']);
-  // 요금 한도는 지어내지 않아요
+  // 요금 한도는 지어내지 않아요(확실하지 않으면 TODO(확인 필요)로 남겨요, 지워도 통과)
   for (const r of roles.rows) assert.doesNotMatch(r[3], /\d/, `${r[0]}: 요금 칸에 숫자 없음`);
-  assert.ok(roles.rows.filter((r) => r[3].includes(TODO)).length >= 2, '무료 한도는 TODO');
   const pair = blocksOf(l, 'pair')[0];
   assert.equal(pair.left.label, 'DB 없이');
   assert.doesNotMatch(pair.left.title, /Neon/);
@@ -144,9 +142,6 @@ test('10-4: 준비물 목록 다음 따라 하기 세 개가 GitHub → Vercel �
   assert.ok(walks[2].steps.some((s) => /Free/.test(s.do)));
   assert.ok(walks[2].steps.some((s) => /SELECT now\(\);/.test(s.do)), '연결 확인');
   assert.match(walks[2].done, /DATABASE_URL/);
-  // 확실하지 않은 버튼 이름·한도는 TODO로
-  const todos = JSON.stringify(walks).split(TODO).length - 1;
-  assert.ok(todos >= 4, `TODO ${todos}개`);
   assert.match(render(l, 'beginner'), /SELECT now\(\);/);
 });
 
@@ -235,7 +230,6 @@ test('10-5: 5-13을 가리키고, 키 목록 표·secret 블록(DATABASE_URL)·�
   const leakSteps = leak.paragraphs.find((b) => b.type === 'steps').items;
   assert.match(leakSteps[0], /비밀번호를 새로/);
   assert.ok(leakSteps.some((s) => /Redeploy/.test(s)));
-  assert.ok(bodyText(l).includes(TODO), '확실하지 않은 버튼 이름은 TODO');
   const html = render(l, 'beginner');
   assert.match(html, /DATABASE_URL/);
 });

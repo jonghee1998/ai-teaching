@@ -101,17 +101,29 @@ test('화면 검사 기대값(planPendingExpected·goPlanPendingExpected)은 이
     assert.equal(planPendingExpected(providers, ai), providers.find((p) => p.ai === ai).plans.some((pl) => pl.label.includes(T)));
 });
 
-test('3-4 AI별 차이 블록: 기능 이름·위치 TODO가 note에만 있어도 content', () => {
-  // 3장 형식 3 개편 뒤 메모리·프로젝트의 AI별 이름·위치·무료 여부는 실습 byAi.<AI>.note에 TODO로 남아 있어요.
+test('3-4 AI별 차이 블록: 기능 이름·위치 TODO가 note에만 있어도 content (지워도 통과)', () => {
+  // 메모리·프로젝트의 AI별 이름·위치·무료 여부는 실습 byAi.<AI>.note에 TODO로 남길 수 있어요.
+  // 실제 파일이 지금 TODO를 가졌는지(has)에 따라 기대값을 계산하므로 TODO가 지워져도 통과해요.
   const lesson = read('lessons/3/3-4.json');
+  const levels = ['beginner0', 'beginner', 'intermediate', 'advanced'];
   for (const ai of ['chatgpt', 'claude', 'gemini']) {
     const b = lesson.practice.byAi[ai];
-    assert.ok(b.note.includes(T), ai);
-    assert.equal(practiceNeedsNote({ block: { steps: [], note: b.note } }, false), true, ai);
-    for (const lv of ['beginner0', 'beginner', 'intermediate', 'advanced']) {
+    const has = b.note.includes(T);
+    assert.equal(practiceNeedsNote({ block: { steps: [], note: b.note } }, false), has, ai);
+    for (const lv of levels) {
       const blocks = expectedPracticeBlocks(lesson, lv, `${ai}:free`, providers);
-      assert.equal(blocks[0].noteCount, 1, `${ai} ${lv}`);
-      assert.ok(blocks[0].reasons.split(' ').includes('content'), `${ai} ${lv}`);
+      assert.equal(blocks[0].noteCount, has ? 1 : 0, `${ai} ${lv}`);
+      assert.equal((blocks[0].reasons ?? '').split(' ').includes('content'), has, `${ai} ${lv}`);
+    }
+    // note에서 TODO를 지운 사본
+    const copy = structuredClone(lesson);
+    copy.practice.byAi[ai].note = b.note.split(T).join('');
+    const needs = practiceNeedsNote({ block: { steps: [], note: copy.practice.byAi[ai].note } }, false);
+    assert.equal(needs, false, `${ai}: TODO 지운 note는 안내 필요 없음`);
+    for (const lv of levels) {
+      const blocks = expectedPracticeBlocks(copy, lv, `${ai}:free`, providers);
+      assert.equal((blocks[0].reasons ?? '').split(' ').includes('content'), false, `${ai} ${lv} 사본`);
+      assert.equal(blocks[0].noteCount, 0, `${ai} ${lv} 사본`);
     }
   }
 });

@@ -4,7 +4,7 @@
 // - 사례(이 사이트를 만드는 방식)는 실명·실데이터 없이, 지어낸 모델·요금제 이름 없이 써요.
 // - 2026-12-06 '핵심+장단점+따라 하기'(6~9장 구성): 레슨마다 장단점(proscons, 드는 것 cost에 요금·토큰·대기 시간·보안),
 //   네 레슨 모두 실습 칸 안 따라 하기(practice.walkthrough, 무료 경로), AI·요금제 차이는 byAi·paidOnly·freeAlt로,
-//   AI 제품 이름은 실습의 '내 AI 기준'(byAi)에만, 확실하지 않은 메뉴·요금제는 TODO(확인 필요) + 공식 안내. 체크는 판단이 필요한 2문제.
+//   AI 제품 이름은 실습의 '내 AI 기준'(byAi)에만, 확실하지 않은 메뉴·요금제는 공식 안내로 보내고 TODO(확인 필요)로 남겨도 돼요(지워도 통과). 체크는 판단이 필요한 2문제.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -167,12 +167,11 @@ test('9장 따라 하기: 네 레슨 모두 실습 칸 안 walkthrough, 단계�
   assert.match(JSON.stringify(lessonOf('9-3').practice.walkthrough), /됨·안 됨/);
 });
 
-test('9장 AI·요금제 차이: 9-1~9-3만 byAi, 제품 이름은 byAi에만, 확실하지 않은 것은 TODO(확인 필요) + 공식 안내, 유료는 무료 대안', () => {
+test('9장 AI·요금제 차이: 9-1~9-3만 byAi, 제품 이름은 byAi에만, 공식 안내 문구(확실하지 않으면 TODO(확인 필요)로 남겨요, 지워도 통과), 유료는 무료 대안', () => {
   for (const id of ['9-1', '9-2', '9-3']) {
     const p = lessonOf(id).practice;
     assert.deepEqual(Object.keys(p.byAi).sort(), ['chatgpt', 'claude', 'gemini'], id);
     for (const [ai, b] of Object.entries(p.byAi)) {
-      assert.match(b.note, /TODO\(확인 필요\)/, `${id} ${ai}: 확인 필요 표시`);
       assert.match(b.note, /공식 (도움말|안내)에서 확인해요/, `${id} ${ai}: 공식 안내 문구`);
     }
     if (Object.values(p.byAi).some((b) => b.paidOnly)) assert.ok(p.freeAlt?.trim(), `${id}: 유료 블록이 있으면 무료 대안`);

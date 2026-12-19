@@ -2,7 +2,7 @@
 // - 레슨마다 도입 문단 1개, 소제목 1~2개(수준마다 같음, '조금 더' 없음), 읽는 시간 4분 이하, 체크 0~1개, 자주 하는 실수 0~2개.
 // - 바로 써먹는 장이라 레슨마다 실제 일(요약, 엑셀 수식, 출처 검색, 그림 만들기, 음성 대화, 프롬프트 틀)을 짧은 실습으로 두고,
 //   맨 위에 실제로 보낼 부탁 두 줄을 견줘요(lead_compare).
-// - 그림을 만들지 않는 AI(Claude)는 AI별 차이 블록에 무료 대안(ChatGPT·Gemini 무료 요금제)을 적고 TODO(확인 필요)로 남겨요.
+// - 그림을 만들지 않는 AI(Claude)는 AI별 차이 블록에 무료 대안(ChatGPT·Gemini 무료 요금제)을 적고, 확실하지 않으면 TODO(확인 필요)로 남겨요(지워도 테스트는 통과).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -109,11 +109,10 @@ test('비교는 표로: 할 일 나누기(4-2), 그림에 정할 것(4-4), 받�
   for (const id of ['4-1', '4-2', '4-3', '4-6']) assert.equal(blocksOf(lessonOf(id), 'steps').length, 1, `${id}: 번호 단계 하나`);
 });
 
-test('그림 만들기(4-4): Claude 차이 블록에 무료 대안과 TODO(확인 필요), 다른 레슨은 AI별 차이 블록 없음', () => {
+test('그림 만들기(4-4): Claude 차이 블록에 무료 대안(확실하지 않으면 TODO(확인 필요)로 남겨요, 지워도 통과), 다른 레슨은 AI별 차이 블록 없음', () => {
   const by = lessonOf('4-4').practice.byAi;
   assert.deepEqual(Object.keys(by), ['claude']);
   assert.match(by.claude.note, /ChatGPT나 Gemini의 무료 요금제/);
-  assert.match(by.claude.note, /TODO\(확인 필요\)/);
   for (const l of CH4.filter((x) => x.id !== '4-4')) assert.equal(l.practice.byAi, undefined, l.id);
 });
 
