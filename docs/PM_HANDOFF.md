@@ -1,5 +1,6 @@
 # PM 인수인계
 
+_마지막 갱신: 2026-12-19 (run #309 Step 2: 월 1회 점검 초안 yml이 `scripts/content-check-issue.mjs`를 쓰도록 바꾸고, 확인 실패 시 Issue 없이 실패하는 기준을 문서·테스트에 반영)_
 _마지막 갱신: 2026-12-12 (run #296 Step 1: 월 1회 내용 점검 운영 기준을 PROJECT_PLAN·CONTENT_REVIEW·PM_HANDOFF에서 같게 — 결과는 요약 Issue, 수정은 계획·PR — 하고 `tests/content-check.test.mjs`로 고정)_
 _마지막 갱신: 2026-12-11 (run #287 Step 4: 7단계 done(AI 몫) — 수준별 설명·월간 점검 보고서·관리 화면 검사 안내를 코드 동작에 맞추고 문서 회귀 테스트 추가)_
 _마지막 갱신: 2026-12-07 (run #267 Step 1: 6단계 done(AI 몫), 7단계 doing — 소개 페이지 수준 문장을 형식 3 실제 동작에 맞춤)_
@@ -112,5 +113,5 @@ _마지막 갱신: 2026-12-04 (#58 Step 6: 내용 변경 표시)_
    4. **공개 승인**: 1~3이 모두 끝나고, 오류 화면 자동 검사 결과(1.의 a3)도 확인한 뒤 운영자가 공개를 승인하고, 날짜를 '결정한 것'에 적어요.
    5. **운영 기능 공개**: 4가 끝난 뒤에만 5단계 Vercel 운영 연결·배포(Neon 연결, `ADMIN_LOGIN_IDS` 설정 포함)를 해요. Production 환경변수 설정은 [DEPLOY.md 환경변수](DEPLOY.md#환경변수)를 따라요.
 - **공개 전 로그인 검토(run #267 Step 3)**: docs/LOGIN_REVIEW.md의 사람 확인 필요 항목을 공개 승인(0-4) 전에 본다 — 지금은 ④ 주소 키 전제(0-1 (b) 주소 첫 값 확인)와 ⑤ 배포된 사이트의 쿠키 `Secure` 확인(0-1 검증 환경, 가짜 계정) 두 가지예요. 결함 후보는 없어요(생기면 auto_merge false인 별도 실행으로 고쳐요).
-- **월 1회 내용 점검(PM 몫)**: 매달 `npm run content:check` → `docs/CONTENT_REVIEW.md` 절차대로 진행. 정기 실행 워크플로(초안 `docs/content-check-monthly.example.yml` — 매달 1일 DB 없이 실행, 보고서가 바뀐 때에만 Issue, 같은 달 열린 같은 제목 Issue가 있으면 새로 만들지 않음)는 PM이 `.github/workflows/`에 추가해요(구현 AI는 `.github/` 수정 금지). 결과는 요약 Issue, 수정은 계획·PR — 레슨·요금제 수정은 점검 절차 3번처럼 오케스트레이터 계획으로 실행해 PR로 올려요. 피드백 수까지 보려면 읽기 전용 DB 계정 연결 문자열을 Secret으로 넣고, 그때 `docs/ORCH_MANUAL.md` 설정 표도 고쳐요.
+- **월 1회 내용 점검(PM 몫)**: 매달 `npm run content:check` → `docs/CONTENT_REVIEW.md` 절차대로 진행. 정기 실행 워크플로(초안 `docs/content-check-monthly.example.yml` — 매달 1일 DB 없이 실행, 보고서가 바뀐 때에만 Issue, 같은 달 열린 같은 제목 Issue가 있으면 새로 만들지 않음)는 PM이 `.github/workflows/`에 추가해요(구현 AI는 `.github/` 수정 금지). 결과는 요약 Issue, 수정은 계획·PR — 레슨·요금제 수정은 점검 절차 3번처럼 오케스트레이터 계획으로 실행해 PR로 올려요. 확인에 실패하면(git diff 오류·보고서 파일이 Git 추적 안 됨·요약 표 없음·Issue 목록 조회 실패·목록 잘림·레슨 0개) Issue를 만들지 않고 실행이 실패해요 — 판단은 `scripts/content-check-issue.mjs`. 피드백 수까지 보려면 읽기 전용 DB 계정 연결 문자열을 Secret으로 넣고, 그때 `docs/ORCH_MANUAL.md` 설정 표도 고쳐요.
 4. 5단계: 사용자 Vercel Import + Neon 연결, ADMIN_LOGIN_IDS — [docs/DEPLOY.md](DEPLOY.md) 절차대로 — 0.의 5와 같은 일.

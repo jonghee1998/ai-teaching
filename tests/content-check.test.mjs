@@ -273,26 +273,73 @@ test('월 1회 점검 기준: 세 문서 모두 결과는 요약 Issue, 수정�
   assert.notEqual(monthlyDocProblems({ ...docs, handoff: handoffOld }).length, 0, '옛 PM_HANDOFF 문구');
 });
 
-test('월 1회 점검 초안 yml: cron·--no-db·issues 권한·보고서 변경 조건·같은 달 중복 방지', () => {
+const YML_CHECK_RUN = 'run: npm run content:check -- --no-db';
+const YML_ISSUE_RUN = 'node scripts/content-check-issue.mjs --body-file';
+
+/** yml의 실행 줄만(trim 뒤 '#'로 시작하는 주석 줄은 버려요). */
+function ymlExecText(yml) {
+  return yml
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => !l.startsWith('#'))
+    .join('\n');
+}
+
+/** 실행 줄에서 content:check와 판단 스크립트 호출이 각각 정확히 한 번이고 content:check가 먼저인지 봐요. 어긋난 곳을 모아요. */
+function ymlOrderProblems(yml) {
+  const exec = ymlExecText(yml);
+  const problems = [];
+  const check = exec.indexOf(YML_CHECK_RUN);
+  const issue = exec.indexOf(YML_ISSUE_RUN);
+  if (check < 0) problems.push('실행 줄에 content:check 실행이 없어요');
+  else if (exec.indexOf(YML_CHECK_RUN, check + 1) >= 0) problems.push('content:check 실행이 두 번 이상이에요');
+  if (issue < 0) problems.push('실행 줄에 판단 스크립트 호출이 없어요');
+  else if (exec.indexOf(YML_ISSUE_RUN, issue + 1) >= 0) problems.push('판단 스크립트 호출이 두 번 이상이에요');
+  if (check >= 0 && issue >= 0 && check > issue) problems.push('판단 스크립트가 content:check보다 먼저예요');
+  return problems;
+}
+
+// 옛 테스트가 보던 '변경 때만·중복 검사가 생성보다 먼저·같은 달 제목·목록 조회에 --state open'은
+// tests/content-check-issue.test.mjs가 실제 실행 결과(list 인자 전체 deepEqual 포함)로 확인해요.
+test('월 1회 점검 초안 yml: cron·--no-db·권한·판단 스크립트 한 단계·옛 패턴 없음', () => {
   const yml = readDoc('content-check-monthly.example.yml');
   for (const s of [
     "- cron: '0 0 1 * *'", // 매달 1일 00:00 UTC = 한국 시간 오전 9시
     'npm run content:check -- --no-db',
     'issues: write',
     'contents: read',
-    'id: diff',
-    'git diff --quiet -- docs/CONTENT_REVIEW.md',
+    'group: content-check-monthly',
+    'GH_TOKEN: ${{ github.token }}',
+    'node scripts/content-check-issue.mjs --body-file',
   ]) {
     assert.ok(yml.includes(s), `초안에 '${s}'`);
   }
-  // 이슈 여는 단계: 보고서가 바뀐 때에만, 같은 달 열린 같은 제목이 있으면 만들지 않고 끝냄
-  const step = yml.slice(yml.indexOf('- name: 이슈 열기'));
-  assert.ok(step.includes("if: steps.diff.outputs.changed == 'true'"), '이슈는 보고서가 바뀐 때에만');
-  assert.ok(step.includes('MONTH="$(TZ=Asia/Seoul date +%Y-%m)"') && step.includes('TITLE="[content] 월 1회 점검 ${MONTH}"'));
-  const dup = step.indexOf('gh issue list --state open --search');
-  const create = step.indexOf('gh issue create');
-  assert.ok(dup >= 0 && create > dup, '중복 검사가 이슈 생성보다 먼저');
-  assert.ok(step.slice(dup, create).includes('grep -Fxq "${TITLE}"') && step.slice(dup, create).includes('exit 0'));
+  assert.deepEqual(ymlOrderProblems(yml), []);
+  for (const old of ['(요약 표를 찾지 못했어요)', 'grep -Fxq', 'git diff --quiet', 'gh issue create', 'gh issue list']) {
+    assert.ok(!yml.includes(old), `옛 패턴 '${old}'이 되살아났어요`);
+  }
+});
+
+test('월 1회 점검 초안 yml: 순서 검사 헬퍼는 역순·주석만 있는 가짜 입력을 실패시켜요', () => {
+  const yml = readDoc('content-check-monthly.example.yml');
+  const checkStep = '      - name: 내용 점검(DB 없이)\n        run: npm run content:check -- --no-db\n';
+  const issueStart = yml.indexOf('      - name: 점검 결과로 이슈 열기');
+  assert.ok(yml.includes(checkStep) && issueStart > 0);
+  const issueStep = yml.slice(issueStart);
+  // 단계 순서를 뒤집은 것
+  const reversedYml = yml.slice(0, yml.indexOf(checkStep)) + issueStep.replace(/\n?$/, '\n') + checkStep;
+  assert.ok(ymlOrderProblems(reversedYml).some((p) => p.includes('먼저')), '역순은 실패');
+  // 실행 줄을 주석으로 바꾼 것(판단 스크립트 / content:check 각각)
+  const issueCommented = yml.replace('        run: node scripts/content-check-issue.mjs', '        # run: node scripts/content-check-issue.mjs');
+  assert.notEqual(issueCommented, yml);
+  assert.ok(ymlOrderProblems(issueCommented).some((p) => p.includes('판단 스크립트 호출이 없어요')), '주석만 있으면 실패');
+  const checkCommented = yml.replace(checkStep, checkStep.replace('        run:', '        # run:'));
+  assert.ok(ymlOrderProblems(checkCommented).some((p) => p.includes('content:check 실행이 없어요')));
+  // 같은 호출이 두 번
+  assert.ok(ymlOrderProblems(yml + checkStep).some((p) => p.includes('두 번')));
+  // 빈 입력·공백만
+  assert.notEqual(ymlOrderProblems('').length, 0);
+  assert.notEqual(ymlOrderProblems('   \n  ').length, 0);
 });
 
 // ── docs/CONTENT_REVIEW.md 보고서가 지금 파일과 같은지 ──────────────────────
@@ -457,4 +504,23 @@ test('보고서 비교 메시지: 요약 항목명·레슨 id·가장 가까운 
   // 기준 일수가 90이 아니면 --stale-days도 안내
   m = compareReport(edit(built, (l) => l.startsWith('| 레슨 수 |'), () => '| 레슨 수 | 0 |'), built, { ...params, staleDays: 30 });
   assert.ok(m.includes(`${cmd} --stale-days 30\``), m);
+});
+
+test('레슨이 하나도 없으면 실패하고 결과 파일을 만들지 않음', () => {
+  const noDir = fs.mkdtempSync(path.join(os.tmpdir(), 'content-check-empty-'));
+  const emptyMod = fs.mkdtempSync(path.join(os.tmpdir(), 'content-check-emptymod-'));
+  fs.mkdirSync(path.join(emptyMod, 'content', 'lessons', '1'), { recursive: true });
+  for (const root of [noDir, emptyMod]) {
+    let err;
+    try {
+      execFileSync(process.execPath, [SCRIPT, '--root', root, '--today', '2026-12-04', '--no-db'], { env, stdio: 'pipe', encoding: 'utf8' });
+    } catch (e) {
+      err = e;
+    }
+    assert.ok(err, '실패해야 해요');
+    assert.notEqual(err.status, 0);
+    assert.ok(String(err.stderr).includes('레슨을 하나도 찾지 못했어요'), err.stderr);
+    assert.equal(fs.existsSync(path.join(root, 'docs', 'CONTENT_REVIEW.md')), false);
+  }
+  assert.deepEqual(loadLessons(noDir), []); // loadLessons 자체는 그대로 빈 배열
 });
