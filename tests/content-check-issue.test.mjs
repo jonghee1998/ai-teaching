@@ -101,6 +101,97 @@ test('extractSummary: 종료 제목은 줄 전체가 일치해야 해요', () =>
   assert.throws(() => extractSummary(swap('### 요약', '### 요약표')), /요약 표/);
 });
 
+// ── 표시·요약이 하나로 정해지지 않는 문서 ───────────────────────
+const innerOf = (doc) => doc.slice(doc.indexOf(START) + START.length, doc.indexOf(END));
+const SUM_START = GOOD.indexOf('### 요약');
+const SUM_END = GOOD.indexOf('### 레슨별 현황');
+const SUMMARY_PART = GOOD.slice(SUM_START, SUM_END);
+const TABLE_HEAD = '| 항목 | 값 |\n| --- | --- |\n';
+const withSummary = (body) => GOOD.replace(SUMMARY_PART, `### 요약\n\n${body}\n\n`);
+const OLD_REPORT = buildReport({
+  lessons: [
+    { file: 'content/lessons/1/1-1.json', data: { id: '1-1', title: '가짜 레슨' } },
+    { file: 'content/lessons/1/1-2.json', data: { id: '1-2', title: '가짜 레슨 둘' } },
+  ],
+  today: '2026-12-04',
+  staleDays: 90,
+  feedback: { status: '건너뜀(--no-db)', counts: null },
+});
+const OLD_DOC = mergeIntoDoc(null, OLD_REPORT);
+// 옛 도구가 만든 문서: END만 지워지고 뒤에 새 블록이 붙은 모양(mergeIntoDoc은 이제 거부하므로 직접 이어 붙여요)
+const LEGACY = `${OLD_DOC.replace(END, '').trimEnd()}\n\n## 점검 결과\n\n${START}\n${report}\n${END}\n`;
+const NOSPACE_START = '<!--content-check:start-->';
+const NOSPACE_END = '<!--content-check:end-->';
+
+const MARKER_CASES = {
+  옛도구가만든문서: LEGACY,
+  START만: GOOD.replace(END, ''),
+  END만: GOOD.replace(START, ''),
+  역순: GOOD.replace(START, '@@S@@').replace(END, START).replace('@@S@@', END),
+  온전한쌍두개: `${GOOD}\n${GOOD}`,
+  START하나END둘: `${GOOD}\n${END}`,
+  공백없는변형END: GOOD.replace(END, NOSPACE_END),
+  정상쌍과변형START: `${NOSPACE_START}\n${GOOD}`,
+  정상쌍과변형END: `${GOOD}\n${NOSPACE_END}`,
+  요약제목둘: GOOD.replace('### 레슨별 현황', '### 요약\n\n설명이에요.\n\n### 레슨별 현황'),
+  현황제목둘: GOOD.replace('### 레슨별 현황', '### 레슨별 현황\n\n### 레슨별 현황'),
+};
+const TABLE_CASES = {
+  레슨수행둘: withSummary(`${TABLE_HEAD}| 레슨 수 | 1 |\n| 레슨 수 | 2 |`),
+  첫값빈칸둘째숫자: withSummary(`${TABLE_HEAD}| 레슨 수 |  |\n| 레슨 수 | 1 |`),
+  표두쌍둘째에만레슨수: withSummary(`${TABLE_HEAD}| 피드백 수 | 0 |\n\n${TABLE_HEAD}| 레슨 수 | 1 |`),
+  머리둘구분선하나: withSummary(`| 항목 | 값 |\n${TABLE_HEAD}| 레슨 수 | 1 |`),
+  머리하나구분선둘: withSummary(`${TABLE_HEAD}| 레슨 수 | 1 |\n| --- | --- |`),
+};
+const OUTSIDE_CASES = {
+  빈줄뒤레슨수: withSummary(`${TABLE_HEAD}| 피드백 수 | 0 |\n\n| 레슨 수 | 2 |`),
+  문단뒤레슨수: withSummary(`${TABLE_HEAD}| 피드백 수 | 0 |\n\n표 아래 설명이에요.\n| 레슨 수 | 2 |`),
+  다른행뒤레슨수: withSummary(`${TABLE_HEAD}| 피드백 수 | 0 |\n| 레슨 수 | 2 |`),
+};
+const ALL_BAD = { ...MARKER_CASES, ...TABLE_CASES, ...OUTSIDE_CASES };
+
+test('extractSummary: 표시가 하나로 정해지지 않으면 모두 throw', () => {
+  assert.ok(LEGACY.split(START).length - 1 === 2 && LEGACY.split(END).length - 1 === 1, '재현 입력은 START 2개·END 1개');
+  assert.ok(LEGACY.includes('| 레슨 수 | 2 |') && LEGACY.includes('| 레슨 수 | 1 |'));
+  for (const [name, doc] of Object.entries(MARKER_CASES)) {
+    assert.throws(() => extractSummary(doc), /요약 표/, name);
+  }
+});
+
+test('extractSummary: 요약 안 표 모양이 하나로 정해지지 않으면 throw', () => {
+  for (const [name, doc] of Object.entries(TABLE_CASES)) {
+    assert.throws(() => extractSummary(doc), /요약 표/, name);
+  }
+  assert.ok(innerOf(GOOD).includes('### 요약'));
+});
+
+test('extractSummary: 레슨 수 행은 구분선 바로 다음 줄이어야 해요', () => {
+  for (const [name, doc] of Object.entries(OUTSIDE_CASES)) {
+    assert.throws(() => extractSummary(doc), /요약 표/, name);
+  }
+  const ok = extractSummary(withSummary(`${TABLE_HEAD}| 레슨 수 | 3 |\n| 피드백 수 | 0 |`));
+  assert.ok(ok.includes('| 레슨 수 | 3 |') && ok.includes('| 피드백 수 | 0 |'));
+  assert.ok(extractSummary(GOOD).includes('| 레슨 수 | 1 |'));
+});
+
+test('extractSummary: 현황 제목이 요약 제목보다 앞이면 순서 때문에 throw', () => {
+  const swapped = GOOD.replace('### 요약', '@@A@@').replace('### 레슨별 현황', '### 요약').replace('@@A@@', '### 레슨별 현황');
+  assert.throws(() => extractSummary(swapped), /요약 표를 찾지 못했어요: .*보다 앞이에요/);
+  const h = harness({ doc: swapped });
+  assert.throws(() => h.run(), /보다 앞이에요/);
+  assert.equal(h.gh(), 0);
+  assert.equal(h.writes.length, 0);
+});
+
+test('runMonthly: 표시·요약이 하나로 정해지지 않으면 gh 0회·쓰기 0회', () => {
+  for (const [name, doc] of Object.entries(ALL_BAD)) {
+    const h = harness({ doc });
+    assert.throws(() => h.run(), /요약 표/, name);
+    assert.equal(h.gh(), 0, name);
+    assert.equal(h.writes.length, 0, name);
+  }
+});
+
 test('issueTitle: 한국 날짜 기준 월', () => {
   assert.equal(issueTitle(new Date('2026-12-31T15:00:00Z')), '[content] 월 1회 점검 2027-01');
   assert.equal(issueTitle(new Date('2026-12-31T14:59:00Z')), '[content] 월 1회 점검 2026-12');
