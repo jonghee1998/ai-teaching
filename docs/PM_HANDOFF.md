@@ -1,5 +1,6 @@
 # PM 인수인계
 
+_마지막 갱신: 2026-12-22 (run #321 Step 2: 월 1회 점검 스크립트 두 개(`content:check`, `content-check-issue`)가 옵션 값 누락·빈 값·다음 옵션 삼킴을 DB 조회·파일 쓰기·git/gh 호출 전에 실패로 끝내게 함)_
 _마지막 갱신: 2026-12-22 (run #317 Step 2: 월 1회 점검 Issue 판단이 표시·요약 모양이 하나로 정해지지 않으면 gh를 부르지 않고 실패하게 하고, 운영 문서·테스트를 맞춤)_
 _마지막 갱신: 2026-12-19 (run #309 Step 2: 월 1회 점검 초안 yml이 `scripts/content-check-issue.mjs`를 쓰도록 바꾸고, 확인 실패 시 Issue 없이 실패하는 기준을 문서·테스트에 반영)_
 _마지막 갱신: 2026-12-12 (run #296 Step 1: 월 1회 내용 점검 운영 기준을 PROJECT_PLAN·CONTENT_REVIEW·PM_HANDOFF에서 같게 — 결과는 요약 Issue, 수정은 계획·PR — 하고 `tests/content-check.test.mjs`로 고정)_
