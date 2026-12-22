@@ -5,6 +5,7 @@
 //   1-1) 레슨 밖 파일(content/providers.json·content/glossary.json)의 'TODO(확인 필요)' 자리 — 없으면 건너뜀, JSON이 깨지면 실패
 //   3) 레슨별 피드백 수 — DATABASE_URL이 있을 때만 DB에서 셈(없거나 연결 실패면 건너뜀)
 // 레슨을 하나도 못 찾으면(폴더 없음·.json 없음) 결과 파일을 쓰기 전에 실패(종료 코드 1)해요.
+// 결과 문서의 표시가 한쪽만 있거나 중복·역순이면 쓰기 전에 실패(종료 코드 1)해요(자동 복구 없음).
 // DB는 읽기만(SELECT) 하고, 연결 문자열·오류 내용(주소가 들어 있을 수 있음)은 출력하지 않아요.
 //
 // 옵션(테스트·수동 실행용):
@@ -27,6 +28,14 @@ const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 /** 한국 시간 기준 오늘 'YYYY-MM-DD'. */
 export function kstToday(now = new Date()) {
   return new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/** 'YYYY-MM-DD' 모양이고 달력에 실제로 있는 날짜(2026-02-31 같은 날짜는 거부)일 때만 true. */
+function isRealDate(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 }
 
 function dayNumber(ymd) {
@@ -105,7 +114,7 @@ export function loadExtraContent(root, files = EXTRA_FILES) {
 /** 레슨의 마지막 updates 날짜와 지난 일수, 오래됨 여부. */
 export function updatesStatus(lesson, today, staleDays) {
   const dates = (Array.isArray(lesson.updates) ? lesson.updates : [])
-    .map((u) => (u && typeof u.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(u.date) ? u.date : null))
+    .map((u) => (u && isRealDate(u.date) ? u.date : null))
     .filter(Boolean)
     .sort();
   const last = dates.length ? dates[dates.length - 1] : null;
@@ -239,13 +248,45 @@ ${START}
 ${END}
 `;
 
-/** 기존 문서의 표시 사이만 바꿔요. 파일이 없거나 표시가 없으면 기본 틀을 쓰거나 끝에 붙여요. */
-export function mergeIntoDoc(existing, report) {
-  const block = `${START}\n${report}\n${END}`;
-  const doc = existing ?? DEFAULT_DOC;
+const START_NAME = 'content-check:start';
+const END_NAME = 'content-check:end';
+
+function countOf(doc, needle) {
+  let n = 0;
+  for (let i = doc.indexOf(needle); i >= 0; i = doc.indexOf(needle, i + needle.length)) n++;
+  return n;
+}
+
+/**
+ * 문서의 표시 위치를 찾아요. 표시가 전혀 없으면 null, 정확히 한 쌍(START가 END보다 앞)이면 { s, e },
+ * 그 밖(한쪽만·중복·역순·공백이 바뀐 변형)은 문서 본문 없이 개수만 담아 던져요.
+ * 이름('content-check:start'·'content-check:end')은 상수와 따로 세어요.
+ */
+export function findMarkers(doc) {
+  const counts = [countOf(doc, START), countOf(doc, END), countOf(doc, START_NAME), countOf(doc, END_NAME)];
+  if (counts.every((n) => n === 0)) return null;
+  const [sc, ec, sn, en] = counts;
   const s = doc.indexOf(START);
   const e = doc.indexOf(END);
-  if (s >= 0 && e > s) return doc.slice(0, s) + block + doc.slice(e + END.length);
+  if (sc === 1 && ec === 1 && sn === 1 && en === 1 && s < e) return { s, e };
+  const order = sc === 1 && ec === 1 && s > e ? ' · 순서가 뒤집혔어요' : '';
+  throw new Error(
+    `content-check 표시가 망가졌어요 (시작 ${sc}개·끝 ${ec}개, 이름만 센 시작 ${sn}개·끝 ${en}개${order}). 문서를 직접 고친 뒤 다시 실행해 주세요`,
+  );
+}
+
+/**
+ * 기존 문서의 표시 사이만 바꿔요. 파일이 없으면 기본 틀을 쓰고, 표시가 전혀 없으면 끝에 붙여요.
+ * 표시가 한쪽만 있거나 중복·역순이면 쓰기 전에 실패(종료 코드 1)해요. 자동 복구는 하지 않아요.
+ */
+export function mergeIntoDoc(existing, report) {
+  if (report.includes(START_NAME) || report.includes(END_NAME)) {
+    throw new Error('보고서 안에 content-check 표시가 들어 있어요');
+  }
+  const block = `${START}\n${report}\n${END}`;
+  const doc = existing ?? DEFAULT_DOC;
+  const found = findMarkers(doc);
+  if (found) return doc.slice(0, found.s) + block + doc.slice(found.e + END.length);
   return `${doc.trimEnd()}\n\n## 점검 결과\n\n${block}\n`;
 }
 
@@ -265,7 +306,7 @@ function parseArgs(argv) {
     else if (a === '--no-db') opts.useDb = false;
     else throw new Error(`모르는 옵션: ${a}`);
   }
-  if (opts.today !== null && !/^\d{4}-\d{2}-\d{2}$/.test(opts.today)) throw new Error('--today는 YYYY-MM-DD 형식이어야 해요');
+  if (opts.today !== null && !isRealDate(opts.today)) throw new Error('--today는 달력에 있는 YYYY-MM-DD 날짜여야 해요');
   if (!Number.isInteger(opts.staleDays) || opts.staleDays < 0) throw new Error('--stale-days는 0 이상 정수여야 해요');
   return opts;
 }
@@ -281,8 +322,9 @@ export async function run(argv = [], env = process.env) {
   const feedback = await feedbackCounts({ useDb: opts.useDb, env });
   const report = buildReport({ lessons, today, staleDays: opts.staleDays, feedback, extras });
   const existing = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : null;
+  const merged = mergeIntoDoc(existing, report); // 실패하면 파일도 폴더도 건드리지 않아요
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, mergeIntoDoc(existing, report));
+  fs.writeFileSync(out, merged);
   return { out, report, lessons: lessons.length, feedbackStatus: feedback.status };
 }
 

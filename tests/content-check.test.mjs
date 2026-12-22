@@ -15,6 +15,7 @@ import {
   TOKEN,
   buildReport,
   feedbackCounts,
+  findMarkers,
   findTodos,
   loadExtraContent,
   loadLessons,
@@ -348,10 +349,9 @@ test('월 1회 점검 초안 yml: 순서 검사 헬퍼는 역순·주석만 있�
 
 /** 문서에서 표시 사이 보고서를 꺼내요. */
 function docReport(doc) {
-  const s = doc.indexOf(START);
-  const e = doc.indexOf(END);
-  assert.ok(s >= 0 && e > s, 'docs/CONTENT_REVIEW.md에 content-check 표시가 있어야 해요');
-  return doc.slice(s + START.length, e).trim();
+  const found = findMarkers(doc);
+  assert.ok(found, 'docs/CONTENT_REVIEW.md에 content-check 표시가 있어야 해요');
+  return doc.slice(found.s + START.length, found.e).trim();
 }
 
 /** 보고서 머리말의 생성 날짜와 요약의 기준 일수. 못 읽으면 null. */
@@ -435,6 +435,137 @@ function readDocParams() {
   assert.ok(Number.isInteger(params.staleDays), "요약에서 '오래된 updates(없음 또는 N일 넘음)'를 읽지 못했어요");
   return { report, params };
 }
+
+// ── 표시 검사(findMarkers)·덮어쓰기 거부·없는 날짜 ──────────────────────────
+const START_NAME_ONLY = '<!--content-check:start-->';
+const END_NAME_ONLY = '<!--content-check:end-->';
+const PAIR = `${START}\n옛 결과\n${END}`;
+const BROKEN_DOCS = {
+  'START만': `앞\n${START}\n옛\n`,
+  'END만': `앞\n${END}\n뒤\n`,
+  'END가 START보다 앞': `${END}\n옛\n${START}\n`,
+  'START 2개+END 1개': `${START}\n옛\n${START}\n새\n${END}\n`,
+  'START 1개+END 2개': `${START}\n옛\n${END}\n${END}\n`,
+  '온전한 쌍 2개': `${PAIR}\n\n${PAIR}\n`,
+  'START 정상+공백 없는 END': `${START}\n옛\n${END_NAME_ONLY}\n`,
+  '양쪽 다 공백 없는 변형': `${START_NAME_ONLY}\n옛\n${END_NAME_ONLY}\n`,
+  '정상 쌍+공백 없는 START': `${PAIR}\n${START_NAME_ONLY}\n`,
+  '정상 쌍+공백 없는 END': `${PAIR}\n${END_NAME_ONLY}\n`,
+  '정상 쌍+본문에 이름만': `${PAIR}\n본문에 content-check:start 라고만 적음\n`,
+};
+
+test('findMarkers: 표시 없음은 null', () => {
+  assert.equal(findMarkers(''), null);
+  assert.equal(findMarkers('# 제목만\n본문\n'), null);
+  assert.equal(findMarkers('content check end'), null);
+});
+
+test('findMarkers: 정상 한 쌍과 CRLF 쌍은 위치를 돌려줌', () => {
+  const doc = `앞\n${PAIR}\n뒤`;
+  assert.deepEqual(findMarkers(doc), { s: doc.indexOf(START), e: doc.indexOf(END) });
+  const crlf = `앞\r\n${START}\r\n옛\r\n${END}\r\n뒤\r\n`;
+  assert.deepEqual(findMarkers(crlf), { s: crlf.indexOf(START), e: crlf.indexOf(END) });
+});
+
+test('findMarkers: 망가진 표시는 모두 throw', () => {
+  for (const [name, doc] of Object.entries(BROKEN_DOCS)) {
+    assert.throws(() => findMarkers(doc), /표시가 망가졌어요/, name);
+  }
+});
+
+test('mergeIntoDoc: 망가진 표시 문서는 모두 throw', () => {
+  for (const [name, doc] of Object.entries(BROKEN_DOCS)) {
+    assert.throws(() => mergeIntoDoc(doc, '새 보고서'), /표시가 망가졌어요/, name);
+  }
+});
+
+test('mergeIntoDoc: 보고서 글에 표시가 들어 있으면 throw', () => {
+  for (const bad of [START, END, 'content-check:start', 'content-check:end']) {
+    assert.throws(() => mergeIntoDoc(`앞\n${PAIR}\n뒤`, `새 ${bad} 글`), /보고서 안에 content-check 표시가 들어 있어요/, bad);
+  }
+});
+
+test('mergeIntoDoc: 정상 한 쌍은 앞뒤 글이 그대로 남고 옛 결과가 사라짐', () => {
+  const out = mergeIntoDoc(`앞 글\r\n${PAIR}\r\n뒤 글\n`, '새 보고서');
+  assert.equal(out, `앞 글\r\n${START}\n새 보고서\n${END}\r\n뒤 글\n`);
+  assert.ok(!out.includes('옛 결과'));
+  const plain = mergeIntoDoc('# 제목만', '새');
+  assert.equal(plain, `# 제목만\n\n## 점검 결과\n\n${START}\n새\n${END}\n`);
+  assert.ok(mergeIntoDoc(null, '새').includes(`${START}\n새\n${END}`));
+  assert.ok(mergeIntoDoc(undefined, '새').includes(`${START}\n새\n${END}`));
+  assert.equal(mergeIntoDoc('', '새'), `\n\n## 점검 결과\n\n${START}\n새\n${END}\n`);
+});
+
+function runCli(args) {
+  try {
+    const stdout = execFileSync(process.execPath, [SCRIPT, ...args], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    return { status: 0, stdout, stderr: '' };
+  } catch (err) {
+    return { status: err.status, stdout: String(err.stdout ?? ''), stderr: String(err.stderr ?? '') };
+  }
+}
+
+test('CLI: 망가진 표시 문서는 실패하고 파일을 건드리지 않음', () => {
+  const cases = {
+    'END만 지움': `# 문서\n${START}\n옛\n`,
+    'START만 지움': `# 문서\n옛\n${END}\n`,
+    '역순': `${END}\n옛\n${START}\n`,
+    '쌍 2개': `${PAIR}\n\n${PAIR}\n`,
+    '정상 쌍+공백 없는 END': `${PAIR}\n${END_NAME_ONLY}\n`,
+  };
+  for (const [name, content] of Object.entries(cases)) {
+    const root = makeFixture();
+    const out = path.join(root, 'review.md');
+    fs.writeFileSync(out, content);
+    for (let round = 0; round < 2; round++) {
+      const r = runCli(['--root', root, '--out', out, '--today', '2026-12-04', '--no-db']);
+      assert.equal(r.status, 1, `${name} ${round}`);
+      assert.match(r.stderr, /표시가 망가졌어요/, name);
+      assert.equal(fs.readFileSync(out, 'utf8'), content, name);
+    }
+  }
+});
+
+test('CLI: 보고서에 표시가 들어가면 실패하고 하위 폴더도 만들지 않음', () => {
+  const root = makeFixture();
+  fs.writeFileSync(
+    path.join(root, 'content', 'lessons', '1', '1-1.json'),
+    JSON.stringify({ id: '1-1', title: `가짜 ${START} 제목` }),
+  );
+  const sub = path.join(root, 'newdir', 'deeper');
+  const out = path.join(sub, 'review.md');
+  const r = runCli(['--root', root, '--out', out, '--today', '2026-12-04', '--no-db']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /보고서 안에 content-check 표시가 들어 있어요/);
+  assert.equal(fs.existsSync(sub), false);
+  assert.equal(fs.existsSync(path.join(root, 'newdir')), false);
+  assert.equal(fs.existsSync(out), false);
+});
+
+test('updatesStatus: 달력에 없는 날짜는 무시', () => {
+  const st = (dates) => updatesStatus({ updates: dates.map((date) => ({ date })) }, '2026-12-04', 90);
+  assert.deepEqual(st(['2026-99-99', '2026-02-31']), { last: null, days: null, stale: true });
+  assert.equal(st(['2026-99-99', '2026-06-01']).last, '2026-06-01');
+  assert.equal(st(['2028-02-29']).last, '2028-02-29');
+  assert.equal(st(['2027-02-29']).last, null);
+});
+
+test('CLI: 달력에 없는 --today는 실패하고 파일이 안 생김', () => {
+  for (const bad of ['2026-13-45', '2026-02-31']) {
+    const root = makeFixture();
+    const out = path.join(root, 'review.md');
+    const r = runCli(['--root', root, '--out', out, '--today', bad, '--no-db']);
+    assert.notEqual(r.status, 0, bad);
+    assert.equal(fs.existsSync(out), false, bad);
+  }
+});
+
+test('docReport: 쌍이 2개이거나 표시가 없으면 throw', () => {
+  const pair = `${START}\nx\n${END}`;
+  assert.throws(() => docReport(`${pair}\n\n${pair}\n`), /표시가 망가졌어요/);
+  assert.throws(() => docReport('# 표시 없음\n'), /표시가 있어야 해요/);
+  assert.equal(docReport(`앞\n${pair}\n뒤`), 'x');
+});
 
 test('docs/CONTENT_REVIEW.md 보고서(요약·레슨별 현황·TODO 목록)가 지금 파일로 다시 만든 것과 같음', () => {
   const { report, params } = readDocParams();
