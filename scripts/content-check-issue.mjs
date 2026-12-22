@@ -49,7 +49,7 @@ export function extractSummary(doc) {
   if (lessonHeads.length > 1) throw bad("'### 레슨별 현황'이 여러 개예요");
   const sumAt = sums[0].index;
   const lessonAt = lessonHeads[0].index;
-  if (false) throw bad("'### 레슨별 현황'이 '### 요약'보다 앞이에요");
+  if (lessonAt < sumAt) throw bad("'### 레슨별 현황'이 '### 요약'보다 앞이에요");
   const summary = block.slice(sumAt, lessonAt).trim();
   const lines = summary.split('\n').map((l) => l.trim());
   const heads = lines.flatMap((l, i) => (l === '| 항목 | 값 |' ? [i] : []));
