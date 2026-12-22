@@ -22,6 +22,7 @@ import {
   mergeIntoDoc,
   updatesStatus,
 } from '../scripts/content-check.mjs';
+import { extractSummary } from '../scripts/content-check-issue.mjs';
 
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 const SCRIPT = path.join(ROOT, 'scripts', 'content-check.mjs');
@@ -654,4 +655,37 @@ test('레슨이 하나도 없으면 실패하고 결과 파일을 만들지 않�
     assert.equal(fs.existsSync(path.join(root, 'docs', 'CONTENT_REVIEW.md')), false);
   }
   assert.deepEqual(loadLessons(noDir), []); // loadLessons 자체는 그대로 빈 배열
+});
+
+// ── 실패 기준 문구와 실제 문서 ───────────────────────────────
+const BROKEN_MARKERS = '보고서 표시가 망가짐(한쪽 없음·중복·순서 뒤바뀜)';
+
+/** 세 문서에 실패 기준 문구가 있는지 봐요. 빠진 곳을 모아요. */
+function brokenMarkerProblems({ review, handoff, yml }) {
+  const problems = [];
+  const s = review.indexOf('## 정기 실행 메모');
+  const e = review.indexOf('\n## ', s + 1);
+  const memo = s >= 0 ? review.slice(s, e > s ? e : undefined) : '';
+  if (!memo.includes(BROKEN_MARKERS)) problems.push('CONTENT_REVIEW 정기 실행 메모');
+  const line = handoff.split('\n').find((l) => l.startsWith('- **월 1회 내용 점검')) ?? '';
+  if (!line.includes(BROKEN_MARKERS)) problems.push('PM_HANDOFF 월 1회 내용 점검 줄');
+  if (!yml.includes(BROKEN_MARKERS)) problems.push('content-check-monthly.example.yml');
+  return problems;
+}
+
+test('월 1회 점검 실패 기준: 세 문서가 같은 문구를 가져요', () => {
+  const docs = { review: readDoc('CONTENT_REVIEW.md'), handoff: readDoc('PM_HANDOFF.md'), yml: readDoc('content-check-monthly.example.yml') };
+  assert.deepEqual(brokenMarkerProblems(docs), []);
+  for (const key of Object.keys(docs)) {
+    const fake = { ...docs, [key]: docs[key].replaceAll(BROKEN_MARKERS, '') };
+    assert.equal(brokenMarkerProblems(fake).length, 1, `${key}에서 문구를 빼면 실패`);
+  }
+});
+
+test('실제 docs/CONTENT_REVIEW.md: 표시 한 쌍·요약 추출·출력 기준 문구', () => {
+  const review = readDoc('CONTENT_REVIEW.md');
+  assert.notEqual(findMarkers(review), null);
+  assert.doesNotThrow(() => extractSummary(review));
+  assert.ok(!review.includes('179~193행'));
+  assert.ok(review.includes('`buildReport()` 출력 기준'));
 });

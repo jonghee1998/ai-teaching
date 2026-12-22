@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { END, START, kstToday } from './content-check.mjs';
+import { START, findMarkers, kstToday } from './content-check.mjs';
 
 const DOC = 'docs/CONTENT_REVIEW.md';
 const isObj = (v) => v !== null && typeof v === 'object';
@@ -33,29 +33,38 @@ const NOTICE =
 export function extractSummary(doc) {
   const bad = (why) => new Error(`요약 표를 찾지 못했어요: ${why}`);
   if (typeof doc !== 'string' || doc === '') throw bad('문서가 비었어요');
-  const s = doc.indexOf(START);
-  const e = doc.indexOf(END);
-  if (s < 0 || e < 0) throw bad('표시가 없어요');
-  if (e < s) throw bad('끝 표시가 시작 표시보다 앞이에요');
-  const block = doc.slice(s + START.length, e);
-  const sumAt = block.search(/^### 요약[ \t\r]*$/m);
-  if (sumAt < 0) throw bad("'### 요약'이 없어요");
-  const lessonAt = block.search(/^### 레슨별 현황[ \t\r]*$/m);
-  if (lessonAt < 0 || lessonAt < sumAt) throw bad("'### 레슨별 현황'이 없거나 '### 요약'보다 앞이에요");
+  let found;
+  try {
+    found = findMarkers(doc);
+  } catch (err) {
+    throw bad(err?.message ?? '표시를 읽지 못했어요');
+  }
+  if (found === null) throw bad('표시가 없어요');
+  const block = doc.slice(found.s + START.length, found.e);
+  const sums = [...block.matchAll(/^### 요약[ \t\r]*$/gm)];
+  if (sums.length === 0) throw bad("'### 요약'이 없어요");
+  if (sums.length > 1) throw bad("'### 요약'이 여러 개예요");
+  const lessonHeads = [...block.matchAll(/^### 레슨별 현황[ \t\r]*$/gm)];
+  if (lessonHeads.length === 0) throw bad("'### 레슨별 현황'이 없어요");
+  if (lessonHeads.length > 1) throw bad("'### 레슨별 현황'이 여러 개예요");
+  const sumAt = sums[0].index;
+  const lessonAt = lessonHeads[0].index;
+  if (false) throw bad("'### 레슨별 현황'이 '### 요약'보다 앞이에요");
   const summary = block.slice(sumAt, lessonAt).trim();
   const lines = summary.split('\n').map((l) => l.trim());
-  const head = lines.indexOf('| 항목 | 값 |');
-  if (head < 0) throw bad('표 머리가 없어요');
+  const heads = lines.flatMap((l, i) => (l === '| 항목 | 값 |' ? [i] : []));
+  const rules = lines.filter((l) => l === '| --- | --- |').length;
+  if (heads.length === 0) throw bad('표 머리가 없어요');
+  if (heads.length > 1) throw bad('표 머리가 여러 개예요');
+  if (rules !== 1) throw bad(`구분선이 ${rules}개예요 (하나여야 해요)`);
+  const head = heads[0];
   if (lines[head + 1] !== '| --- | --- |') throw bad('구분선이 머리 바로 다음 줄에 없어요');
-  let count = null;
-  for (const l of lines.slice(head + 2)) {
-    const m = /^\| 레슨 수 \| (\d+) \|$/.exec(l);
-    if (m) {
-      count = m[1];
-      break;
-    }
-  }
-  if (count === null) throw bad("'레슨 수' 행이 없거나 값이 숫자가 아니에요");
+  const countLines = lines.filter((l) => l.startsWith('| 레슨 수 |'));
+  if (countLines.length !== 1) throw bad(`'레슨 수' 행이 ${countLines.length}개예요 (하나여야 해요)`);
+  if (lines[head + 2] !== countLines[0]) throw bad("'레슨 수' 행이 표의 구분선 바로 다음 줄에 없어요");
+  const m = /^\| 레슨 수 \| (\d+) \|$/.exec(countLines[0]);
+  if (!m) throw bad("'레슨 수' 값이 숫자가 아니에요");
+  const count = m[1];
   if (!/^[1-9]\d*$/.test(count)) throw bad('레슨 수가 1 이상이 아니에요');
   return [summary, '', NOTICE].join('\n');
 }
