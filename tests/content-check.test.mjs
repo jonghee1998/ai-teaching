@@ -843,8 +843,11 @@ test('--stale-days: 숫자만으로 된 안전한 정수만 받음', async () =>
   const root = makeFixture();
   const argsFor = (value) => ['--root', root, '--out', 'result.md', '--today', '2026-12-04', '--stale-days', value];
   const integerError = /--stale-days는 0 이상 정수여야 해요/;
+  // 경계값은 16자리라 숫자로 적으면 개인정보 검사가 카드번호로 봐요. 그래서 상수에서 만들어요.
+  const maxSafe = String(Number.MAX_SAFE_INTEGER);
+  const overMaxSafe = String(Number.MAX_SAFE_INTEGER + 1);
   for (const [bad, message] of [
-    ...['1.5', '1e2', '0x10', '+5', ' 90 ', 'abc', '99999999999999999999', '9007199254740992'].map((v) => [v, integerError]),
+    ...['1.5', '1e2', '0x10', '+5', ' 90 ', 'abc', '99999999999999999999', overMaxSafe].map((v) => [v, integerError]),
     ['-1', /--stale-days 뒤에 값이 필요해요/],
   ]) {
     await withTempCwd(async (cwd) => {
@@ -860,7 +863,7 @@ test('--stale-days: 숫자만으로 된 안전한 정수만 받음', async () =>
     ['400', '400'],
     ['00000000000000000090', '90'],
     ['007', '7'],
-    ['9007199254740991', '9007199254740991'],
+    [maxSafe, maxSafe],
   ]) {
     await withTempCwd(async (cwd) => {
       const before = listFiles(cwd);
