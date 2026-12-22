@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { END, START, buildReport, mergeIntoDoc } from '../scripts/content-check.mjs';
 import { assertTracked, classifyDiff, decideIssue, extractSummary, issueTitle, runMonthly } from '../scripts/content-check-issue.mjs';
 
@@ -436,16 +438,58 @@ test('runMonthly: 같은 입력으로 두 번 불러도 같은 결과', () => {
   assert.equal(a.action, 'created');
 });
 
-test('CLI: --body-file 없음·모르는 인자는 실패', () => {
-  for (const args of [[], ['--foo'], ['--body-file'], ['--body-file', 'x', '--foo']]) {
-    let err;
-    try {
-      execFileSync(process.execPath, [SCRIPT, ...args], { stdio: 'pipe', encoding: 'utf8' });
-    } catch (e) {
-      err = e;
-    }
-    assert.ok(err, `실패해야 해요: ${args.join(' ')}`);
-    assert.equal(err.status, 1);
-    assert.ok(String(err.stderr).includes('--body-file'), err.stderr);
+// 가짜 git·gh: 불린 이름을 로그 파일에 덧붙이고 exit 1. PATH는 이 폴더만이라 실제 git·gh는 못 불려요.
+function fakeCli(args) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'cci-'));
+  const bin = path.join(base, 'bin');
+  const cwd = path.join(base, 'work');
+  fs.mkdirSync(bin);
+  fs.mkdirSync(cwd);
+  const log = path.join(base, 'calls.log');
+  for (const name of ['git', 'gh']) {
+    fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho ${name} >> "$FAKE_LOG"\nexit 1\n`, { mode: 0o755 });
   }
+  const r = spawnSync(process.execPath, [SCRIPT, ...args(cwd)], {
+    cwd,
+    encoding: 'utf8',
+    env: { PATH: bin, FAKE_LOG: log },
+  });
+  const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
+  return { r, calls, files: fs.readdirSync(cwd), cwd };
+}
+
+test('CLI: --body-file 없음·모르는 인자는 실패', () => {
+  const bad = [
+    [],
+    ['--foo'],
+    ['--body-file'],
+    ['--body-file', 'x', '--foo'],
+    ['--body-file', ''],
+    ['--body-file', '   '],
+    ['--body-file', '--no-db'],
+    ['--body-file', '-x'],
+    ['--no-db', '--body-file'],
+    ['--body-file=x'],
+  ];
+  const needValue = new Set(['', '   ', '--no-db', '-x']);
+  for (const args of bad) {
+    const { r, calls, files } = fakeCli(() => args);
+    const label = JSON.stringify(args);
+    assert.equal(r.status, 1, `종료 코드 1이어야 해요: ${label}`);
+    assert.ok(r.stderr.includes('--body-file'), `${label}: ${r.stderr}`);
+    assert.deepEqual(calls, [], `git·gh가 불리면 안 돼요: ${label}`);
+    assert.deepEqual(files, [], `새 파일이 없어야 해요: ${label}`);
+    if (args.length === 2 && args[0] === '--body-file' && needValue.has(args[1])) {
+      assert.ok(r.stderr.includes('--body-file 뒤에 값이 필요해요'), `${label}: ${r.stderr}`);
+    }
+  }
+});
+
+test('CLI: 정상 경로면 가짜 git이 한 번만 불려요(대조)', () => {
+  const { r, calls, files, cwd } = fakeCli((dir) => ['--body-file', path.join(dir, 'body.md')]);
+  assert.equal(r.status, 1);
+  assert.ok(r.stderr.includes('git ls-files'), r.stderr);
+  assert.deepEqual(calls, ['git']);
+  assert.deepEqual(files, []);
+  assert.ok(!fs.existsSync(path.join(cwd, 'body.md')));
 });
