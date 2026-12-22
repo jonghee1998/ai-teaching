@@ -10,6 +10,8 @@ CI `screens` 잡의 스크린샷 업로드(`actions/upload-artifact@v4`)는 `.sc
 
 화면 검사용 브라우저 설치(2026-12-23, 허브 엔진 2.170.0): `screens-part` 잡의 "Playwright 브라우저 설치" 단계는 엔진 공통 `$RUNNER_TEMP/orch/pw-install.sh chromium webkit`을 씁니다. 6분에 끊고, 끊긴 설치가 남긴 apt-get·dpkg를 정리한 뒤 한 번 더 깔고, 두 번째도 안 되면 잡이 실패합니다(사파리 사진 검사는 건너뛰지 않음). 단계 제한 16분, 잡 제한 25분. 엔진이 그 전 판이면 예전 명령(`npx playwright install --with-deps chromium webkit`)으로 깝니다. 전에는 시간 제한·다시 깔기가 없어 설치가 멈추면 잡 20분을 다 쓰고 실패했습니다.
 
+화면 검사 시스템 패키지 보관(2026-12-23, 허브 엔진 2.178.0): 설치 앞에서 `actions/cache`로 `~/.orch-apt`를 열고(열쇠 `orch-apt-<ImageOS>-<ImageVersion>-<arch>-wk-<package-lock 해시>`, 같은 이미지 보관본도 꺼냄, 실패해도 계속) 설치 단계에 `PW_APT_CACHE: ~/.orch-apt`를 넘깁니다. `pw-install.sh`가 보관한 .deb를 넣고 설치가 되면 받은 .deb를 모읍니다. 계기: 퀀트 #671 화면 검사가 미러 약 100KB/s로 webkit용 140MB를 두 번 다 못 받아 실패. 엔진이 2.178.0 전이면 이 env는 무시됩니다. 지키는 테스트: 허브 `scripts/orch/pw-install.test.mjs`.
+
 엔진 2.9.1(2026-12-04): 일반 Claude 수정 작업은 `orch-usage` 대기열 밖에서 돌아 병렬 계획끼리 취소되지 않아요(허브 #411·#416). 이 저장소만의 차이: 공개 저장소라 실데이터 금지(CLAUDE.md), CI `db` 잡(CI 안 PostgreSQL에 `db/migrations` 적용 후 `npm run test:db`, 운영 DB 접근 없음), CI에 개인정보 검사(허브 엔진 `pii-scan`), 사용량 측정·아이디어함은 ai-orchestrator에서만 합니다.
 
 엔진 2.15.1(2026-12-11): 선행 계획을 기다리던(`orch:wait`) 계획을 취소하면 취소 상태를 남겨, 그 계획을 `after`로 기다리던 계획이 바로 시작합니다. 취소했던 계획에 `orch:go`를 다시 붙이면 처음 시작과 똑같이 선행 계획 확인과 대기 순서를 거칩니다.
