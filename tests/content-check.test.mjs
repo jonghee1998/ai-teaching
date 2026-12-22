@@ -2,7 +2,7 @@
 // - 실제 CLI를 임시 폴더(가짜 레슨)로 실행하면 결과 파일이 생기고 TODO 목록(레슨·필드)·오래된 updates·피드백 건너뜀이 표로 들어감
 // - 이미 있는 문서는 표시 사이만 바뀌고 절차 글은 그대로, 다시 돌려도 표시 블록은 하나
 // - 실제 저장소 레슨으로도 예외 없이 보고서가 만들어지고, docs/CONTENT_REVIEW.md에 절차·PM 메모·표시가 있음
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,6 +20,8 @@ import {
   loadExtraContent,
   loadLessons,
   mergeIntoDoc,
+  requireOptionValue,
+  run,
   updatesStatus,
 } from '../scripts/content-check.mjs';
 import { extractSummary } from '../scripts/content-check-issue.mjs';
@@ -97,6 +99,20 @@ test('기존 문서는 표시 사이만 바뀌고, 다시 돌려도 블록은 �
 test('잘못된 옵션은 실패 코드로 끝남', () => {
   assert.throws(() => execFileSync(process.execPath, [SCRIPT, '--today', '12/04'], { env, stdio: 'pipe' }));
   assert.throws(() => execFileSync(process.execPath, [SCRIPT, '--what'], { env, stdio: 'pipe' }));
+  // 오류 문구·종료 코드와, 등호 문법은 모르는 옵션이라는 것 — 상대 경로 파일이 생길 수 있어 임시 폴더에서 돌려요
+  const root = makeFixture();
+  for (const [args, message] of [
+    [['--today', '12/04'], /--today는 달력에 있는 YYYY-MM-DD 날짜여야 해요/],
+    [['--what'], /모르는 옵션: --what/],
+    [['--out=review.md'], /모르는 옵션: --out=review\.md/],
+  ]) {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'content-check-cwd-'));
+    const r = runCli(['--root', root, ...args], { cwd });
+    assert.equal(r.status, 1, args.join(' '));
+    assert.match(r.stderr, message);
+    assert.deepEqual(listFiles(cwd), []);
+  }
+  assert.equal(fs.existsSync(path.join(root, 'docs')), false);
 });
 
 test('findTodos·updatesStatus·mergeIntoDoc 단위', () => {
@@ -497,9 +513,10 @@ test('mergeIntoDoc: 정상 한 쌍은 앞뒤 글이 그대로 남고 옛 결과�
   assert.equal(mergeIntoDoc('', '새'), `\n\n## 점검 결과\n\n${START}\n새\n${END}\n`);
 });
 
-function runCli(args) {
+/** cwd를 주지 않으면 지금 작업 폴더에서 실행해요. */
+function runCli(args, { cwd } = {}) {
   try {
-    const stdout = execFileSync(process.execPath, [SCRIPT, ...args], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const stdout = execFileSync(process.execPath, [SCRIPT, ...args], { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     return { status: 0, stdout, stderr: '' };
   } catch (err) {
     return { status: err.status, stdout: String(err.stdout ?? ''), stderr: String(err.stderr ?? '') };
@@ -688,4 +705,225 @@ test('실제 docs/CONTENT_REVIEW.md: 표시 한 쌍·요약 추출·출력 기�
   assert.doesNotThrow(() => extractSummary(review));
   assert.ok(!review.includes('179~193행'));
   assert.ok(review.includes('`buildReport()` 출력 기준'));
+});
+
+// ── 옵션 값 검사 ─────────────────────────────────────────────
+// run()은 --out·--root를 process.cwd() 기준으로 풀어요. 그래서 run()을 직접 부르는 테스트는 모두 withTempCwd 안에서 돌려요.
+const CWD_AT_START = process.cwd();
+after(() => assert.equal(process.cwd(), CWD_AT_START, '테스트가 끝나면 cwd가 처음과 같아야 해요'));
+
+/** 새 임시 폴더를 cwd로 fn을 실행하고, 성공·실패와 상관없이 원래 cwd로 돌아온 뒤 그 폴더를 지워요. */
+async function withTempCwd(fn) {
+  const before = process.cwd();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'content-check-cwd-'));
+  try {
+    process.chdir(dir);
+    return await fn(dir);
+  } finally {
+    process.chdir(before);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** 폴더 안의 모든 파일·폴더 상대 경로(재귀, 정렬). */
+function listFiles(dir) {
+  return fs.readdirSync(dir, { recursive: true }).map(String).sort();
+}
+
+/** DATABASE_URL을 읽은 횟수를 세는 env. 빈 글자를 돌려줘서 실제 연결은 하지 않아요. */
+function countingEnv() {
+  const counter = { reads: 0 };
+  const fakeEnv = {
+    get DATABASE_URL() {
+      counter.reads++;
+      return '';
+    },
+  };
+  return { fakeEnv, counter };
+}
+
+test('withTempCwd: fn이 throw해도 cwd를 복원하고 임시 폴더를 지움', async () => {
+  const before = process.cwd();
+  let dir;
+  const failures = [
+    (d) => {
+      dir = d;
+      assert.notEqual(process.cwd(), before);
+      throw new Error('가짜 동기 실패');
+    },
+    async (d) => {
+      dir = d;
+      await null;
+      throw new Error('가짜 비동기 실패');
+    },
+  ];
+  for (const fail of failures) {
+    await assert.rejects(withTempCwd(fail), /가짜 (동기|비동기) 실패/);
+    assert.equal(process.cwd(), before);
+    assert.equal(fs.existsSync(dir), false);
+  }
+  assert.equal(await withTempCwd(() => '값'), '값');
+  assert.equal(process.cwd(), before);
+});
+
+test('requireOptionValue: 나쁜 값은 throw, 통과한 값은 그대로 반환', () => {
+  for (const bad of [undefined, null, 7, '', '   ', '\t\n', '-', '--', '--no-db']) {
+    assert.throws(() => requireOptionValue('--out', bad), /^Error: --out 뒤에 값이 필요해요.*\.\//, String(bad));
+  }
+  // 받은 값은 메시지에 넣지 않아요
+  assert.throws(() => requireOptionValue('--out', '--fake-value'), (err) => !err.message.includes('fake-value'));
+  for (const good of ['a', './-a', ' a', 'a ', 'a-b']) assert.equal(requireOptionValue('--out', good), good);
+});
+
+test('옵션 값 24경우: 값 필요 오류로 reject되고 DB도 파일도 건드리지 않음', async () => {
+  const root = makeFixture();
+  const rootBefore = listFiles(root);
+  const normal = { '--root': root, '--out': 'result.md', '--today': '2026-12-04', '--stale-days': '90' };
+  const badValues = [[], [''], ['   '], ['--no-db'], ['--unknown'], ['-x']]; // []는 값 없이 끝남
+  let count = 0;
+  for (const name of Object.keys(normal)) {
+    const others = Object.entries(normal).filter(([k]) => k !== name).flat();
+    for (const bad of badValues) {
+      const label = `${name} ${JSON.stringify(bad)}`;
+      await withTempCwd(async (cwd) => {
+        const { fakeEnv, counter } = countingEnv();
+        const before = listFiles(cwd);
+        await assert.rejects(
+          run([...others, name, ...bad], fakeEnv),
+          (err) => {
+            assert.ok(err.message.includes(`${name} 뒤에 값이 필요해요`), `${label}: ${err.message}`);
+            return true;
+          },
+          label,
+        );
+        assert.equal(counter.reads, 0, label);
+        assert.deepEqual(listFiles(cwd), before, label);
+        if (name !== '--out') assert.equal(fs.existsSync(path.join(cwd, 'result.md')), false, label);
+      });
+      assert.deepEqual(listFiles(root), rootBefore, label);
+      count++;
+    }
+  }
+  assert.equal(count, 24);
+});
+
+test('CLI: 값 자리에 다음 옵션이 오면 어느 순서든 실패하고 파일이 안 생김', () => {
+  const root = makeFixture();
+  const rootBefore = listFiles(root);
+  for (const args of [
+    ['--out', '--no-db'],
+    ['--no-db', '--out'],
+    ['--out', '--today', '2026-12-04'],
+    ['--today', '--out', 'result.md'],
+  ]) {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'content-check-cwd-'));
+    const before = listFiles(cwd);
+    const r = runCli(['--root', root, ...args], { cwd });
+    assert.equal(r.status, 1, args.join(' '));
+    assert.match(r.stderr, /값이 필요해요/, args.join(' '));
+    assert.deepEqual(listFiles(cwd), before, args.join(' '));
+    assert.deepEqual(listFiles(root), rootBefore, args.join(' '));
+  }
+});
+
+test('CLI: --stale-days 빈 값이면 이미 있는 문서가 바이트까지 그대로', () => {
+  const root = makeFixture();
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'content-check-cwd-'));
+  const out = path.join(cwd, 'review.md');
+  const content = Buffer.from(`# 문서\r\n${PAIR}\r\n꼬리 글 \n\n`);
+  fs.writeFileSync(out, content);
+  const r = runCli(['--root', root, '--out', out, '--today', '2026-12-04', '--no-db', '--stale-days', ''], { cwd });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /--stale-days 뒤에 값이 필요해요/);
+  assert.ok(fs.readFileSync(out).equals(content));
+  assert.deepEqual(listFiles(cwd), ['review.md']);
+});
+
+test('--stale-days: 숫자만으로 된 안전한 정수만 받음', async () => {
+  const root = makeFixture();
+  const argsFor = (value) => ['--root', root, '--out', 'result.md', '--today', '2026-12-04', '--stale-days', value];
+  const integerError = /--stale-days는 0 이상 정수여야 해요/;
+  // 경계값은 16자리라 숫자로 적으면 개인정보 검사가 카드번호로 봐요. 그래서 상수에서 만들어요.
+  const maxSafe = String(Number.MAX_SAFE_INTEGER);
+  const overMaxSafe = String(Number.MAX_SAFE_INTEGER + 1);
+  for (const [bad, message] of [
+    ...['1.5', '1e2', '0x10', '+5', ' 90 ', 'abc', '99999999999999999999', overMaxSafe].map((v) => [v, integerError]),
+    ['-1', /--stale-days 뒤에 값이 필요해요/],
+  ]) {
+    await withTempCwd(async (cwd) => {
+      const { fakeEnv, counter } = countingEnv();
+      const before = listFiles(cwd);
+      await assert.rejects(run(argsFor(bad), fakeEnv), message, bad);
+      assert.equal(counter.reads, 0, bad);
+      assert.deepEqual(listFiles(cwd), before, bad);
+    });
+  }
+  for (const [value, days] of [
+    ['0', '0'],
+    ['400', '400'],
+    ['00000000000000000090', '90'],
+    ['007', '7'],
+    [maxSafe, maxSafe],
+  ]) {
+    await withTempCwd(async (cwd) => {
+      const before = listFiles(cwd);
+      await run(argsFor(value), countingEnv().fakeEnv);
+      assert.deepEqual(listFiles(cwd), [...before, 'result.md'], value);
+      assert.ok(fs.readFileSync('result.md', 'utf8').includes(`(없음 또는 ${days}일 넘음)`), value);
+    });
+  }
+});
+
+test('정상 옵션: --no-db는 맨 앞·맨 뒤 모두 DB를 읽지 않고, 없으면 읽음', async () => {
+  const root = makeFixture();
+  const base = ['--root', root, '--out', 'result.md', '--today', '2026-12-04', '--stale-days', '90'];
+  for (const [args, usesDb] of [
+    [['--no-db', ...base], false],
+    [[...base, '--no-db'], false],
+    [base, true],
+  ]) {
+    await withTempCwd(async (cwd) => {
+      const { fakeEnv, counter } = countingEnv();
+      const before = listFiles(cwd);
+      const r = await run(args, fakeEnv);
+      if (usesDb) assert.ok(counter.reads >= 1, '대조: 읽은 횟수가 실제로 세어져야 해요');
+      else assert.equal(counter.reads, 0);
+      assert.equal(r.feedbackStatus, usesDb ? '건너뜀(DATABASE_URL 없음)' : '건너뜀(--no-db)');
+      assert.deepEqual(listFiles(cwd), [...before, 'result.md']);
+    });
+  }
+});
+
+test('정상 옵션: 공백이 든 경로와 ./-이름.md는 적은 그대로 파일이 생김', async () => {
+  const root = makeFixture();
+  for (const [value, file] of [
+    ['가짜 점검 결과.md', '가짜 점검 결과.md'],
+    ['./-이름.md', '-이름.md'],
+    [' 앞 공백.md', ' 앞 공백.md'],
+  ]) {
+    await withTempCwd(async (cwd) => {
+      const before = listFiles(cwd);
+      await run(['--root', root, '--out', value, '--today', '2026-12-04', '--no-db'], countingEnv().fakeEnv);
+      assert.deepEqual(listFiles(cwd), [...before, file], value);
+    });
+  }
+});
+
+test('정상 옵션: 같은 옵션을 두 번 주면 마지막 값', async () => {
+  const root = makeFixture();
+  await withTempCwd(async (cwd) => {
+    const before = listFiles(cwd);
+    const { report } = await run(
+      ['--root', root, '--out', 'first.md', '--out', 'last.md', '--today', '2026-12-04', '--stale-days', 'abc', '--stale-days', '30', '--no-db'],
+      countingEnv().fakeEnv,
+    );
+    assert.deepEqual(listFiles(cwd), [...before, 'last.md']);
+    assert.ok(report.includes('(없음 또는 30일 넘음)'));
+  });
+});
+
+test('점검 절차의 옵션 줄: 값을 빠뜨리면 실패한다는 안내가 있음', () => {
+  const lines = readDoc('CONTENT_REVIEW.md').split('\n').filter((l) => l.trim().startsWith('- 옵션:'));
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /값을 빠뜨리.*DB도 읽지 않고 파일도 쓰지 않고 실패해요/);
 });

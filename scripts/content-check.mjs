@@ -14,6 +14,7 @@
 //   --today YYYY-MM-DD   기준 날짜(기본: 오늘, 한국 날짜)
 //   --stale-days <일>    이보다 오래된 마지막 updates를 '오래됨'으로(기본 90)
 //   --no-db              DATABASE_URL이 있어도 피드백 수를 건너뜀
+//   값을 받는 옵션에 값이 없거나 비었거나 -로 시작하면 아무것도 하지 않고 실패(종료 코드 1)해요.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -290,24 +291,37 @@ export function mergeIntoDoc(existing, report) {
   return `${doc.trimEnd()}\n\n## 점검 결과\n\n${block}\n`;
 }
 
+/**
+ * 옵션 값 검사 — 문자열이고, 공백을 뺀 길이가 1 이상이고, '-'로 시작하지 않을 때만 받은 그대로(다듬지 않고) 돌려줘요.
+ * 아니면 던져요. 받은 값은 메시지에 넣지 않아요.
+ */
+export function requireOptionValue(name, value) {
+  if (typeof value !== 'string' || value.trim() === '' || value.startsWith('-')) {
+    throw new Error(`${name} 뒤에 값이 필요해요 (-로 시작하는 이름은 앞에 ./를 붙여 주세요)`);
+  }
+  return value;
+}
+
+/** 숫자만으로 된 안전한 정수(선행 0 허용)면 그 수, 아니면 null. */
+function parseDays(text) {
+  const n = /^\d+$/.test(text) ? Number(text) : NaN;
+  return Number.isSafeInteger(n) ? n : null;
+}
+
 function parseArgs(argv) {
   const opts = { root: DEFAULT_ROOT, out: null, today: null, staleDays: DEFAULT_STALE_DAYS, useDb: true };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    const next = () => {
-      const v = argv[++i];
-      if (v === undefined) throw new Error(`${a} 뒤에 값이 필요해요`);
-      return v;
-    };
+    const next = () => requireOptionValue(a, argv[++i]);
     if (a === '--root') opts.root = path.resolve(next());
     else if (a === '--out') opts.out = path.resolve(next());
     else if (a === '--today') opts.today = next();
-    else if (a === '--stale-days') opts.staleDays = Number(next());
+    else if (a === '--stale-days') opts.staleDays = parseDays(next());
     else if (a === '--no-db') opts.useDb = false;
     else throw new Error(`모르는 옵션: ${a}`);
   }
   if (opts.today !== null && !isRealDate(opts.today)) throw new Error('--today는 달력에 있는 YYYY-MM-DD 날짜여야 해요');
-  if (!Number.isInteger(opts.staleDays) || opts.staleDays < 0) throw new Error('--stale-days는 0 이상 정수여야 해요');
+  if (opts.staleDays === null) throw new Error('--stale-days는 0 이상 정수여야 해요');
   return opts;
 }
 
