@@ -19,7 +19,7 @@ import {
   trapFocusIndex,
   withoutSettingsQuery,
 } from '../lib/learner-settings.ts';
-import { createSettingsStore, INITIAL_SETTINGS } from '../lib/learner-settings-store.ts';
+import { createSettingsStore, INITIAL_SETTINGS, sheetLoadState } from '../lib/learner-settings-store.ts';
 import { STORAGE_KEYS } from '../lib/learner-store.ts';
 import { withQuery } from '../lib/lesson-page.ts';
 
@@ -316,6 +316,193 @@ test('저장소: 저장 전에 시작한 느린 읽기가 성공한 저장을 �
   assert.equal(again.status, 'ready');
 });
 
+// ---------- 모름·미적용·시간 초과 ----------
+const profileGetOk = (profile = null) => [200, { profile, progressEpoch: 0, startedAt: null, loginId: 'tester1', sessionTicket: TICKET }];
+const never = () => new Promise(() => {}); // 응답이 오지 않고 signal도 무시
+
+test('저장소: auth/me는 로그인인데 profile GET이 실패하면 모름, 401이면 로그아웃', async () => {
+  const me = [200, { user: { loginId: 'tester1', displayName: '테스트' } }];
+  const cases = [
+    ['500', () => [500, { error: 'x' }], null],
+    ['fetch 예외', () => Promise.reject(new Error('끊김')), null],
+    ['401', () => [401, { error: 'x' }], false],
+  ];
+  for (const [name, profileRoute, expected] of cases) {
+    const store = createSettingsStore({
+      storage: memStorage(),
+      fetch: fakeFetch((method, url) => (url === '/api/auth/me' ? me : profileRoute())),
+    });
+    const snap = await store.load();
+    assert.equal(snap.loggedIn, expected, name);
+    assert.equal(snap.status, 'ready', name);
+  }
+});
+
+test('저장소: /api/auth/me 본문 모양이 틀리거나 실패면 모름(null)', async () => {
+  const bad = [
+    ['200 {}', () => [200, {}]],
+    ['200 null', () => [200, null]],
+    ["200 {user:'x'}", () => [200, { user: 'x' }]],
+    ['500', () => [500, { error: 'x' }]],
+    ['fetch 예외', () => Promise.reject(new Error('끊김'))],
+  ];
+  const fakeUser = { user: { loginId: 'tester1', displayName: '테스트' } };
+  bad.push(['500 {user:null}', () => [500, { user: null }]], ['500 {user:객체}', () => [500, fakeUser]]);
+  for (const [name, me] of bad) {
+    // profile GET은 정상 로그인 응답을 줘도, 나쁜 auth/me면 profile GET을 부르지 않고 모름이어야 해요.
+    const f = fakeFetch((m, url) => (url === '/api/auth/me' ? me() : profileGetOk(saved('advanced'))));
+    const store = createSettingsStore({ storage: memStorage(), fetch: f });
+    const snap = await store.load();
+    assert.equal(snap.loggedIn, null, name);
+    assert.equal(sheetLoadState(snap), 'failed', name);
+    assert.equal(f.calls.filter((c) => c.url === '/api/me/profile').length, 0, `${name}: profile GET 없음`);
+  }
+  const out = createSettingsStore({ storage: memStorage(), fetch: fakeFetch((m, url) => (url === '/api/auth/me' ? [200, { user: null }] : [404, {}])) });
+  const outSnap = await out.load();
+  assert.equal(outSnap.loggedIn, false);
+  assert.equal(sheetLoadState(outSnap), 'ready');
+  const f = fakeFetch(loggedIn(saved('advanced')));
+  const inSnap = await createSettingsStore({ storage: memStorage(), fetch: f }).load();
+  assert.equal(inSnap.loggedIn, true);
+  assert.ok(f.calls.some((c) => c.url === '/api/me/profile'), 'user가 객체면 profile GET으로 진행');
+});
+
+test('저장소: 확인 실패 뒤 다시 읽으면 loading을 거쳐 ready, 이미 정해진 뒤에는 loading 없음', async () => {
+  const account = saved('advanced', [{ ai: 'gemini', plan: 'free' }]);
+  let healthy = false;
+  const base = loggedIn(account);
+  const f = fakeFetch((method, url, body) => (healthy ? base(method, url, body) : [500, { error: 'x' }]));
+  const store = createSettingsStore({ storage: memStorage(), fetch: f });
+  assert.equal((await store.load()).loggedIn, null);
+  const seen = [];
+  store.subscribe(() => seen.push(store.getSnapshot().status));
+  healthy = true;
+  const snap = await store.load();
+  assert.equal(seen.filter((s) => s === 'loading').length, 1, "'loading'이 한 번");
+  assert.equal(snap.status, 'ready');
+  assert.equal(snap.loggedIn, true);
+  assert.deepEqual(snap.saved, account);
+  // 이미 true인 상태의 다시 읽기에는 loading이 없음
+  seen.length = 0;
+  await store.load();
+  assert.ok(!seen.includes('loading'));
+  assert.equal(store.getSnapshot().loggedIn, true);
+});
+
+test('저장소: 로그인으로 정해진 뒤 다시 읽기가 실패하면 loading 없이 ready·모름(null)·브라우저 값', async () => {
+  const local = saved('beginner', [{ ai: 'claude', plan: 'free' }]);
+  for (const [name, fail] of [['500', () => [500, { error: 'x' }]], ['예외', () => Promise.reject(new Error('끊김'))]]) {
+    let broken = false;
+    const base = loggedIn(saved('advanced'));
+    const f = fakeFetch((method, url, body) => (broken ? fail() : base(method, url, body)));
+    const store = createSettingsStore({ storage: memStorage({ [STORAGE_KEYS.profile]: JSON.stringify(local) }), fetch: f });
+    assert.equal((await store.load()).loggedIn, true);
+    const seen = [];
+    store.subscribe(() => seen.push(store.getSnapshot().status));
+    broken = true;
+    const snap = await store.load();
+    assert.ok(!seen.includes('loading'), `${name}: loading 알림 없음`);
+    assert.equal(snap.status, 'ready', name);
+    assert.equal(snap.loggedIn, null, name);
+    assert.equal(sheetLoadState(snap), 'failed', name);
+    assert.deepEqual(snap.saved, local, `${name}: 브라우저 값`);
+  }
+});
+
+/** 헤더(200)는 오고 본문이 끝나지 않는 응답(signal을 받으면 본문 스트림 오류) */
+const stuckBody = (init) =>
+  new Response(
+    new ReadableStream({
+      start(c) {
+        init.signal?.addEventListener('abort', () => c.error(new Error('abort')));
+      },
+    }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
+const within = (p, ms = 500) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('끝나지 않음')), ms))]);
+
+test('저장소: 응답 본문이 끝나지 않아도 시간 안에 ready·모름(null)이고 다음 load는 새 요청', async () => {
+  const cases = [
+    ['auth/me 본문', (url, init) => (url === '/api/auth/me' ? stuckBody(init) : null)],
+    ['profile GET 본문', (url, init) => (url === '/api/auth/me' ? jsonRes(200, { user: { loginId: 'tester1' } }) : stuckBody(init))],
+  ];
+  for (const [name, make] of cases) {
+    const calls = [];
+    const f = async (url, init) => { calls.push(url); return make(url, init); };
+    const store = createSettingsStore({ storage: memStorage(), fetch: f, timeoutMs: 20 });
+    const snap = await within(store.load());
+    assert.equal(snap.status, 'ready', name);
+    assert.equal(snap.loggedIn, null, name);
+    const before = calls.length;
+    await within(store.load());
+    assert.ok(calls.length > before, `${name}: 다음 load가 새 요청`);
+  }
+});
+
+test('저장소 저장: PUT 응답 본문이 끝나지 않으면 failed, 저장값 그대로', async () => {
+  const base = loggedIn();
+  const f = async (url, init) => {
+    if (init.method === 'PUT') return stuckBody(init);
+    const [status, out] = base(init.method ?? 'GET', url, init.body ? JSON.parse(init.body) : undefined);
+    return jsonRes(status, out);
+  };
+  const store = createSettingsStore({ storage: memStorage(), fetch: f, timeoutMs: 20 });
+  await within(store.load());
+  const before = store.getSnapshot().saved;
+  assert.equal(await within(store.save(saved('advanced'))), 'failed');
+  assert.equal(store.getSnapshot().saved, before);
+});
+
+test('저장소: 응답이 오지 않으면 시간 초과로 모름(null)·ready, 다음 load는 새 요청', async () => {
+  // auth/me에서 멈춤
+  const f1 = fakeFetch(never);
+  const s1 = createSettingsStore({ storage: memStorage(), fetch: f1, timeoutMs: 20 });
+  const a = await s1.load();
+  assert.equal(a.loggedIn, null);
+  assert.equal(a.status, 'ready');
+  const before1 = f1.calls.length;
+  await s1.load();
+  assert.ok(f1.calls.length > before1, '다음 load가 새 요청');
+  // auth/me는 로그인, profile GET에서 멈춤
+  const f2 = fakeFetch((method, url) => (url === '/api/auth/me' ? [200, { user: { loginId: 'tester1' } }] : never()));
+  const s2 = createSettingsStore({ storage: memStorage(), fetch: f2, timeoutMs: 20 });
+  const b = await s2.load();
+  assert.equal(b.loggedIn, null);
+  assert.equal(b.status, 'ready');
+  const before2 = f2.calls.length;
+  await s2.load();
+  assert.ok(f2.calls.length > before2, '다음 load가 새 요청');
+});
+
+test('저장소 저장: PUT이 멈추면 failed, 저장값 그대로', async () => {
+  const base = loggedIn();
+  const f = fakeFetch((method, url, body) => (method === 'PUT' ? never() : base(method, url, body)));
+  const store = createSettingsStore({ storage: memStorage(), fetch: f, timeoutMs: 20 });
+  await store.load();
+  const before = store.getSnapshot().saved;
+  assert.equal(await store.save(saved('advanced')), 'failed');
+  assert.equal(store.getSnapshot().saved, before);
+});
+
+test('저장소 저장: applied:false면 failed, 저장값 그대로', async () => {
+  const base = loggedIn();
+  const f = fakeFetch((method, url, body) => (method === 'PUT' ? [200, { profile: body.profile, applied: false }] : base(method, url, body)));
+  const store = createSettingsStore({ storage: memStorage(), fetch: f });
+  await store.load();
+  const before = store.getSnapshot().saved;
+  assert.equal(await store.save(saved('advanced')), 'failed');
+  assert.equal(store.getSnapshot().saved, before);
+});
+
+test('sheetLoadState: 상태 조합별 시트 읽기 상태', () => {
+  assert.equal(sheetLoadState({ status: 'idle', loggedIn: null }), 'loading');
+  assert.equal(sheetLoadState({ status: 'loading', loggedIn: null }), 'loading');
+  assert.equal(sheetLoadState({ status: 'loading', loggedIn: true }), 'loading');
+  assert.equal(sheetLoadState({ status: 'ready', loggedIn: null }), 'failed');
+  assert.equal(sheetLoadState({ status: 'ready', loggedIn: true }), 'ready');
+  assert.equal(sheetLoadState({ status: 'ready', loggedIn: false }), 'ready');
+});
+
 // ---------- 화면 파일 소스 검사 ----------
 const SHEET = src('components/AiSheet.tsx');
 const CONTROL = src('components/AiSheetHost.tsx');
@@ -340,7 +527,43 @@ test('시트: 저장값 읽기가 끝나기 전에는 편집 칸을 만들지 �
   assert.match(SHEET, /if \(saving \|\| !draft\) return;/);
   assert.match(SHEET, /disabled=\{draft === null\}/);
   assert.match(SHEET, /\{t\.loading\}/);
-  assert.match(CONTROL, /ready=\{settings\.snapshot\.status === 'ready'\}/);
+  assert.match(CONTROL, /sheetLoadState\(settings\.snapshot\)/);
+  assert.match(CONTROL, /ready=\{loadState === 'ready'\}/);
+  assert.match(CONTROL, /loadFailed=\{loadState === 'failed'\}/);
+  assert.match(CONTROL, /onReload=\{\(\) => void settings\.store\.load\(\)\}/);
+});
+
+test('AiSheet: 설정을 못 읽으면 실패 화면과 다시 불러오기를 draft null 가지 안에만 그려요', () => {
+  const start = SHEET.indexOf('{draft === null ? (');
+  const end = SHEET.indexOf(') : (\n        <>', start); // 편집 칸 가지 시작
+  assert.ok(start > 0 && end > start, 'draft === null 가지를 찾아요');
+  const branch = SHEET.slice(start, end);
+  assert.match(branch, /loadFailed \?/);
+  assert.match(branch, /role="alert"/);
+  assert.match(branch, /\{t\.loadFailed\}/);
+  assert.match(branch, /data-sheet-reload/);
+  assert.match(branch, /type="button"[\s\S]*className="btn outline"/);
+  assert.match(branch, /\{t\.reload\}/);
+  assert.match(branch, /\{t\.loading\}/, '아직 읽는 중이면 불러오는 중 문구');
+  // 가지 밖에는 실패 화면이 없어요
+  const outside = SHEET.replace(branch, '');
+  assert.doesNotMatch(outside, /t\.loadFailed|data-sheet-reload/);
+  // 포커스를 제목으로 먼저 옮긴 뒤 다시 읽어요(버튼이 사라져도 포커스가 시트 안에 남음)
+  const focusAt = branch.indexOf('titleRef.current?.focus()');
+  const reloadAt = branch.indexOf('onReload()');
+  assert.ok(focusAt >= 0 && reloadAt > focusAt, '제목 focus가 onReload보다 먼저');
+  assert.match(SHEET, /disabled=\{draft === null\}/);
+});
+
+test('AiSheet: 편집을 시작한 뒤(draft 있음) 다시 읽기가 실패해도 편집 내용을 지우지 않아요', () => {
+  assert.doesNotMatch(SHEET, /setDraft\(null\)/, 'draft를 비우는 코드 없음');
+  // loadFailed는 props 선언 두 곳과 draft === null 가지의 렌더링에서만 써요(효과·다른 곳에서 안 씀)
+  const start = SHEET.indexOf('{draft === null ? (');
+  const end = SHEET.indexOf(') : (\n        <>', start);
+  const outside = SHEET.slice(0, start) + SHEET.slice(end);
+  const uses = [...outside.matchAll(/(?<![.\w])loadFailed\b/g)].length;
+  assert.equal(uses, 2, 'props 선언(구조 분해·타입)만');
+  assert.doesNotMatch(SHEET.slice(SHEET.indexOf('useEffect('), start).replace(/loadFailed: boolean;|^\s*loadFailed,$/gm, ''), /loadFailed/, '효과에서 loadFailed를 쓰지 않음');
 });
 
 test('내 AI 시트 호스트: 진입점 버튼이 같은 저장소로 열고, body에 그리며, 저장 뒤 주소의 level·ai를 router.replace로 지움', () => {

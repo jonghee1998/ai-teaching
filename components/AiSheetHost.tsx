@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { AI_SHEET_CLOSED, needsFallbackFocus, sharedAiSheet } from '../lib/ai-sheet';
 import { returnFocus } from '../lib/focus-return';
 import { hasSettingsQuery, withoutSettingsQuery } from '../lib/learner-settings';
+import { sheetLoadState } from '../lib/learner-settings-store';
 import type { Providers } from '../lib/providers';
 import { UI_TEXT } from '../lib/ui-text';
 import { AiSheet } from './AiSheet';
@@ -24,6 +25,7 @@ export function AiSheetHost({ providers, closeIcon, addIcon }: { providers: Prov
   const store = sharedAiSheet();
   const snap = useSyncExternalStore(store.subscribe, store.getSnapshot, () => AI_SHEET_CLOSED);
   const settings = useLearnerSettings(providers);
+  const loadState = sheetLoadState(settings.snapshot);
   const router = useRouter();
   const pathname = usePathname();
   const [announce, setAnnounce] = useState('');
@@ -65,7 +67,9 @@ export function AiSheetHost({ providers, closeIcon, addIcon }: { providers: Prov
             <AiSheet
               key={snap.seq}
               settings={settings}
-              ready={settings.snapshot.status === 'ready'}
+              ready={loadState === 'ready'}
+              loadFailed={loadState === 'failed'}
+              onReload={() => void settings.store.load()}
               providers={providers}
               save={settings.store.save}
               onClose={close}

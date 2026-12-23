@@ -1,6 +1,7 @@
 // 화면이 부르는 학습 기록 동작(브라우저 전용, 서버 전용 파일을 import하지 않아요).
 // - finishAuth: 로그인·가입·복구 응답을 받은 자리에서 이관을 시작(소유자 고정은 첫 await 전)하고 정해진 시간까지만 기다려요.
-// - saveSurveyProfile: 첫 설문 결과 저장. 로그인 상태면 서버(세션 티켓을 붙여), 아니면 브라우저.
+// - saveSurveyProfile: 첫 설문 결과 저장. 로그인 상태면 서버(세션 티켓을 붙여, applied가 true일 때만 성공), 401이면 브라우저,
+//   연결 실패·5xx·응답 없음(제한 시간 withFetchTimeout)은 아무 데도 쓰지 않고 실패.
 // - clearAfterSignOut: 로그아웃·탈퇴가 200으로 끝난 뒤에만 브라우저 학습 기록을 지워요.
 // - confirmAndResetProgress: 내 정보 '진도 처음부터 다시'(확인 → 대기 쓰기 중지 → reset → 브라우저 기록 지움 → 다시 읽기).
 
@@ -44,33 +45,89 @@ export function finishAuth(
 }
 
 export type SurveySaveResult =
-  | 'server' // 계정에 저장
-  | 'browser' // 로그인 전: 이 브라우저에 저장
+  | 'server' // 계정에 저장(PUT 200이고 applied가 true)
+  | 'browser' // 로그인 전(profile GET 401): 이 브라우저에 저장
   | 'dropped' // 쓰는 사이 계정이 바뀜(401·409 account_mismatch): 버리고 브라우저로도 옮기지 않음
-  | 'failed'; // 로그인 상태인데 저장 실패(다른 계정 기록이 섞이지 않게 브라우저에 쓰지 않음)
+  | 'failed'; // 저장 실패: 로그인 여부를 모름(연결 실패·5xx·시간 초과·본문 모양 틀림)이거나 PUT 실패·applied 아님, 브라우저 쓰기 실패. 브라우저에 쓰지 않음
 
 /** 설문 결과로 저장할 프로필 */
 export function surveyLearnerProfile(level: Level, ais: ProfileEntry[], at: string = new Date().toISOString()): LearnerProfile {
   return { level, ais, updatedAt: at };
 }
 
+/** 설정 저장·읽기 요청 하나를 기다리는 가장 긴 시간(ms). 넘으면 연결 실패와 같게 다뤄요. */
+export const FETCH_TIMEOUT_MS = 10000;
+
+/**
+ * fetch를 제한 시간으로 감싸요. 호출마다 AbortController 신호를 붙이고, ms가 지나면 abort하고 reject해요
+ * (가짜 fetch가 signal을 무시해도 끝나요). 제때 온 응답은 그대로 돌려줘요.
+ */
+export function withFetchTimeout(fetchImpl: FetchLike, ms: number = FETCH_TIMEOUT_MS): FetchLike {
+  return (url, init) => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new Error('timeout'));
+      }, ms);
+    });
+    let request: Promise<Response>;
+    try {
+      request = Promise.resolve(fetchImpl(url, { ...init, signal: controller.signal }));
+    } catch (e) {
+      clearTimeout(timer);
+      return Promise.reject(e);
+    }
+    request.catch(() => undefined); // 시간 초과 뒤에 늦게 거부돼도 처리 안 된 거부가 되지 않게
+    // 헤더가 온 뒤 본문이 끝나지 않는 경우도 같은 제한 시간 안에 끝나야 해요: 복제본의 본문을 다 받은 뒤에 응답을 돌려줘요
+    // (본문을 읽다 실패하면 그대로 돌려줘서 부른 쪽의 JSON 읽기 실패로 이어져요).
+    const whole = request.then(async (res) => {
+      try {
+        if (typeof res.clone === 'function') await res.clone().arrayBuffer();
+      } catch {
+        // 읽기 오류는 부른 쪽이 res.json()에서 겪어요
+      }
+      return res;
+    });
+    whole.catch(() => undefined);
+    return Promise.race([whole, timeout]).finally(() => clearTimeout(timer));
+  };
+}
+
+/**
+ * PUT으로 보낼 프로필. 서버 값(serverProfile)보다 새 값의 updatedAt이 늦지 않으면(같거나 이르면, 기기 시계가 느린 경우)
+ * 서버 값 + 1ms로 바꾼 복사본을 돌려줘요. 늦으면 받은 객체 그대로예요(받은 객체는 고치지 않아요).
+ */
+export function profileForPut(profile: LearnerProfile, serverProfile: LearnerProfile | null): LearnerProfile {
+  if (!serverProfile) return profile;
+  const server = Date.parse(serverProfile.updatedAt);
+  const mine = Date.parse(profile.updatedAt);
+  if (!Number.isFinite(server) || server >= 8.64e15) return profile; // 날짜 범위 끝에서는 +1ms를 만들 수 없어요
+  if (Number.isFinite(mine) && mine > server) return profile;
+  return { ...profile, updatedAt: new Date(server + 1).toISOString() };
+}
+
 /**
  * 첫 설문 결과를 저장해요. profile GET이 로그인 상태를 알려 주면 서버에(세션 티켓을 붙여) PUT하고,
- * 로그인 전(401·연결 실패)이면 브라우저('ait:profile')에 써요.
+ * 401(로그인 전)이면 브라우저('ait:profile')에 써요. 연결 실패·5xx·응답 없음(제한 시간)·본문 모양 틀림은
+ * 로그인 여부를 모르므로 아무 데도 쓰지 않고 'failed'예요. PUT은 200이어도 applied가 true일 때만 'server'예요.
  */
 export async function saveSurveyProfile(
   profile: LearnerProfile,
-  deps: AuthDeps & { server?: ServerStore } = {},
+  deps: AuthDeps & { server?: ServerStore; timeoutMs?: number } = {},
 ): Promise<SurveySaveResult> {
   const storage = deps.storage === undefined ? browserStorage() : deps.storage;
-  const server = deps.server ?? createServerStore({ fetch: deps.fetch });
+  const server =
+    deps.server ??
+    createServerStore({ fetch: withFetchTimeout(deps.fetch ?? ((url, init) => fetch(url, init)), deps.timeoutMs ?? FETCH_TIMEOUT_MS) });
   const session = await server.load();
   if (!session) {
-    createBrowserStore(storage).writeProfile(profile);
-    return 'browser';
+    if (server.lastLoadStatus !== 401) return 'failed';
+    return createBrowserStore(storage).writeProfile(profile) ? 'browser' : 'failed';
   }
-  const r = await server.putProfile(profile);
-  if (r.ok) return 'server';
+  const r = await server.putProfile(profileForPut(profile, session.profile));
+  if (r.ok) return r.body.applied === true ? 'server' : 'failed';
   if (r.reason === 'account' || r.reason === 'dropped') return 'dropped';
   return 'failed';
 }
