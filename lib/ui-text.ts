@@ -64,6 +64,8 @@ export const UI_TEXT = {
     levelLede: '설명의 깊이가 이 수준에 맞춰 바뀌어요.',
     sharedNote: '지금은 공유 링크에 담긴 설정으로 보고 있어요. 저장하면 내 설정이 되고 주소에서 빠져요.',
     loading: '저장된 설정을 불러오고 있어요.',
+    loadFailed: '저장된 설정을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 불러와 주세요.',
+    reload: '다시 불러오기',
     save: '저장',
     saving: '저장하고 있어요',
     cancel: '취소',
@@ -372,6 +374,8 @@ export const UI_TEXT = {
     needMore: '세 가지를 모두 고르면 시작할 수 있어요.',
     saveLater: '고른 내용은 저장돼요. 로그인했으면 계정에, 아니면 이 브라우저에 남아요.',
     saving: '저장하고 있어요',
+    saveFailed: '고른 내용을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+    startWithoutSave: '저장하지 않고 시작해요',
     /** 수준 선택지: 이름과 '이런 사람' 예시. 순서는 LEVELS와 같아요. */
     levels: {
       beginner0: { label: '왕초보', who: '파일·폴더도 헷갈리고, AI는 거의 안 써 봤어요.' },

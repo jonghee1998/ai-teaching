@@ -386,7 +386,7 @@ test('내 AI 구성 칸: 상단 시트에서 저장하면 다시 읽음(shouldRe
       return [200, { profile: serverProfile, progressEpoch: 0, startedAt: null, loginId: 'tester1', sessionTicket: TICKET_A }];
     if (url === '/api/me/profile' && m === 'PUT') {
       serverProfile = body.profile;
-      return [200, { profile: body.profile }];
+      return [200, { profile: body.profile, applied: true }];
     }
     return [500, {}];
   });
