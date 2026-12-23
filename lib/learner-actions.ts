@@ -2,6 +2,7 @@
 // - finishAuth: 로그인·가입·복구 응답을 받은 자리에서 이관을 시작(소유자 고정은 첫 await 전)하고 정해진 시간까지만 기다려요.
 // - saveSurveyProfile: 첫 설문 결과 저장. 로그인 상태면 서버(세션 티켓을 붙여, applied가 true일 때만 성공), 401이면 브라우저,
 //   연결 실패·5xx·응답 없음(제한 시간 withFetchTimeout)은 아무 데도 쓰지 않고 실패.
+// - loadMeProfile: 내 정보 '내 AI 구성' 칸의 profile 읽기(meProfileState에 제한 시간을 붙임).
 // - clearAfterSignOut: 로그아웃·탈퇴가 200으로 끝난 뒤에만 브라우저 학습 기록을 지워요.
 // - confirmAndResetProgress: 내 정보 '진도 처음부터 다시'(확인 → 대기 쓰기 중지 → reset → 브라우저 기록 지움 → 다시 읽기).
 
@@ -16,6 +17,7 @@ import {
   createBrowserStore,
   createServerStore,
   importAfterAuth,
+  meProfileState,
   waitAtMost,
   type FetchLike,
   type ImportStatus,
@@ -55,7 +57,7 @@ export function surveyLearnerProfile(level: Level, ais: ProfileEntry[], at: stri
   return { level, ais, updatedAt: at };
 }
 
-/** 설정 저장·읽기 요청 하나를 기다리는 가장 긴 시간(ms). 넘으면 연결 실패와 같게 다뤄요. */
+/** 설정·진도 저장·읽기 요청 하나를 기다리는 가장 긴 시간(ms). 넘으면 연결 실패와 같게 다뤄요. */
 export const FETCH_TIMEOUT_MS = 10000;
 
 /**
@@ -133,8 +135,16 @@ export async function saveSurveyProfile(
 }
 
 /**
+ * 내 정보 '내 AI 구성' 칸의 읽기: 제한 시간을 붙인 fetch로 meProfileState를 불러 그 결과를 그대로 돌려줘요.
+ * 응답 없음·본문이 끝나지 않음도 연결 실패·5xx와 같은 error(다시 불러오기 가능)예요. 401만 logged-out이에요.
+ */
+export function loadMeProfile(deps: { fetch?: FetchLike; timeoutMs?: number } = {}): ReturnType<typeof meProfileState> {
+  return meProfileState(withFetchTimeout(deps.fetch ?? ((url, init) => fetch(url, init)), deps.timeoutMs ?? FETCH_TIMEOUT_MS));
+}
+
+/**
  * 내 정보 '진도 처음부터 다시' 순서: ① 확인(취소면 아무 요청도 보내지 않고 'cancelled') ② 대기 중 쓰기 중지와
- * POST /api/me/progress/reset(store.resetProgress — 세션 티켓을 붙임) ③ 200이면 브라우저 진도·퀴즈·startedAt·방문·
+ * POST /api/me/progress/reset(store.resetProgress — 세션 티켓을 붙임) ③ 200이고 새 epoch를 확인하면 브라우저 진도·퀴즈·startedAt·방문·
  * import-pending 지움 ④ 새 epoch로 다시 읽기. store는 lib/progress-store.ts의 진도 저장소예요.
  * owner는 확인 전에 화면에 보인 진도의 주인(meProgressState의 owner)이에요. 확인하는 순간 세션을 새로 읽지 않아요 —
  * 그사이 다른 탭에서 계정이 바뀌었으면 서버가 409 account_mismatch로 막아요. owner를 모르면 요청 없이 'failed'.

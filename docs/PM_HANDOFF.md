@@ -1,5 +1,7 @@
 # PM 인수인계
 
+_마지막 갱신: 2026-12-23 (run #337 Step 2: 내 정보(/me) 진도 칸(`meProgressState`)과 내 AI 구성 칸(`loadMeProfile`) 읽기에 제한 시간(요청 하나에 10초)을 넣어 응답이 없으면 '다시 불러오기'를 보이고, '진도 처음부터 다시'는 200 본문의 새 epoch(0 이상의 정수)를 확인한 뒤에만 브라우저 기록을 지움 — 아니면 실패로 두고 다시 누를 수 있음)_
+_마지막 갱신: 2026-12-23 (run #337 Step 1: 진도·퀴즈 저장소(`lib/progress-store.ts`)의 모든 요청에 제한 시간(`withFetchTimeout`, 요청 하나에 10초)을 넣고, 모름(시간 초과·본문 모양 틀림 등)을 로그인 전·저장됨으로 치지 않음 — seen·done은 200 본문의 lessonId·시각, 퀴즈는 ok:true일 때만 'saved')_
 _마지막 갱신: 2026-12-23 (run #330 Step 2: '내 AI' 시트는 설정을 못 읽으면 편집 칸 대신 실패 문구와 '다시 불러오기'를 보이고, 첫 설문은 저장이 실패하면 이동하지 않고 문구와 '저장하지 않고 시작해요' 링크를 보임. 화면 검사에 두 실패 흐름 추가)_
 _마지막 갱신: 2026-12-23 (run #330 Step 1: 내 수준·내 AI 구성 저장·읽기에서 모름(5xx·연결 실패·시간 초과·본문 모양 틀림)·applied 아님을 성공이나 로그인 전으로 치지 않음 — `saveSurveyProfile`은 401만 브라우저, applied true만 'server'; 설정 저장소는 제한 시간(`withFetchTimeout`)과 `sheetLoadState` 추가)_
 _마지막 갱신: 2026-12-23 (run #327 Step 1: 화면 검사의 사파리 사진(`shootSafari`)이 `newPassContext`로 게이트를 건너뛰고, 찍기 전에 `samePage`로 주소를 확인해 다른 화면이면 사진 없이 실패. `tests/screens-context.test.mjs`가 run.mjs의 `newContext` 직접 호출을 허용 목록으로 제한)_
