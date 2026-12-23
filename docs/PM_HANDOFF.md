@@ -1,5 +1,6 @@
 # PM 인수인계
 
+_마지막 갱신: 2026-12-23 (run #330 Step 2: '내 AI' 시트는 설정을 못 읽으면 편집 칸 대신 실패 문구와 '다시 불러오기'를 보이고, 첫 설문은 저장이 실패하면 이동하지 않고 문구와 '저장하지 않고 시작해요' 링크를 보임. 화면 검사에 두 실패 흐름 추가)_
 _마지막 갱신: 2026-12-23 (run #330 Step 1: 내 수준·내 AI 구성 저장·읽기에서 모름(5xx·연결 실패·시간 초과·본문 모양 틀림)·applied 아님을 성공이나 로그인 전으로 치지 않음 — `saveSurveyProfile`은 401만 브라우저, applied true만 'server'; 설정 저장소는 제한 시간(`withFetchTimeout`)과 `sheetLoadState` 추가)_
 _마지막 갱신: 2026-12-23 (run #327 Step 1: 화면 검사의 사파리 사진(`shootSafari`)이 `newPassContext`로 게이트를 건너뛰고, 찍기 전에 `samePage`로 주소를 확인해 다른 화면이면 사진 없이 실패. `tests/screens-context.test.mjs`가 run.mjs의 `newContext` 직접 호출을 허용 목록으로 제한)_
 _마지막 갱신: 2026-12-22 (run #321 Step 2: 월 1회 점검 스크립트 두 개(`content:check`, `content-check-issue`)가 옵션 값 누락·빈 값·다음 옵션 삼킴을 DB 조회·파일 쓰기·git/gh 호출 전에 실패로 끝내게 함)_
@@ -122,3 +123,4 @@ _마지막 갱신: 2026-12-04 (#58 Step 6: 내용 변경 표시)_
 - **공개 전 로그인 검토(run #267 Step 3)**: docs/LOGIN_REVIEW.md의 사람 확인 필요 항목을 공개 승인(0-4) 전에 본다 — 지금은 ④ 주소 키 전제(0-1 (b) 주소 첫 값 확인)와 ⑤ 배포된 사이트의 쿠키 `Secure` 확인(0-1 검증 환경, 가짜 계정) 두 가지예요. 결함 후보는 없어요(생기면 auto_merge false인 별도 실행으로 고쳐요).
 - **월 1회 내용 점검(PM 몫)**: 매달 `npm run content:check` → `docs/CONTENT_REVIEW.md` 절차대로 진행. 정기 실행 워크플로(초안 `docs/content-check-monthly.example.yml` — 매달 1일 DB 없이 실행, 보고서가 바뀐 때에만 Issue, 같은 달 열린 같은 제목 Issue가 있으면 새로 만들지 않음)는 PM이 `.github/workflows/`에 추가해요(구현 AI는 `.github/` 수정 금지). 결과는 요약 Issue, 수정은 계획·PR — 레슨·요금제 수정은 점검 절차 3번처럼 오케스트레이터 계획으로 실행해 PR로 올려요. 확인에 실패하면(git diff 오류·보고서 파일이 Git 추적 안 됨·요약 표 없음·Issue 목록 조회 실패·목록 잘림·레슨 0개·보고서 표시가 망가짐(한쪽 없음·중복·순서 뒤바뀜)) Issue를 만들지 않고 실행이 실패해요 — 판단은 `scripts/content-check-issue.mjs`. 피드백 수까지 보려면 읽기 전용 DB 계정 연결 문자열을 Secret으로 넣고, 그때 `docs/ORCH_MANUAL.md` 설정 표도 고쳐요.
 4. 5단계: 사용자 Vercel Import + Neon 연결, ADMIN_LOGIN_IDS — [docs/DEPLOY.md](DEPLOY.md) 절차대로 — 0.의 5와 같은 일.
+- **이관 묶음 400 멈춤(run #330 Step 2에서 발견)**: 이관 묶음 하나가 400(지운 레슨 ID·없어진 요금제 등)이면 lib/learner-store.ts runImport가 retry-later로 멈춰 그 묶음과 뒤 묶음이 계속 안 옮겨짐 — 이관 코드라 별도 실행(auto_merge false)으로 고칠 후보.

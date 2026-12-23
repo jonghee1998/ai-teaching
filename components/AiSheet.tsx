@@ -50,6 +50,8 @@ function tabbables(root: HTMLElement): HTMLElement[] {
 export function AiSheet({
   settings,
   ready,
+  loadFailed,
+  onReload,
   providers,
   save,
   onClose,
@@ -60,6 +62,10 @@ export function AiSheet({
   settings: Pick<ResolvedSettings, 'level' | 'profile' | 'from'>;
   /** 저장값 읽기가 끝났는지(설정 저장소 status === 'ready') */
   ready: boolean;
+  /** 저장값 확인에 실패해 편집 칸을 만들 수 없는 상태(sheetLoadState === 'failed') */
+  loadFailed: boolean;
+  /** 저장값을 다시 읽어요 */
+  onReload: () => void;
   providers: Providers;
   save: (profile: LearnerProfile) => Promise<SurveySaveResult>;
   onClose: () => void;
@@ -71,8 +77,7 @@ export function AiSheet({
   // 브라우저 값·기본값으로 먼저 채우면 계정 값이 도착해도 시트가 옛 값을 보여 주고, 저장하면 계정 값을 덮어써요.
   const [draft, setDraft] = useState<SheetDraft | null>(() => (ready ? draftFrom(settings) : null));
   useEffect(() => {
-    if (ready && draft === null) setDraft(draftFrom(settings));
-  }, [ready, draft, settings]);
+    if (ready && draft === null) setDraft(draftFrom(settings));  }, [ready, draft, settings]);
   const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
@@ -168,9 +173,29 @@ export function AiSheet({
         {shared ? <p className="aisheet-shared">{t.sharedNote}</p> : null}
 
         {draft === null ? (
-          <p className="aisheet-hint aisheet-loading" role="status">
-            {t.loading}
-          </p>
+          loadFailed ? (
+            <>
+              <p className="aisheet-msg" role="alert">
+                {t.loadFailed}
+              </p>
+              <button
+                type="button"
+                className="btn outline"
+                data-sheet-reload
+                onClick={() => {
+                  // 누르면 버튼이 사라지므로 포커스가 시트 밖으로 나가지 않게 제목으로 먼저 옮겨요.
+                  titleRef.current?.focus();
+                  onReload();
+                }}
+              >
+                {t.reload}
+              </button>
+            </>
+          ) : (
+            <p className="aisheet-hint aisheet-loading" role="status">
+              {t.loading}
+            </p>
+          )
         ) : (
         <>
         <div className="aisheet-ais">

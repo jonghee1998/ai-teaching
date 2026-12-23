@@ -521,9 +521,38 @@ test('MeActions: 로그아웃·탈퇴 200일 때만, 이동 직전에 clearAfter
 test('StartSurvey: 완료 링크는 1-1 주소를 유지하고 누르면 saveSurveyProfile 뒤 이동', () => {
   const text = src('app/start/StartSurvey.tsx');
   assert.match(text, /saveSurveyProfile\(surveyLearnerProfile\(level, profile\.ais\)\)/);
-  assert.match(text, /void saved\.then\(\(\) => window\.location\.assign\(href\)\)/, '저장 결과가 정해진 뒤 이동');
+  // 성공('server'·'browser')일 때만 이동하고, 조건 없는 이동은 없어요
+  assert.match(text, /if \(result === 'server' \|\| result === 'browser'\) \{\s*window\.location\.assign\(href\);/, '성공 결과일 때만 이동');
+  assert.equal([...text.matchAll(/window\.location\.assign\(/g)].length, 1, '이동은 한 곳');
+  assert.doesNotMatch(text, /saved\.then\(\(\) => window\.location\.assign\(href\)\)/, '조건 없는 이동 없음');
+  // 실패면 이동하지 않고 saving을 끄고 문구를 보여 줘요
+  assert.match(text, /setSaving\(false\);\s*setFailure\(result === 'dropped' \? 'dropped' : 'failed'\)/);
+  assert.match(text, /role="alert"[^>]*>\s*\{failure === 'dropped' \? UI_TEXT\.sheet\.dropped : t\.saveFailed\}/);
+  assert.match(text, /className="textlink" href=\{href\}>\s*\{t\.startWithoutSave\}/);
+  assert.match(text, /\(failure \? '' : t\.saveLater\)/, '실패 문구가 있으면 saveLater를 그리지 않음');
+  assert.match(text, /setFailure\(null\);\s*setSaving\(true\)/, '다시 누르면 문구를 지우고 다시 저장');
   assert.doesNotMatch(text, /waitAtMost/, '시간 제한으로 저장 전에 이동하지 않음');
   assert.match(text, /href=\{href\} onClick=\{start\}/);
+});
+
+test('StartSurvey: 실패 문구·링크는 실패했을 때만 .end 밖에, 저장 중 재클릭·새 탭 클릭·예외 처리 순서', () => {
+  const text = src('app/start/StartSurvey.tsx');
+  const endOpen = text.indexOf('<div className="end">');
+  const endClose = text.indexOf('</div>', endOpen);
+  const cond = text.indexOf('{href && failure ? (');
+  assert.ok(endOpen > 0 && cond > endClose, '실패 문구는 실패했을 때만, .end 바로 뒤(밖)에');
+  // 저장 중 다시 누르기는 저장 호출보다 먼저 막아요
+  const guard = text.indexOf('if (saving) {');
+  const call = text.indexOf('saveSurveyProfile(surveyLearnerProfile');
+  assert.ok(guard > 0 && guard < call, 'saving 확인이 저장 호출보다 앞');
+  assert.match(text, /if \(saving\) \{\s*e\.preventDefault\(\);\s*return;/);
+  // 새 탭 클릭 분기가 이동 막기·상태 바꾸기보다 앞, 예외는 failed로
+  const modifier = text.indexOf('e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0');
+  assert.ok(modifier > call, '저장은 시작하고(새 탭에서도 저장)');
+  for (const later of ['e.preventDefault();\n    setFailure(null)', 'setSaving(true)']) {
+    assert.ok(text.indexOf(later) > modifier, `${later} 앞에 새 탭 분기`);
+  }
+  assert.match(text, /\.catch\(\(\) => 'failed' as const\)/, '예외는 failed');
 });
 
 test('layout: 페이지를 열 때 남은 이관을 다시 시도하는 ImportResume을 넣음', () => {
