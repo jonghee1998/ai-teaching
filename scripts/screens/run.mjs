@@ -91,6 +91,7 @@ import { expectedShotCounts, resolveScope, scopeLine, selectChecks } from './sco
 import { gzipSync } from 'node:zlib';
 import { shootPage } from './same-page.mjs';
 import { STATUS_TEXT } from '../../lib/status-text.ts';
+import { UI_TEXT } from '../../lib/ui-text.ts';
 import { ENTRY_GATE_ATTR, ENTRY_PASS_KEY } from '../../lib/entry-gate.ts';
 
 const ROOT = process.cwd();
@@ -581,6 +582,56 @@ async function checkStartSavesToBrowser(context, base, label) {
   } catch (err) {
     fail(`${label}: 로그인 전 설문 저장 확인 실패 (${err?.message ?? err})`);
   } finally {
+    await page.close();
+  }
+}
+
+// 설문 저장 실패: profile GET이 처음에 500(스위치 변수 false), 스위치를 켠 뒤에는 401(로그인 전)이에요.
+// 실패하면 이동하지 않고 alert 문구와 '저장하지 않고 시작해요' 링크를 보여 주고, 다시 누르면 브라우저에 저장하고 1-1로 이동해야 해요.
+// 500 응답이 콘솔에 찍히므로 이 페이지의 콘솔은 검사하지 않고, 스크린샷 장수에도 넣지 않아요.
+async function checkStartSaveFailure(context, base, label) {
+  const page = await context.newPage();
+  let recovered = false; // 요청 횟수가 아니라 변수로 바꿔요(훅 여러 곳이 profile GET을 부를 수 있어요)
+  await page.route((url) => url.pathname === '/api/me/profile', (route) =>
+    route.fulfill(
+      recovered
+        ? { status: 401, contentType: 'application/json', body: JSON.stringify({ error: '로그인이 필요해요.' }) }
+        : { status: 500, contentType: 'application/json', body: JSON.stringify({ error: '서버 오류' }) },
+    ),
+  );
+  const name = `${label}: 설문 저장 실패`;
+  try {
+    await page.goto(base + '/start', { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.removeItem('ait:profile'));
+    await page.locator('input[name="level"][value="beginner0"]').evaluate((el) => el.closest('label').click());
+    await page.locator('label:has(input[name="ai"][value="none"])').first().click();
+    const link = page.locator('a.btn').first();
+    await link.waitFor({ state: 'visible', timeout: WAIT_MS });
+    check(
+      (await page.locator('form.survey > p[role="alert"]').count()) === 0 && (await page.locator('a.textlink').count()) === 0,
+      `${name}: 누르기 전에는 alert·저장 없이 시작 링크 없음`,
+    );
+    await link.click();
+    const alert =page.locator('form.survey > p[role="alert"]');
+    await alert.waitFor({ state: 'visible', timeout: WAIT_MS });
+    const path = new URL(page.url()).pathname;
+    check(path === '/start', `${name}: 주소가 /start 그대로 (${path})`);
+    check(((await alert.innerText()) ?? '').includes(UI_TEXT.survey.saveFailed), `${name}: alert 문구 보임`);
+    const without = page.locator('a.textlink', { hasText: UI_TEXT.survey.startWithoutSave });
+    check((await without.count()) === 1 && (await without.isVisible()), `${name}: '저장하지 않고 시작해요' 링크 보임`);
+    const body = await page.locator('form.survey').innerText();
+    check(!body.includes(UI_TEXT.survey.saveLater), `${name}: '고른 내용은 저장돼요' 안내는 숨김`);
+    const none = await page.evaluate(() => localStorage.getItem('ait:profile'));
+    check(none === null, `${name}: 브라우저에 쓰지 않음 (ait:profile ${none})`);
+    // 스위치를 켜고 다시 누르면 브라우저에 저장하고 1-1로 이동해요.
+    recovered = true;
+    await Promise.all([page.waitForURL(/\/learn\/1-1\?/, { timeout: WAIT_MS }), link.click()]);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ait:profile') || 'null'));
+    check(!!saved && saved.level === 'beginner0' && saved.ais?.[0]?.ai === 'none', `${name}: 다시 누르면 1-1로 이동하고 ait:profile 저장`);
+  } catch (err) {
+    fail(`${name}: 확인 실패 (${err?.message ?? err})`);
+  } finally {
+    await page.evaluate(() => localStorage.removeItem('ait:profile')).catch(() => {});
     await page.close();
   }
 }
@@ -1118,6 +1169,58 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     fail(`${label2}: 확인 실패 (${err?.message ?? err})`);
   } finally {
     await page2.close();
+  }
+}
+
+// 시트 읽기 실패: 로그인 상태(가짜)인데 profile GET이 500이면 편집 칸 대신 실패 문구와 '다시 불러오기'가 보이고,
+// 스위치를 켠 뒤 다시 불러오면 계정 값(advanced)이 선택된 편집 칸이 나와야 해요. PUT은 한 번도 없어야 해요.
+// 500 응답이 콘솔에 찍히므로 이 페이지의 콘솔은 검사하지 않고, 스크린샷 장수에도 넣지 않아요.
+async function checkSheetLoadFailure(context, base, size) {
+  const label = `${size.name} 내 AI 시트(읽기 실패)`;
+  const page = await context.newPage();
+  let recovered = false; // 요청 횟수가 아니라 변수로 바꿔요
+  let puts = 0;
+  try {
+    await page.route((url) => url.pathname === ME_PATH, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LONG_NAME_ME) }),
+    );
+    await fakeAccountProgress(page);
+    await page.route((url) => url.pathname === '/api/me/profile', (route) => {
+      if (route.request().method() === 'PUT') {
+        puts += 1;
+        return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+      }
+      if (!recovered) return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: '서버 오류' }) });
+      const profile = { level: 'advanced', ais: [{ ai: 'claude', plan: 'pro' }], updatedAt: new Date().toISOString() };
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ profile, progressEpoch: 0, startedAt: null, loginId: LONG_NAME_ME.user.loginId, sessionTicket: FAKE_TICKET }),
+      });
+    });
+    await page.goto(base + '/learn/1-3', { waitUntil: 'networkidle' });
+    await page.locator('section.practice button[data-ai-sheet-entry="practice"]').first().click();
+    const dialog = page.locator('[role="dialog"]#my-ai-sheet');
+    await dialog.waitFor({ state: 'visible', timeout: WAIT_MS });
+    const reload = dialog.locator('button[data-sheet-reload]');
+    await reload.waitFor({ state: 'visible', timeout: WAIT_MS });
+    const text = await dialog.innerText();
+    check(text.includes(UI_TEXT.sheet.loadFailed) && text.includes(UI_TEXT.sheet.reload), `${label}: 실패 문구와 '다시 불러오기' 보임`);
+    check((await dialog.locator('input[name="sheet-level"]').count()) === 0, `${label}: 수준 편집 칸 없음`);
+    check(await dialog.locator('.aisheet-foot button.btn:not(.outline)').isDisabled(), `${label}: 저장 버튼 꺼짐`);
+    await noHorizontalScroll(page, size, label);
+    recovered = true;
+    await reload.click();
+    const advanced = dialog.locator('input[name="sheet-level"][value="advanced"]');
+    await advanced.waitFor({ state: 'attached', timeout: WAIT_MS });
+    check(await advanced.isChecked(), `${label}: 다시 불러오면 계정 값(advanced)이 선택됨`);
+    const inSheet = await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'));
+    check(inSheet, `${label}: 포커스가 시트 안`);
+    check(puts === 0, `${label}: PUT 없음 (${puts}번)`);
+  } catch (err) {
+    fail(`${label}: 확인 실패 (${err?.message ?? err})`);
+  } finally {
+    await page.close();
   }
 }
 
@@ -2235,11 +2338,13 @@ async function main() {
         if (p.v3Layout) await checkLessonV3Toc(page, label);
         if (p.slug === 'start') await checkStartFlow(page, base, label);
         if (p.slug === 'start') await checkStartSavesToBrowser(context, base, label);
+        if (p.slug === 'start') await checkStartSaveFailure(context, base, label);
         if (p.slug === 'start') await checkStartDiagnosis(context, base, size, diagShots);
         check(consoleErrors.length === 0, `${label}: 콘솔 오류 없음${consoleErrors.length ? ` (${consoleErrors.slice(0, 3).join(' | ')})` : ''}`);
       }
       if (on.longName) await checkLongName(context, base, size);
       if (on.sheet) await checkSheetFlow(context, base, size, sheetShots);
+      if (on.sheet) await checkSheetLoadFailure(context, base, size);
       if (on.homeFlows) await checkHomeFlows(browser, base, size, homeShots);
       if (on.updateFlows) await checkUpdateFlows(browser, base, size, updateShots);
       if (on.loginRedirects) await checkLoginRedirects(context, base, size);

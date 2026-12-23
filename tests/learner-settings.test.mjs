@@ -527,7 +527,43 @@ test('시트: 저장값 읽기가 끝나기 전에는 편집 칸을 만들지 �
   assert.match(SHEET, /if \(saving \|\| !draft\) return;/);
   assert.match(SHEET, /disabled=\{draft === null\}/);
   assert.match(SHEET, /\{t\.loading\}/);
-  assert.match(CONTROL, /ready=\{settings\.snapshot\.status === 'ready'\}/);
+  assert.match(CONTROL, /sheetLoadState\(settings\.snapshot\)/);
+  assert.match(CONTROL, /ready=\{loadState === 'ready'\}/);
+  assert.match(CONTROL, /loadFailed=\{loadState === 'failed'\}/);
+  assert.match(CONTROL, /onReload=\{\(\) => void settings\.store\.load\(\)\}/);
+});
+
+test('AiSheet: 설정을 못 읽으면 실패 화면과 다시 불러오기를 draft null 가지 안에만 그려요', () => {
+  const start = SHEET.indexOf('{draft === null ? (');
+  const end = SHEET.indexOf(') : (\n        <>', start); // 편집 칸 가지 시작
+  assert.ok(start > 0 && end > start, 'draft === null 가지를 찾아요');
+  const branch = SHEET.slice(start, end);
+  assert.match(branch, /loadFailed \?/);
+  assert.match(branch, /role="alert"/);
+  assert.match(branch, /\{t\.loadFailed\}/);
+  assert.match(branch, /data-sheet-reload/);
+  assert.match(branch, /type="button"[\s\S]*className="btn outline"/);
+  assert.match(branch, /\{t\.reload\}/);
+  assert.match(branch, /\{t\.loading\}/, '아직 읽는 중이면 불러오는 중 문구');
+  // 가지 밖에는 실패 화면이 없어요
+  const outside = SHEET.replace(branch, '');
+  assert.doesNotMatch(outside, /t\.loadFailed|data-sheet-reload/);
+  // 포커스를 제목으로 먼저 옮긴 뒤 다시 읽어요(버튼이 사라져도 포커스가 시트 안에 남음)
+  const focusAt = branch.indexOf('titleRef.current?.focus()');
+  const reloadAt = branch.indexOf('onReload()');
+  assert.ok(focusAt >= 0 && reloadAt > focusAt, '제목 focus가 onReload보다 먼저');
+  assert.match(SHEET, /disabled=\{draft === null\}/);
+});
+
+test('AiSheet: 편집을 시작한 뒤(draft 있음) 다시 읽기가 실패해도 편집 내용을 지우지 않아요', () => {
+  assert.doesNotMatch(SHEET, /setDraft\(null\)/, 'draft를 비우는 코드 없음');
+  // loadFailed는 props 선언 두 곳과 draft === null 가지의 렌더링에서만 써요(효과·다른 곳에서 안 씀)
+  const start = SHEET.indexOf('{draft === null ? (');
+  const end = SHEET.indexOf(') : (\n        <>', start);
+  const outside = SHEET.slice(0, start) + SHEET.slice(end);
+  const uses = [...outside.matchAll(/(?<![.\w])loadFailed\b/g)].length;
+  assert.equal(uses, 2, 'props 선언(구조 분해·타입)만');
+  assert.doesNotMatch(SHEET.slice(SHEET.indexOf('useEffect('), start).replace(/loadFailed: boolean;|^\s*loadFailed,$/gm, ''), /loadFailed/, '효과에서 loadFailed를 쓰지 않음');
 });
 
 test('내 AI 시트 호스트: 진입점 버튼이 같은 저장소로 열고, body에 그리며, 저장 뒤 주소의 level·ai를 router.replace로 지움', () => {
