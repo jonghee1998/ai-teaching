@@ -51,6 +51,10 @@ export function decideScope({ baseRef, changedFiles, forceFull = false, pages = 
   if (files.some((f) => f.startsWith('scripts/screens/'))) {
     return { mode: 'full', reason: '검사 코드 변경: scripts/screens' };
   }
+  // 화면 검사 건너뛰기 기준(screensSkipPaths)이 든 파일이라 CI가 화면 검사를 돌려요. none이면 증거 사진이 없어 실패하므로 full.
+  if (files.includes('docs/impact-map.json')) {
+    return { mode: 'full', reason: '화면 검사 기준 변경: docs/impact-map.json' };
+  }
 
   const known = knownPaths(pages, extraPages);
   const paths = [];
