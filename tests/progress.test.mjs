@@ -4,6 +4,7 @@
 // - 이어서 하기 대상(안 본 상태 포함)·모듈별 'n/전체'·홈 단추
 // - 진도 저장소: 일시 실패는 'unknown'(로그아웃 단정 안 함), 읽기 실패는 다시 시도 가능, 나중에 로그인 확인되면 계정으로,
 //   브라우저 저장 실패는 'failed', 세션 세대가 바뀌면 앞 사용자 응답 버림
+// - 제한 시간·모름: 응답 없음·끝나지 않는 본문·본문 모양 틀림은 실패(로그인 전·저장됨으로 치지 않음)
 // - 내 정보 진도 칸: 가짜 /api/me/progress(1-1·1-2 seen, 1-1 done) → 1모듈 '2/4'
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +28,7 @@ import {
   quizScore,
   syncQuizAttempt,
 } from '../lib/learning-progress.ts';
-import { STORAGE_KEYS } from '../lib/learner-store.ts';
+import { STORAGE_KEYS, createServerStore } from '../lib/learner-store.ts';
 import { createProgressStore, meProgressState } from '../lib/progress-store.ts';
 import { MeProgressView } from '../components/MeProgressView.ts';
 
@@ -79,14 +80,15 @@ const throwingStorage = {
 const TICKET_A = 'a'.repeat(64);
 const TICKET_B = 'b'.repeat(64);
 const jsonRes = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-/** route(method, url, body) → [status, body] | 'network'(연결 실패) | Promise. 호출 기록을 남겨요. */
+/** route(method, url, body, init) → [status, body] | Response | 'network'(연결 실패) | Promise. 호출 기록을 남겨요. */
 function fakeFetch(route) {
   const calls = [];
   const fn = async (url, init) => {
     const body = init.body ? JSON.parse(init.body) : undefined;
-    calls.push({ url, method: init.method, body });
-    const out = await route(init.method, url, body);
+    calls.push({ url, method: init.method, body, signal: init.signal });
+    const out = await route(init.method, url, body, init);
     if (out === 'network') throw new TypeError('Failed to fetch');
+    if (out instanceof Response) return out;
     return jsonRes(out[0], out[1]);
   };
   fn.calls = calls;
@@ -426,6 +428,15 @@ test('(d) 브라우저 저장 실패는 failed(다 봤어요를 다시 누를 �
 });
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
+/** 조건이 참이 될 때까지 기다려요(제한 시간 감싸기가 본문을 다 읽고 돌려주므로 고정된 tick 수로는 모자랄 수 있어요). */
+async function waitUntil(cond, label, ms = 2000) {
+  const end = Date.now() + ms;
+  while (!cond()) {
+    assert.ok(Date.now() < end, `기다리던 일이 일어나지 않음: ${label}`);
+    await tick();
+  }
+}
+const progressGets = (f) => f.calls.filter((c) => c.method === 'GET' && c.url === '/api/me/progress').length;
 
 /** A로 로그인해 진도를 읽은 저장소. 이후 A의 진도 GET은 slow가 풀릴 때까지 멈춰요. who()로 지금 쿠키 주인을 바꿔요. */
 async function storeLoggedInAsA() {
@@ -464,11 +475,10 @@ async function storeLoggedInAsA() {
 }
 
 test('세션 세대: 다른 계정으로 바뀌면 앞 계정에 대한 진행 중 진도 응답은 반영하지 않음', async () => {
-  const { store, slow, setWho } = await storeLoggedInAsA();
+  const { store, slow, f, setWho } = await storeLoggedInAsA();
   const genA = store.getSnapshot().generation;
   const refreshA = store.load(); // 화면 이동: A로 다시 읽는 중(진도 GET이 멈춤)
-  await tick();
-  await tick();
+  await waitUntil(() => progressGets(f) === 2, '두 번째 진도 GET');
   setWho('B'); // 다른 탭에서 B로 로그인
   // A 세션으로 보낸 쓰기 → 409 account_mismatch → 대기 쓰기 버림·세대 올림·다시 읽기(B)
   assert.equal(await store.markSeen('1-2', UUID(5)), 'dropped');
@@ -485,10 +495,9 @@ test('세션 세대: 다른 계정으로 바뀌면 앞 계정에 대한 진행 �
 });
 
 test('세션 세대: 로그아웃(401)이 확인되면 앞 계정의 진행 중 응답을 버리고 이 브라우저 진도만', async () => {
-  const { store, slow, setWho } = await storeLoggedInAsA();
+  const { store, slow, f, setWho } = await storeLoggedInAsA();
   const refreshA = store.load();
-  await tick();
-  await tick();
+  await waitUntil(() => progressGets(f) === 2, '두 번째 진도 GET');
   setWho('out');
   assert.equal(await store.markDone('1-3'), 'dropped', '401이면 버림');
   const out = await store.load();
@@ -516,8 +525,7 @@ test('세션 세대: 같은 사용자 안에서는 나중 쓰기가 이김(늦�
   const store = createProgressStore({ storage: memStorage(), fetch: f });
   await store.load();
   const refresh = store.load();
-  await tick();
-  await tick();
+  await waitUntil(() => progressGets(f) === 2, '두 번째 진도 GET');
   assert.equal(await store.markDone('1-1'), 'saved');
   slow.resolve();
   await refresh;
@@ -541,4 +549,320 @@ test('저장소: 409 epoch_mismatch면 버리고(dropped) 다시 읽어 새 epoc
   assert.deepEqual(store.getSnapshot().progress, {}, '초기화된 진도로 바뀜(합치지 않음)');
   assert.equal(await store.markSeen('1-2', UUID(9)), 'saved');
   assert.equal(f.calls.filter((c) => c.method === 'POST').at(-1).body.epoch, 1);
+});
+
+// ---------- 제한 시간·모름 ----------
+const within = (p, ms = 1000) => {
+  let timer;
+  const late = new Promise((_, rej) => (timer = setTimeout(() => rej(new Error('끝나지 않음')), ms)));
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+};
+/** 응답이 오지 않는 요청(중단 신호를 받으면 실제 fetch처럼 거부) */
+const noResponse = (init) =>
+  new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('abort'))));
+/** 헤더(200)는 오고 본문이 끝나지 않는 응답(중단 신호를 받으면 본문 스트림 오류) */
+const stuckBody = (init) =>
+  new Response(
+    new ReadableStream({
+      start(c) {
+        init.signal?.addEventListener('abort', () => c.error(new Error('abort')));
+      },
+    }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
+const STUCK = [['응답이 안 옴', noResponse], ['본문이 끝나지 않음', stuckBody]];
+const QUIZ_RESULT = { clientId: UUID(20), lessonId: '1-2', level: 'beginner', correct: 2, total: 3, at: T(3) };
+/** 로그인 상태에서 부르는 세 가지 쓰기 */
+const WRITES = [
+  ['markDone', (s) => s.markDone('1-2')],
+  ['markSeen', (s) => s.markSeen('1-2', UUID(21))],
+  ['addQuiz', (s) => s.addQuiz(QUIZ_RESULT)],
+];
+/** 실제 API(app/api/me/progress·quiz)와 같은 모양의 쓰기 응답 */
+const writeOk = (url, body) =>
+  url === '/api/me/quiz'
+    ? [200, { ok: true, added: true, clientId: body.clientId }]
+    : body.seen
+      ? [200, { lessonId: body.lessonId, previousSeenAt: T(2), progress: { seenAt: T(6), doneAt: null }, startedAt: T(1) }]
+      : [200, { lessonId: body.lessonId, progress: { seenAt: T(2), doneAt: T(6) } }];
+/** 로그인 상태의 정상 서버. override가 값을 돌려주면 그 값을 먼저 써요. */
+const accountServer = (override = () => undefined) =>
+  fakeFetch((m, url, body, init) => {
+    const out = override(m, url, body, init);
+    if (out !== undefined) return out;
+    if (url === '/api/auth/me') return meIn();
+    if (url === '/api/me/profile') return profileOf('tester1', TICKET_A);
+    if (url === '/api/me/progress' && m === 'GET') return progressOf(SEEN_TWO);
+    if (m === 'POST') return writeOk(url, body);
+    return [404, {}];
+  });
+const posts = (f) => f.calls.filter((c) => c.method === 'POST');
+const assertBrowserEmpty = (storage, label) => {
+  for (const k of [STORAGE_KEYS.progress, STORAGE_KEYS.quiz]) assert.equal(storage.getItem(k), null, `${label}: 브라우저 ${k}에 쓰지 않음`);
+};
+
+test('제한 시간: 읽기 요청이 멈춰도 load()가 끝나고 다음 load()는 새 요청', async () => {
+  for (const [target, auth] of [['/api/auth/me', 'unknown'], ['/api/me/profile', 'unknown'], ['/api/me/progress', 'in']]) {
+    for (const [how, stuck] of STUCK) {
+      const label = `${target} ${how}`;
+      let broken = true;
+      const f = accountServer((m, url, body, init) => (broken && url === target ? stuck(init) : undefined));
+      const storage = memStorage({ [STORAGE_KEYS.progress]: { '1-4': { seenAt: T(1), doneAt: null } } });
+      const store = createProgressStore({ storage, fetch: f, timeoutMs: 20 });
+      const s = await within(store.load());
+      assert.equal(s.status, 'error', label);
+      assert.equal(s.auth, auth, label);
+      assert.deepEqual(s.progress, {}, `${label}: 브라우저 진도를 보여 주지 않음`);
+      assert.equal(f.calls.at(-1).url, target);
+      assert.equal(f.calls.at(-1).signal.aborted, true, `${label}: 멈춘 요청을 중단`);
+      broken = false;
+      const before = f.calls.length;
+      const again = await within(store.load());
+      assert.ok(f.calls.length > before, `${label}: 다음 load는 새 요청`);
+      assert.equal(again.status, 'ready', label);
+      assert.equal(again.auth, 'in', label);
+      assert.deepEqual(again.progress, SEEN_TWO, label);
+    }
+  }
+});
+
+test('제한 시간(되풀이): ready 뒤 로그인 확인이 멈추면 앞 진도를 남기지 않음', async () => {
+  let broken = false;
+  const f = accountServer((m, url, body, init) => (broken && url === '/api/auth/me' ? noResponse(init) : undefined));
+  const storage = memStorage({ [STORAGE_KEYS.progress]: { '1-4': { seenAt: T(1), doneAt: null } } });
+  const store = createProgressStore({ storage, fetch: f, timeoutMs: 20 });
+  assert.equal((await store.load()).status, 'ready');
+  broken = true;
+  const s = await within(store.load());
+  assert.equal(s.status, 'error');
+  assert.equal(s.auth, 'unknown');
+  assert.deepEqual(s.progress, {}, '앞 계정 진도도 브라우저 진도도 보여 주지 않음');
+});
+
+test('제한 시간: 쓰기 POST가 멈추면 failed, 브라우저·화면 값 그대로', async () => {
+  for (const [name, write] of WRITES) {
+    for (const [how, stuck] of STUCK) {
+      const label = `${name} ${how}`;
+      const f = accountServer((m, url, body, init) => (m === 'POST' ? stuck(init) : undefined));
+      const storage = memStorage();
+      const store = createProgressStore({ storage, fetch: f, timeoutMs: 20 });
+      await store.load();
+      const before = store.getSnapshot().progress;
+      assert.deepEqual(before, SEEN_TWO);
+      assert.equal(await within(write(store)), 'failed', label);
+      assert.equal(posts(f).length, 1, label);
+      assert.equal(posts(f)[0].signal.aborted, true, `${label}: 멈춘 요청을 중단`);
+      assertBrowserEmpty(storage, label);
+      assert.deepEqual(store.getSnapshot().progress, before, label);
+    }
+  }
+});
+
+test('제한 시간(순서): 멈춘 쓰기 뒤에 줄 선 쓰기는 이어서 보내짐', async () => {
+  let firstAborted = null;
+  const f = accountServer((m, url, body, init) => {
+    if (m !== 'POST') return undefined;
+    if (body.seen) return noResponse(init);
+    firstAborted = posts(f)[0].signal.aborted; // 두 번째 쓰기가 나가는 순간 첫 쓰기의 상태
+    return undefined;
+  });
+  const store = createProgressStore({ storage: memStorage(), fetch: f, timeoutMs: 100 });
+  await store.load();
+  const first = store.markSeen('1-2', UUID(22));
+  await waitUntil(() => posts(f).length === 1, '첫 쓰기 POST');
+  const second = store.markDone('1-2');
+  assert.equal(posts(f)[0].signal.aborted, false, '첫 쓰기가 멈춘 동안 줄 섬');
+  assert.equal(await within(first), 'failed');
+  assert.equal(await within(second), 'saved');
+  assert.deepEqual(posts(f).map((c) => (c.body.seen ? 'seen' : 'done')), ['seen', 'done']);
+  assert.equal(firstAborted, true, '첫 쓰기가 끝난 뒤에 보내짐');
+  assert.equal(store.getSnapshot().progress['1-2'].doneAt, T(6));
+});
+
+test('제한 시간(순서): 시간 초과 뒤 늦게 온 200은 화면 값에 반영하지 않음', async () => {
+  const late = deferred();
+  // 중단 신호를 무시하고 나중에 200을 돌려주는 서버
+  const f = accountServer((m, url, body) => (m === 'POST' ? late.promise.then(() => writeOk(url, body)) : undefined));
+  const store = createProgressStore({ storage: memStorage(), fetch: f, timeoutMs: 20 });
+  await store.load();
+  const before = store.getSnapshot();
+  assert.deepEqual(await within(store.markSeenVisit('1-2', UUID(23))), { result: 'failed', visit: null });
+  late.resolve();
+  for (let i = 0; i < 5; i++) await tick();
+  assert.equal(store.getSnapshot(), before, '늦은 응답으로 바뀌지 않음');
+});
+
+test('제한 시간(되풀이): 멈췄던 퀴즈를 다시 보내면 같은 clientId로 saved', async () => {
+  const f = accountServer((m, url, body, init) => {
+    if (url !== '/api/me/quiz') return undefined;
+    // 첫 요청은 서버에 저장됐지만 응답이 유실 → 두 번째는 added:false
+    return posts(f).length === 1 ? noResponse(init) : [200, { ok: true, added: false, clientId: body.clientId }];
+  });
+  const store = createProgressStore({ storage: memStorage(), fetch: f, timeoutMs: 20 });
+  await store.load();
+  assert.equal(await within(store.addQuiz(QUIZ_RESULT)), 'failed');
+  assert.equal(await within(store.addQuiz(QUIZ_RESULT)), 'saved');
+  assert.deepEqual(posts(f).map((c) => c.body.clientId), [QUIZ_RESULT.clientId, QUIZ_RESULT.clientId]);
+});
+
+test('제한 시간: 로그인 여부를 모르면 markDone은 failed, 어디에도 쓰지 않음', async () => {
+  for (const [how, stuck] of STUCK) {
+    const f = accountServer((m, url, body, init) => (url === '/api/auth/me' ? stuck(init) : undefined));
+    const storage = memStorage();
+    const store = createProgressStore({ storage, fetch: f, timeoutMs: 20 });
+    assert.equal(await within(store.markDone('1-1'), 2000), 'failed', how);
+    assert.equal(posts(f).length, 0, how);
+    assertBrowserEmpty(storage, how);
+    assert.deepEqual(store.getSnapshot().progress, {}, how);
+  }
+});
+
+test('제한 시간: timeoutMs를 안 넘겨도 모든 요청에 AbortSignal이 붙음', async () => {
+  const f = accountServer();
+  const store = createProgressStore({ storage: memStorage(), fetch: f });
+  assert.equal((await store.load()).status, 'ready');
+  for (const [name, write] of WRITES) assert.equal(await write(store), 'saved', name);
+  assert.deepEqual(f.calls.map((c) => `${c.method} ${c.url}`), [
+    'GET /api/auth/me',
+    'GET /api/me/profile',
+    'GET /api/me/progress',
+    'POST /api/me/progress',
+    'POST /api/me/progress',
+    'POST /api/me/quiz',
+  ]);
+  for (const c of f.calls) assert.ok(c.signal instanceof AbortSignal, `${c.method} ${c.url}`);
+});
+
+test('제한 시간: 직접 넘긴 server의 fetch는 감싸지 않음', async () => {
+  const own = accountServer();
+  const f = accountServer();
+  const store = createProgressStore({ storage: memStorage(), fetch: f, server: createServerStore({ fetch: own }) });
+  await store.load();
+  assert.equal(await store.markDone('1-2'), 'saved');
+  assert.deepEqual(own.calls.map((c) => [`${c.method} ${c.url}`, c.signal]), [
+    ['GET /api/me/profile', undefined],
+    ['POST /api/me/progress', undefined],
+  ]);
+  assert.deepEqual(f.calls.map((c) => c.url), ['/api/auth/me', '/api/me/progress']);
+  for (const c of f.calls) assert.ok(c.signal instanceof AbortSignal, c.url);
+});
+
+test('모름: /api/auth/me 본문 모양이 틀리면 로그인 전으로 치지 않고 아무 데도 쓰지 않음', async () => {
+  const bad = [
+    ['{}', () => [200, {}]],
+    ["{user:'x'}", () => [200, { user: 'x' }]],
+    ['{user:1}', () => [200, { user: 1 }]],
+    ['{user:[]}', () => [200, { user: [] }]],
+    ['배열', () => [200, [{ user: null }]]],
+    ['null', () => [200, null]],
+    ['JSON 아님', () => new Response('<html></html>', { status: 200 })],
+    ['500 {user:null}', () => [500, { user: null }]],
+  ];
+  for (const [name, me] of bad) {
+    const f = accountServer((m, url) => (url === '/api/auth/me' ? me() : undefined));
+    const prior = { '1-4': { seenAt: T(1), doneAt: null } };
+    const storage = memStorage({ [STORAGE_KEYS.progress]: prior });
+    const store = createProgressStore({ storage, fetch: f });
+    const s = await store.load();
+    assert.equal(s.auth, 'unknown', name);
+    assert.equal(s.status, 'error', name);
+    assert.deepEqual(s.progress, {}, `${name}: 브라우저 진도를 보여 주지 않음`);
+    assert.equal(await store.markDone('1-1'), 'failed', name);
+    assert.deepEqual(storage.get(STORAGE_KEYS.progress), prior, `${name}: 브라우저에 쓰지 않음`);
+    assert.ok(f.calls.every((c) => c.url === '/api/auth/me'), `${name}: profile GET·POST 없음`);
+  }
+  // user:null만 로그인 전
+  const storage = memStorage();
+  const store = createProgressStore({ storage, fetch: accountServer((m, url) => (url === '/api/auth/me' ? meOut : undefined)), now: () => T(3) });
+  assert.equal((await store.load()).auth, 'out');
+  assert.equal(await store.markDone('1-1'), 'saved');
+  assert.deepEqual(storage.get(STORAGE_KEYS.progress), { '1-1': { seenAt: null, doneAt: T(3) } });
+});
+
+test('모름: GET /api/me/progress 200 본문 모양이 틀리면 error', async () => {
+  const bad = [
+    ['progress 없음', { progressEpoch: 0 }],
+    ['progress 배열', { progress: [], progressEpoch: 0 }],
+    ['progressEpoch 없음', { progress: SEEN_TWO }],
+    ["progressEpoch '1'", { progress: SEEN_TWO, progressEpoch: '1' }],
+    ['progressEpoch -1', { progress: SEEN_TWO, progressEpoch: -1 }],
+    ['progressEpoch 1.5', { progress: SEEN_TWO, progressEpoch: 1.5 }],
+  ];
+  const loadWith = (body) =>
+    createProgressStore({
+      storage: memStorage(),
+      fetch: accountServer((m, url) => (m === 'GET' && url === '/api/me/progress' ? [200, body] : undefined)),
+    }).load();
+  for (const [name, body] of bad) {
+    const s = await loadWith(body);
+    assert.equal(s.status, 'error', name);
+    assert.equal(s.auth, 'in', name);
+    assert.deepEqual(s.progress, {}, name);
+  }
+  // 경계: 0은 맞는 epoch, 이상한 진도 항목 하나는 그 항목만 거름
+  const ok = await loadWith({ progress: { ...SEEN_TWO, '1-3': 'x' }, progressEpoch: 0 });
+  assert.equal(ok.status, 'ready');
+  assert.deepEqual(ok.progress, SEEN_TWO);
+});
+
+/** 정해 둔 본문으로 200을 돌려주는 계정에서 쓰기 하나를 불러요. */
+async function writeWithBody(body, write) {
+  const f = accountServer((m) => (m === 'POST' ? [200, body] : undefined));
+  const storage = memStorage();
+  const store = createProgressStore({ storage, fetch: f });
+  await store.load();
+  const result = await write(store);
+  assert.equal(posts(f).length, 1);
+  assertBrowserEmpty(storage, '로그인 상태');
+  return { result, progress: store.getSnapshot().progress };
+}
+
+test('쓰기 200 본문 확인: seen·done 모양이 틀리면 failed이고 화면 값 그대로', async () => {
+  for (const [key, other, write] of [
+    ['seenAt', 'doneAt', (s) => s.markSeenVisit('1-2', UUID(24))],
+    ['doneAt', 'seenAt', (s) => s.markDone('1-2')],
+  ]) {
+    const entry = (at) => ({ [key]: at, [other]: T(6) });
+    for (const [name, body] of [
+      ['{}', {}],
+      ['다른 lessonId', { lessonId: '1-3', progress: entry(T(6)) }],
+      ['lessonId 없음', { progress: entry(T(6)) }],
+      ['progress 없음', { lessonId: '1-2' }],
+      ['progress 배열', { lessonId: '1-2', progress: [] }],
+      ['시각 null', { lessonId: '1-2', progress: entry(null) }],
+      ['시각이 아닌 문자열', { lessonId: '1-2', progress: entry('시각 아님') }],
+      ['빈 글자', { lessonId: '1-2', progress: entry('') }],
+      ['공백만', { lessonId: '1-2', progress: entry(' ') }],
+      ['시각이 숫자', { lessonId: '1-2', progress: entry(1) }],
+    ]) {
+      const { result, progress } = await writeWithBody(body, write);
+      const want = key === 'seenAt' ? { result: 'failed', visit: null } : 'failed';
+      assert.deepEqual(result, want, `${key} ${name}`);
+      assert.deepEqual(progress, SEEN_TWO, `${key} ${name}: 화면 값 그대로`);
+    }
+  }
+});
+
+test('쓰기 200 본문 확인: 실제 API 모양이면 saved(상대 시각이 null이어도)', async () => {
+  const seen = await writeWithBody({ lessonId: '1-3', progress: { seenAt: T(6), doneAt: null } }, (s) => s.markSeenVisit('1-3', UUID(25)));
+  assert.deepEqual(seen.result, { result: 'saved', visit: { previousSeenAt: null, doneBefore: false } }, 'previousSeenAt이 없으면 null');
+  assert.deepEqual(seen.progress['1-3'], { seenAt: T(6), doneAt: null });
+  const done = await writeWithBody({ lessonId: '1-3', progress: { seenAt: null, doneAt: T(6) } }, (s) => s.markDone('1-3'));
+  assert.equal(done.result, 'saved');
+  assert.deepEqual(done.progress['1-3'], { seenAt: null, doneAt: T(6) });
+});
+
+test('쓰기 200 본문 확인: 퀴즈는 ok가 true일 때만 saved(added는 안 봄)', async () => {
+  const { clientId } = QUIZ_RESULT;
+  for (const [body, want] of [
+    [{}, 'failed'],
+    [{ ok: false }, 'failed'],
+    [{ ok: 'true' }, 'failed'],
+    [{ ok: true, added: true, clientId }, 'saved'],
+    [{ ok: true, added: false, clientId }, 'saved'],
+  ]) {
+    const { result, progress } = await writeWithBody(body, (s) => s.addQuiz(QUIZ_RESULT));
+    assert.equal(result, want, JSON.stringify(body));
+    assert.deepEqual(progress, SEEN_TWO, JSON.stringify(body));
+  }
 });
