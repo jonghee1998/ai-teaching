@@ -23,6 +23,7 @@ import { summarizeProgress } from '../../lib/admin-progress-calc.ts';
 import { DEFAULT_FEEDBACK_FILTER } from '../../lib/admin-feedback-calc.ts';
 import { SIZES, boxInside } from './checks.mjs';
 import { ADMIN_PATHS, lockedOk } from './admin-routes.mjs';
+import { partFor } from './scope.mjs';
 
 const ROOT = process.cwd();
 const OUT = resolve(ROOT, process.env.SCREENS_DIR || '.screens');
@@ -152,6 +153,11 @@ const freePort = () =>
   });
 
 async function main() {
+  // 몫(SCREENS_PART): 관리 화면은 lessons 몫에서 봐요. 모르는 값은 던져요.
+  if (partFor(process.env) === 'pages') {
+    console.log('[screens] 관리 화면은 lessons 몫에서 봄');
+    return;
+  }
   mkdirSync(OUT, { recursive: true });
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
