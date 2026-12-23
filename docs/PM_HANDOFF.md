@@ -40,6 +40,7 @@ _마지막 갱신: 2026-12-04 (#58 Step 6: 내용 변경 표시)_
 
 ## 결정한 것
 - 2026-12-11: 허브 엔진 `@engine-stable` 전환 — 옛 복사본 `scripts/orch/` 삭제, 호출 파일 13개(허브 `sync-engine`), CI의 doc-sync·pii-scan·screens-needed는 허브 엔진 액션. `impact-map.json`에 `uiPaths`(화면 파일, impeccable 필수)·`screensSkipPaths`(화면 무관 경로) 추가, 옛 '엔진 버전' 규칙 삭제. 동시 실행은 엔진 기본 2(변수 없음, 2.23.3). 토큰은 사용자가 모든 저장소·만료 없음 토큰 하나로 통일(BOT_PAT).
+- 2026-12-23: 화면과 무관한 명령줄 스크립트 네 개(`scripts/admin-account.mjs`·`content-check.mjs`·`content-check-issue.mjs`·`lesson-v3-warnings.mjs`)는 화면 검사 대상에서 뺌 — `scripts/screens/scope.mjs`의 `IGNORED_CLI_SCRIPTS`와 `docs/impact-map.json` `screensSkipPaths` 두 곳에 같이 넣음(테스트가 같은지 확인). 새 명령줄 스크립트도 두 곳에 같이 넣고, 화면 검사 코드·앱이 가져다 쓰는 스크립트는 넣지 않음.
 - 2026-12-11: 엔진 2.23.7 호출 파일 맞춤 — `orchestrator.yml`이 Claude·Codex 비밀값을 엔진에 넘기고 엔진은 그 값을 쓰지 않고 **있음/없음만** 확인(`check_secrets: true`). 순찰(G5)이 빠진 비밀값·라벨·필수 검사·등록을 `[설정] 빠진 설정 점검` Issue 하나로 알림(허브 #496).
 - PM PR 자동 반영(2026-12-05, 엔진 2.11.0): PM이 올린 PR에는 라벨 `orch:pm`을 붙인다. CI 통과 + 그 커밋의 Codex 검수 지적 없음이면 엔진 `pm-merge`가 squash 반영한다. 운영 DB 마이그레이션·주문·매매 실행 코드가 든 PR은 건너뛰고 사람 반영 댓글을 남긴다.
 - 2026-12-04: 공개 저장소. 나중에 일반 공개할 수 있게 설계.
