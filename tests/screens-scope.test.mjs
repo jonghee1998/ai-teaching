@@ -154,6 +154,18 @@ test("명령줄 스크립트 네 개와 app/start/page.tsx 함께: scoped ['/sta
   }
 });
 
+test('docs/impact-map.json이 바뀌면 full, 다른 문서만이면 none', () => {
+  const MAP = 'docs/impact-map.json';
+  const want = { mode: 'full', reason: '화면 검사 기준 변경: docs/impact-map.json' };
+  for (const files of [[MAP], [MAP, 'docs/x.md'], [MAP, 'app/login/page.tsx']]) {
+    const got = decideScope({ baseRef: RUN, changedFiles: files });
+    assert.equal(got.mode, want.mode, JSON.stringify(files));
+    assert.equal(got.reason, want.reason);
+  }
+  assert.equal(decideScope({ baseRef: RUN, changedFiles: ['docs/x.md'] }).mode, 'none');
+  assert.equal(decideScope({ baseRef: RUN, changedFiles: ['docs/impact-map.json.bak'] }).mode, 'none');
+});
+
 test('명령줄 스크립트 경계: base가 main이면 full', () => {
   assert.equal(decideScope({ baseRef: 'main', changedFiles: CLI }).mode, 'full');
 });
