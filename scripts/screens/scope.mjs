@@ -18,9 +18,20 @@ function knownPaths(pages, extraPages) {
   return [...pages.map((p) => p.path), ...extraPages];
 }
 
-/** 화면과 상관없는 파일: docs/**, tests/**, 모든 *.md */
+/**
+ * 화면과 무관한 명령줄 스크립트(package.json 명령·CI 내용 검사에서만 쓰고 앱·빌드·화면 검사가 가져다 쓰지 않음).
+ * 전체 경로가 정확히 같을 때만 무시해요. docs/impact-map.json screensSkipPaths의 scripts/ 항목과 같아야 해요(테스트가 확인).
+ */
+export const IGNORED_CLI_SCRIPTS = [
+  'scripts/admin-account.mjs',
+  'scripts/content-check.mjs',
+  'scripts/content-check-issue.mjs',
+  'scripts/lesson-v3-warnings.mjs',
+];
+
+/** 화면과 상관없는 파일: docs/**, tests/**, 모든 *.md, IGNORED_CLI_SCRIPTS */
 function isIgnored(file) {
-  return file.startsWith('docs/') || file.startsWith('tests/') || file.endsWith('.md');
+  return file.startsWith('docs/') || file.startsWith('tests/') || file.endsWith('.md') || IGNORED_CLI_SCRIPTS.includes(file);
 }
 
 /**
