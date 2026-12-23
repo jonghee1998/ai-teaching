@@ -159,17 +159,21 @@ export function precheckFeedback(s: Pick<FeedbackFormState, 'kind' | 'body'>): s
 
 export type PostFn = (url: string, payload: Record<string, unknown>) => Promise<{ status: number; body: Record<string, unknown> | null }>;
 
-export type SendOutcome = { ok: true } | { ok: false; reason: 'network' | 'invalid' | 'limited' | 'failed'; error: string };
+export type SendOutcome = { ok: true } | { ok: false; reason: 'network' | 'invalid' | 'limited' | 'failed' | 'unknown'; error: string };
 
-/** 응답 상태 → 결과. 400이면 서버가 준 해요체 문구(없으면 기본 문구). */
+/**
+ * 응답 상태 → 결과. 200·201이고 본문이 { ok: true }일 때만 성공이에요. 400이면 서버가 준 해요체 문구(없으면 기본 문구).
+ * 도착 여부를 모르는 응답(본문 없음·모양 틀림, 204, 3xx, 5xx, 0)은 성공도 실패도 단정하지 않고 'unknown'이에요.
+ */
 export function sendOutcome(status: number, body: Record<string, unknown> | null): SendOutcome {
-  if (status === 201 || status === 200) return { ok: true };
+  if ((status === 201 || status === 200) && body?.ok === true) return { ok: true };
   if (status === 400) {
     const msg = body && typeof body.error === 'string' && body.error ? body.error : t.errInvalid;
     return { ok: false, reason: 'invalid', error: msg };
   }
   if (status === 429) return { ok: false, reason: 'limited', error: t.errLimited };
-  return { ok: false, reason: 'failed', error: t.errFailed };
+  if (status >= 400 && status <= 499) return { ok: false, reason: 'failed', error: t.errFailed };
+  return { ok: false, reason: 'unknown', error: t.errUnknown };
 }
 
 export const FEEDBACK_URL = '/api/feedback';
@@ -178,7 +182,9 @@ export async function sendFeedback(post: PostFn, payload: FeedbackPayload): Prom
   try {
     const r = await post(FEEDBACK_URL, payload as unknown as Record<string, unknown>);
     return sendOutcome(r.status, r.body);
-  } catch {
+  } catch (e) {
+    // 제한 시간 초과는 도착 여부를 모르는 경우예요. 그 밖의 연결 실패는 보내지 못한 것으로 봐요.
+    if (e instanceof Error && e.message === 'timeout') return { ok: false, reason: 'unknown', error: t.errUnknown };
     return { ok: false, reason: 'network', error: t.errNetwork };
   }
 }
