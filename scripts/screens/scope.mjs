@@ -227,6 +227,68 @@ export function selectChecks(scope, { pages = PAGES, extraPages = A11Y_EXTRA_PAG
   return { mode, pages: picked, a11yPaths, lessons, bundles };
 }
 
+// ── 몫(SCREENS_PART): 화면 검사를 둘로 나눠 돌리기 ──
+
+/**
+ * 묶음마다 어느 몫에서 도는지. 새 묶음(BUNDLE_KEYS)을 만들면 여기에도 적어요(테스트가 확인).
+ * 'lessons': 레슨 순회·오류 화면 fixture·본문 의견 버튼·저장 준비 중(두 번째 서버를 inlineFeedback과 같이 써서 한 몫), 나머지는 'pages'.
+ */
+export const BUNDLE_PART = {
+  lessonHtml: 'pages',
+  allLessons: 'lessons',
+  firstLoad: 'pages',
+  sheet: 'pages',
+  homeFlows: 'pages',
+  updateFlows: 'pages',
+  loginRedirects: 'pages',
+  entryGate: 'pages',
+  feedback: 'pages',
+  headerStates: 'pages',
+  longName: 'pages',
+  inlineFeedback: 'lessons',
+  saveUnavailable: 'lessons',
+  errorFixture: 'lessons',
+  diagramDetail: 'pages',
+};
+
+/** 환경변수 SCREENS_PART → null(전부) | 'pages' | 'lessons'. 모르는 값은 던져요(sizesFor와 같은 방식). */
+export function partFor(env) {
+  const raw = String(env?.SCREENS_PART ?? '').trim();
+  if (raw === '') return null;
+  if (raw === 'pages' || raw === 'lessons') return raw;
+  throw new Error(`SCREENS_PART에 모르는 몫: ${raw} (쓸 수 있는 것: pages, lessons)`);
+}
+
+/**
+ * 고른 검사(selectChecks 결과)에 몫을 한 번 더 적용해요. 순수 함수.
+ * part가 null이면 그대로. 아니면 다른 몫의 묶음을 끄고, 'lessons' 몫에서는 pages·a11yPaths를 비워요.
+ * 표에 없는 묶음은 'pages' 몫에서 켜요(빠지지 않게). lessons 목록·mode는 그대로, part를 결과에 남겨요.
+ */
+export function applyPart(selection, part) {
+  if (part === null || part === undefined) return selection;
+  const bundles = Object.fromEntries(
+    Object.entries(selection.bundles).map(([k, v]) => [k, Boolean(v) && (BUNDLE_PART[k] ?? 'pages') === part]),
+  );
+  const onlyPages = part === 'pages';
+  return {
+    ...selection,
+    pages: onlyPages ? selection.pages : [],
+    a11yPaths: onlyPages ? selection.a11yPaths : [],
+    bundles,
+    part,
+  };
+}
+
+/** 켜진 묶음도 pages도 a11yPaths도 없으면 true(서버 없이 끝낼 몫) */
+export function isPartEmpty(selection) {
+  return !Object.values(selection.bundles).some(Boolean) && selection.pages.length === 0 && selection.a11yPaths.length === 0;
+}
+
+/** 사파리 사진은 몫이 없거나 'pages'일 때만 찍어요 */
+export function shootsSafari(part) {
+  return part === null || part === undefined || part === 'pages';
+}
+
 /**
  * 고른 검사로 나와야 할 스크린샷 장수. 꺼진 묶음은 0장, PAGES는 SIZES.length × 고른 PAGES 수.
  * full이면 예전 고정값(SIZES.length * PAGES.length 등)과 같아요. 순수 함수.

@@ -87,7 +87,7 @@ import {
   headingProblems,
   kb,
 } from './a11y.mjs';
-import { expectedShotCounts, resolveScope, scopeLine, selectChecks } from './scope.mjs';
+import { applyPart, expectedShotCounts, isPartEmpty, partFor, resolveScope, scopeLine, selectChecks, shootsSafari } from './scope.mjs';
 import { gzipSync } from 'node:zlib';
 import { shootPage } from './same-page.mjs';
 import { STATUS_TEXT } from '../../lib/status-text.ts';
@@ -2233,12 +2233,19 @@ async function main() {
   // 범위 먼저(서버를 띄우기 전): 스텝 PR은 바뀐 화면만, main으로 가는 PR·SCREENS_FULL=1·scripts/screens 변경은 전체.
   const scope = resolveScope();
   console.log(scopeLine(scope));
+  // 몫(SCREENS_PART): 범위가 none이어도 모르는 값은 던져요. --quality는 몫과 상관없이 지금처럼 돌아요.
+  const part = QUALITY_ONLY ? null : partFor(process.env);
+  if (part) console.log(`[screens] 몫: ${part}`);
   if (scope.mode === 'none') {
     console.log('[screens] 찍을 화면 없음');
     return;
   }
-  SELECTION = selectChecks(scope);
+  SELECTION = applyPart(selectChecks(scope), part);
   const on = SELECTION.bundles;
+  if (isPartEmpty(SELECTION)) {
+    console.log('[screens] 이 몫에 볼 화면 없음');
+    return;
+  }
   if (scope.mode === 'scoped') {
     const offs = Object.keys(on).filter((k) => !on[k]);
     console.log(`[screens] 고른 화면 ${SELECTION.pages.map((p) => p.slug).join(', ') || '없음'} · 접근성 ${SELECTION.a11yPaths.length}곳 · 꺼진 묶음 ${offs.join(', ') || '없음'}`);
@@ -2280,13 +2287,15 @@ async function main() {
         console.log(`\n${size.name} 첫 화면 요청 수`);
         await checkFirstLoad(browser, base, size);
       }
-      const a11yContext = await newPassContext(browser, {
-        viewport: { width: size.width, height: size.height },
-        isMobile: size.name === 'mobile',
-        hasTouch: size.name === 'mobile',
-      });
-      await checkA11y(a11yContext, base, size);
-      await a11yContext.close();
+      if (SELECTION.a11yPaths.length > 0) {
+        const a11yContext = await newPassContext(browser, {
+          viewport: { width: size.width, height: size.height },
+          isMobile: size.name === 'mobile',
+          hasTouch: size.name === 'mobile',
+        });
+        await checkA11y(a11yContext, base, size);
+        await a11yContext.close();
+      }
     }
     for (const size of QUALITY_ONLY ? [] : SIZES) {
       const context = await newPassContext(browser, {
@@ -2301,8 +2310,11 @@ async function main() {
         if (msg.type() === 'error') consoleErrors.push(msg.text());
       });
       page.on('pageerror', (err) => consoleErrors.push(`pageerror: ${err?.message ?? err}`));
-      console.log(`\n${size.name} 넘침 판정 시험`);
-      await probeOverflowCheck(page, size);
+      // 넘침 판정 시험은 selection을 보지 않는 검사라 'lessons' 몫에서는 또 돌리지 않아요(pages 몫이 돌려요).
+      if (part !== 'lessons') {
+        console.log(`\n${size.name} 넘침 판정 시험`);
+        await probeOverflowCheck(page, size);
+      }
       // full이면 PAGES 전부, scoped면 고른 항목만(항목별 검사는 같아요)
       for (const p of SELECTION.pages) {
         const label = `${size.name} ${p.path}`;
@@ -2399,7 +2411,7 @@ async function main() {
     }
     // 엔진 2.141.0: 모바일 묶음은 주요 화면을 크롬 390과 사파리(WebKit) 390·360으로도 찍어요(<slug>-390.png, <slug>-webkit-<폭>.png).
     // 아이폰은 사파리 엔진이라 크롬만으로는 못 잡는 모양이 있어요. 기대 장수(saved)에는 넣지 않아요.
-    if (!QUALITY_ONLY && SIZES.some((s) => s.name === 'mobile')) await shootSafari(browser, base);
+    if (!QUALITY_ONLY && shootsSafari(part) && SIZES.some((s) => s.name === 'mobile')) await shootSafari(browser, base);
   } catch (err) {
     fail(`실행 오류: ${err?.message ?? err}`);
   } finally {
@@ -2416,7 +2428,7 @@ async function main() {
   }
   // 기대 장수는 고른 묶음 기준(꺼진 묶음 0장, PAGES는 SIZES.length × 고른 PAGES 수). full이면 예전 고정값과 같아야 해요.
   const want = expectedShotCounts(SELECTION);
-  if (SELECTION.mode === 'full') {
+  if (SELECTION.mode === 'full' && part === null) {
     const legacy = {
       pages: SIZES.length * PAGES.length,
       sheet: SIZES.length,

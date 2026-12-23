@@ -41,6 +41,7 @@ CI `screens` 잡의 스크린샷 업로드(`actions/upload-artifact@v4`)는 `.sc
 | `ADMIN_LOGIN_IDS` | Vercel · 서버(쉼표로 구분한 관리자 아이디) — 미확인. 발급 스크립트를 돌리는 운영자 컴퓨터에도 같은 값 | `/admin`·관리자 API 접근 판정(`lib/admin.ts` — 이 목록에 있고 `users.admin_issued_at`이 채워진 계정만 관리자), 공개 가입 예약(`app/api/auth/signup` — 목록의 아이디는 금칙어와 같은 문구로 거부), 운영자 발급 스크립트 `scripts/admin-account.mjs`(목록에 있는 아이디만 발급) | 아무도 관리자가 아님(관리자 화면·API 404), 가입 예약 없음 |
 | `GITHUB_BASE_REF`·`SCREENS_FULL` | `GITHUB_BASE_REF`: GitHub Actions가 pull_request 이벤트에서 자동으로 줌(직접 설정 안 함). `SCREENS_FULL`: 선택, `1`이면 전체 검사(직접 설정할 때만) | `scripts/screens/scope.mjs resolveScope` ← `scripts/screens/run.mjs` 시작(`npm run screens`, CI screens 잡) — 화면 검사 범위(스텝 PR은 바뀐 화면만, main으로 가는 PR은 전체). 아래 '화면 검사 범위' 절 | 비었거나 `main`이거나 git 비교가 실패하면 전체 검사(안전 쪽) |
 | `SCREENS_SIZES` | 선택, 쉼표로 크기 이름(`desktop`·`mobile`). CI screens-part 잡이 matrix 값으로 넣음 | `scripts/screens/checks.mjs sizesFor` ← 화면 검사 전체(`SIZES`) — 그 크기만 검사 | 없으면 모든 크기, 모르는 이름이면 멈춤 |
+| `SCREENS_PART` | 선택, `pages` 또는 `lessons`(직접 설정할 때만, 이후 CI screens-part 잡이 matrix 값으로 넣을 예정) | `scripts/screens/scope.mjs partFor` ← `scripts/screens/run.mjs` main·`scripts/screens/admin-frame.mjs` — 화면 검사를 두 몫으로 나눠 그 몫만 검사. 아래 '화면 검사 범위' 절 | 없거나 빈 값이면 전부, 모르는 값이면 멈춤. `--quality`는 몫과 상관없음 |
 | `SCREENS_WORKERS` | 선택, 1 이상 정수(직접 설정할 때만) | `scripts/screens/checks.mjs lessonWorkers` ← `scripts/screens/run.mjs` checkAllLessons — 레슨 전체 실습 블록 순회를 몇 갈래로 동시에 돌지 | 없거나 이상한 값이면 CPU 수(최대 4) |
 | `VERCEL_PROJECT_PRODUCTION_URL` | Vercel 시스템 변수(자동, 직접 설정 안 함) · 빌드 | `lib/seo.ts siteOrigin` — 메타 정보 기준 주소(`metadataBase`)·canonical·sitemap·robots의 절대 주소 | 배포별 주소(`VERCEL_URL`) → `http://localhost:3000` 순서로 대신 씀(공유 미리보기·사이트맵 주소가 운영 도메인이 아니게 됨) |
 
@@ -73,6 +74,17 @@ scoped일 때 묶음별 동작(`scope.mjs selectChecks` — 표에 없는 새 �
 | 본문 의견 버튼·오류 화면 fixture(next build 한 번 더·세 번째 서버) | full에서만 |
 
 스크린샷 장수 검사는 고른 묶음 기준(`expectedShotCounts` — 꺼진 묶음 0장, PAGES는 두 크기 × 고른 PAGES 수)이고, full이면 예전 고정값과 같습니다. 로컬에서 전체를 돌리려면 `SCREENS_FULL=1`을 주거나 `GITHUB_BASE_REF` 없이 실행합니다(base가 없으면 전체).
+
+### 몫(`SCREENS_PART`)
+
+화면 검사를 두 몫으로 나눠 돌릴 수 있습니다. `SCREENS_PART`가 없거나 빈 값이면 지금처럼 전부 돌고, `pages`·`lessons` 외의 값은 `scope.mjs partFor`가 던져 검사를 실수로 빼먹지 않게 합니다(`SCREENS_SIZES`와 같은 방식). 범위(full·scoped·none)를 정한 결과에 `applyPart`가 몫을 한 번 더 적용하므로, 두 몫을 합치면 몫 없이 돈 검사와 정확히 같습니다(`tests/screens-part.test.mjs`).
+
+- **`pages` 몫**: 화면별 검사 — PAGES 순회·첫 화면 요청 수·접근성·레슨 HTML 크기·시트·홈 진도·내용 변경 표시·의견 진입점·위쪽 바·긴 이름·게이트·로그인 이동·도식 칸 설명, 사파리 사진(`shootSafari`). 관리 화면 검사(`admin-frame.mjs`)는 이 몫에서 건너뜁니다.
+- **`lessons` 몫**: 레슨 전체 실습 블록 순회(`allLessons`), 오류 화면 fixture(`errorFixture`, next build 한 번 더), 본문 의견 버튼(`inlineFeedback`), 저장 준비 중(`saveUnavailable` — 두 번째 서버를 `inlineFeedback`과 같이 써서 한 몫), 관리 화면 검사. 이 몫은 PAGES·접근성을 보지 않고, 사파리 사진도 찍지 않습니다. 레슨 순회는 새 컨텍스트로 시작하며, 주소의 `level`·`ai` 쿼리가 브라우저 저장값보다 먼저라 앞 검사가 남긴 값에 기대지 않습니다.
+- 켜진 묶음도 PAGES도 접근성 경로도 없는 몫(예: `/start`만 바뀐 스텝 PR의 `lessons` 몫)은 서버를 띄우지 않고 `[screens] 이 몫에 볼 화면 없음`을 찍고 통과합니다. `[screens] 몫: <이름>` 줄은 범위 줄 다음에 찍힙니다.
+- `--quality`(`npm run screens:quality`)는 몫과 상관없이 지금처럼 돕니다. 예전 고정 장수(legacy) 비교는 몫이 없을 때만 합니다.
+- **새 묶음(`BUNDLE_KEYS`)을 만들면 `scope.mjs`의 `BUNDLE_PART`에 몫을 적습니다**(테스트가 열쇠 모음이 같은지 봅니다). 표에 없으면 `pages` 몫에서 켭니다.
+- CI `screens-part`를 크기×몫 네 개로 나누는 일은 `.github/` 변경이라 PM이 따로 합니다(`docs/PM_HANDOFF.md` '다음 할 일'). 그 전에는 CI 시간이 바뀌지 않습니다.
 
 '레슨 전체 실습 블록 순회'(레슨 × 수준 × AI 쿼리, 크기마다 472곳)는 레슨을 여러 갈래로 나눠 동시에 엽니다(`scripts/screens/checks.mjs lessonWorkers`: 기본 CPU 수, 최대 4). 검사 수·기준은 같고, 갈래마다 원래 컨텍스트의 쿠키·저장값을 복사해 같은 상태에서 시작합니다. `SCREENS_WORKERS=1`이면 예전처럼 한 줄로 돕니다. 2026-12-11 전에는 이 순회가 크기마다 약 370초(CI 화면 검사 17분 중 12분)였습니다. 테스트 `tests/screens-workers.test.mjs`가 레슨을 빼거나 쿼리를 줄이면 실패합니다.
 
