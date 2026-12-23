@@ -17,7 +17,8 @@ import { DiagnosisPanel } from './DiagnosisPanel';
 // ?next=(가입 직후 원래 가려던 곳)는 정적 페이지라 마운트 뒤 브라우저 주소에서 읽어요(Next 검색 매개변수 훅은 안 써요 — 정적 렌더에 Suspense 경계를 새로 만들지 않으려고).
 // '이대로 시작해요'를 누르면 결과를 저장하고(로그인 상태면 계정 — 세션 티켓을 붙여서, 아니면 이 브라우저)
 // 첫 레슨(1-1)으로 이동해요(?next=가 있으면 그곳으로).
-// '잘 모르겠어요'를 고르면 수준 진단 5문제(DiagnosisPanel)가 열리고, 추천을 보고 확정한 수준이 설문의 수준이 돼요(확정 전엔 시작 못 함). 저장 결과가 정해진 뒤에 이동해요(실패해도 이동, 주소의 쿼리로 레슨은 맞게 보여요).
+// '잘 모르겠어요'를 고르면 수준 진단 5문제(DiagnosisPanel)가 열리고, 추천을 보고 확정한 수준이 설문의 수준이 돼요(확정 전엔 시작 못 함). 저장 결과가 계정·브라우저 저장 성공으로 정해진 뒤에만 이동해요.
+// 저장이 실패하면 이동하지 않고 실패 문구(alert)와 '저장하지 않고 시작해요' 링크(주소의 쿼리로 레슨은 맞게 보여요)를 .end 밖에 보여 주고, 다시 누르면 다시 저장해요.
 
 type LevelChoice = Level | 'unsure';
 const UNSURE = 'unsure' as const;
@@ -28,6 +29,7 @@ export function StartSurvey({ providers, diagnosis }: { providers: Providers; di
   const [ais, setAis] = useState<AiId[]>([]);
   const [plans, setPlans] = useState<Partial<Record<RealAiId, string>>>({});
   const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<'failed' | 'dropped' | null>(null);
   // 수준 진단: 고른 답과 확정한 수준(다른 수준을 골랐다가 돌아와도 남아요)
   const [diagPicks, setDiagPicks] = useState<(number | null)[]>(() => emptyPicks(diagnosis.length));
   const [diagLevel, setDiagLevel] = useState<Level | null>(null);
@@ -51,10 +53,20 @@ export function StartSurvey({ providers, diagnosis }: { providers: Providers; di
     // 새 탭으로 여는 클릭은 막지 않아요(저장은 뒤에서 계속).
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
+    setFailure(null);
     setSaving(true);
-    // 저장 결과(계정·브라우저·실패)가 정해질 때까지 이 페이지를 열어 둬요. 시간 제한으로 먼저 이동하면
-    // 진행 중인 요청이 끊겨 설문 결과가 어디에도 남지 않아요(로그인 이관과 달리 다시 시도할 스냅샷이 없음).
-    void saved.then(() => window.location.assign(href));
+    // 저장 결과가 정해질 때까지 이 페이지를 열어 둬요. 계정·브라우저에 저장됐을 때만 이동하고,
+    // 'failed'·'dropped'면 이동하지 않고 실패 문구와 '저장하지 않고 시작해요' 링크를 보여 줘요(다시 누르면 다시 저장해요).
+    // 멈춘 요청은 saveSurveyProfile 안의 제한 시간 뒤 'failed'로 와요 — 제한 시간으로 먼저 이동하지 않아요
+    // (진행 중인 요청이 끊겨 설문 결과가 어디에도 남지 않아요).
+    void saved.then((result) => {
+      if (result === 'server' || result === 'browser') {
+        window.location.assign(href);
+        return;
+      }
+      setSaving(false);
+      setFailure(result === 'dropped' ? 'dropped' : 'failed');
+    });
   }
 
   const levelChoices: { key: LevelChoice; label: string; who: string }[] = [
@@ -186,9 +198,19 @@ export function StartSurvey({ providers, diagnosis }: { providers: Providers; di
           </button>
         )}
         <p id="survey-need" className="end-note">
-          {href ? t.saveLater : levelChoice === UNSURE && !diagLevel ? t.diagnosis.needConfirm : t.needMore}
+          {href ? (failure ? '' : t.saveLater) : levelChoice === UNSURE && !diagLevel ? t.diagnosis.needConfirm : t.needMore}
         </p>
       </div>
+      {href && failure ? (
+        <>
+          <p className="aisheet-msg" role="alert">
+            {failure === 'dropped' ? UI_TEXT.sheet.dropped : t.saveFailed}
+          </p>
+          <Link className="textlink" href={href}>
+            {t.startWithoutSave}
+          </Link>
+        </>
+      ) : null}
     </form>
   );
 }
