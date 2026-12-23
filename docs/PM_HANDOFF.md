@@ -1,5 +1,6 @@
 # PM 인수인계
 
+_마지막 갱신: 2026-12-23 (run #330 Step 1: 내 수준·내 AI 구성 저장·읽기에서 모름(5xx·연결 실패·시간 초과·본문 모양 틀림)·applied 아님을 성공이나 로그인 전으로 치지 않음 — `saveSurveyProfile`은 401만 브라우저, applied true만 'server'; 설정 저장소는 제한 시간(`withFetchTimeout`)과 `sheetLoadState` 추가)_
 _마지막 갱신: 2026-12-23 (run #327 Step 1: 화면 검사의 사파리 사진(`shootSafari`)이 `newPassContext`로 게이트를 건너뛰고, 찍기 전에 `samePage`로 주소를 확인해 다른 화면이면 사진 없이 실패. `tests/screens-context.test.mjs`가 run.mjs의 `newContext` 직접 호출을 허용 목록으로 제한)_
 _마지막 갱신: 2026-12-22 (run #321 Step 2: 월 1회 점검 스크립트 두 개(`content:check`, `content-check-issue`)가 옵션 값 누락·빈 값·다음 옵션 삼킴을 DB 조회·파일 쓰기·git/gh 호출 전에 실패로 끝내게 함)_
 _마지막 갱신: 2026-12-22 (run #317 Step 2: 월 1회 점검 Issue 판단이 표시·요약 모양이 하나로 정해지지 않으면 gh를 부르지 않고 실패하게 하고, 운영 문서·테스트를 맞춤)_

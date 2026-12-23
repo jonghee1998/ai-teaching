@@ -14,7 +14,7 @@ import {
   resumePendingImport,
   waitAtMost,
 } from '../lib/learner-store.ts';
-import { clearAfterSignOut, finishAuth, saveSurveyProfile, surveyLearnerProfile } from '../lib/learner-actions.ts';
+import { clearAfterSignOut, finishAuth, saveSurveyProfile, surveyLearnerProfile, withFetchTimeout, profileForPut } from '../lib/learner-actions.ts';
 
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 const src = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -325,6 +325,137 @@ test('일반 쓰기 409 account_mismatch: 대기 중 쓰기는 버리고 다른 
   assert.equal(writes[0].body.ticket, TA);
   assert.equal(server.session.loginId, 'tester2', '상태를 다시 읽음');
   assert.deepEqual(createBrowserStore(s).read(), { profile: null, progress: {}, startedAt: null, quiz: [] });
+});
+
+// ---------- 설문 저장: 모름·미적용·시간 초과를 성공으로 치지 않기 ----------
+const getWith = (profile, ticket = TA) => [200, { profile, progressEpoch: 0, startedAt: null, loginId: 'tester1', sessionTicket: ticket }];
+/** 서버 값을 들고 있다가 새 updatedAt이 더 늦을 때만 바꾸고 applied true, 아니면 false로 답하는 가짜 */
+function serverWithValue(initial) {
+  const state = { profile: initial };
+  const f = fakeFetch((method, url, b) => {
+    if (method === 'GET') return getWith(state.profile);
+    if (Date.parse(b.profile.updatedAt) > Date.parse(state.profile?.updatedAt ?? 0)) {
+      state.profile = b.profile;
+      return [200, { profile: b.profile, applied: true }];
+    }
+    return [200, { profile: state.profile, applied: false }];
+  });
+  return { state, f };
+}
+
+test('설문 저장: profile GET이 401 아니면 아무 데도 안 쓰고 failed', async () => {
+  const cases = [
+    ['500', () => [500, { error: 'x' }]],
+    ['503', () => [503, { error: 'x' }]],
+    ['fetch 예외', () => Promise.reject(new Error('끊김'))],
+    ['본문 모양 틀림', () => [200, { profile: null, progressEpoch: 0 }]],
+  ];
+  for (const [name, route] of cases) {
+    const s = memStorage();
+    const f = fakeFetch(route);
+    assert.equal(await saveSurveyProfile(survey(), { storage: s, fetch: f }), 'failed', name);
+    assert.equal(s.get(STORAGE_KEYS.profile), null, `${name}: 브라우저에 안 씀`);
+    assert.equal(f.calls.filter((c) => c.method === 'PUT').length, 0, `${name}: PUT 없음`);
+  }
+});
+
+test('설문 저장: 로그인 전(401)인데 저장소가 없거나 쓰기가 던지면 failed', async () => {
+  const f = () => fakeFetch(() => [401, { error: 'x' }]);
+  assert.equal(await saveSurveyProfile(survey(), { storage: null, fetch: f() }), 'failed');
+  const throwing = { ...memStorage(), setItem() { throw new Error('quota'); } };
+  assert.equal(await saveSurveyProfile(survey(), { storage: throwing, fetch: f() }), 'failed');
+});
+
+test('설문 저장: 서버 값이 늦은 쪽/같음/없음일 때 보낼 updatedAt', async () => {
+  // 새 값이 서버보다 이르거나 같으면 서버 + 1ms로 보내고 서버 값이 새 수준으로 바뀜
+  for (const day of [3, 5]) {
+    const { state, f } = serverWithValue(prof('advanced', T(5)));
+    const mine = surveyLearnerProfile('beginner', [{ ai: 'claude', plan: 'free' }], T(day));
+    const copy = JSON.parse(JSON.stringify(mine));
+    assert.equal(await saveSurveyProfile(mine, { storage: memStorage(), fetch: f }), 'server', `T(${day})`);
+    const put = f.calls.find((c) => c.method === 'PUT');
+    assert.equal(Date.parse(put.body.profile.updatedAt) - Date.parse(T(5)), 1, `T(${day}): 정확히 1ms 늦음`);
+    assert.equal(state.profile.level, 'beginner', '서버 값이 새 수준으로');
+    assert.deepEqual(mine, copy, '넘긴 객체는 그대로');
+  }
+  // 늦으면 그대로
+  const late = serverWithValue(prof('advanced', T(5)));
+  const mine9 = surveyLearnerProfile('beginner', [{ ai: 'claude', plan: 'free' }], T(9));
+  assert.equal(await saveSurveyProfile(mine9, { storage: memStorage(), fetch: late.f }), 'server');
+  assert.equal(late.f.calls.find((c) => c.method === 'PUT').body.profile.updatedAt, T(9));
+  // 서버 profile이 null이면 그대로
+  const none = serverWithValue(null);
+  assert.equal(await saveSurveyProfile(survey(), { storage: memStorage(), fetch: none.f }), 'server');
+  assert.deepEqual(none.f.calls.find((c) => c.method === 'PUT').body.profile, survey());
+});
+
+test('profileForPut: 읽을 수 없는 시각·날짜 범위 끝 값도 던지지 않음', () => {
+  const server = prof('advanced', T(5));
+  // 새 값의 시각을 읽을 수 없으면 서버 + 1ms
+  const bad = { ...prof('beginner', 'not-a-date') };
+  assert.equal(profileForPut(bad, server).updatedAt, new Date(Date.parse(T(5)) + 1).toISOString());
+  // 서버 시각을 읽을 수 없으면 그대로
+  const mine = prof('beginner', T(3));
+  assert.equal(profileForPut(mine, { ...server, updatedAt: 'x' }), mine);
+  // 날짜 범위 끝(+1ms가 범위 밖)이면 던지지 않고 그대로
+  const edge = { ...server, updatedAt: new Date(8.64e15).toISOString() };
+  assert.equal(profileForPut(mine, edge), mine);
+  // 아주 이른 값도 서버 + 1ms
+  assert.equal(profileForPut(prof('beginner', new Date(-8.64e15).toISOString()), server).updatedAt, new Date(Date.parse(T(5)) + 1).toISOString());
+});
+
+test('설문 저장: PUT 200이어도 applied가 true가 아니면 failed', async () => {
+  for (const [name, out] of [['applied false', { profile: prof(), applied: false }], ['applied 없음', { profile: prof() }]]) {
+    const s = memStorage();
+    const f = fakeFetch((method) => (method === 'GET' ? getWith(null) : [200, out]));
+    assert.equal(await saveSurveyProfile(survey(), { storage: s, fetch: f }), 'failed', name);
+    assert.equal(s.get(STORAGE_KEYS.profile), null, `${name}: 브라우저에 안 씀`);
+  }
+});
+
+test('withFetchTimeout: 제때 오는 응답은 그대로, 늦으면 abort하고 reject', async () => {
+  const ok = withFetchTimeout(async () => jsonRes(200, { a: 1 }), 1000);
+  assert.deepEqual(await (await ok('/x', {})).json(), { a: 1 });
+  let signal;
+  const hang = withFetchTimeout((url, init) => { signal = init.signal; return new Promise(() => {}); }, 20);
+  await assert.rejects(hang('/x', {}));
+  assert.equal(signal.aborted, true);
+});
+
+test('설문 저장: 응답이 오지 않으면 시간 초과로 failed', async () => {
+  const never = () => new Promise(() => {}); // signal도 무시
+  // (a) profile GET에서 멈춤
+  const s1 = memStorage();
+  const calls1 = [];
+  const f1 = (url, init) => { calls1.push(init.method); return never(); };
+  assert.equal(await saveSurveyProfile(survey(), { storage: s1, fetch: f1, timeoutMs: 20 }), 'failed');
+  assert.equal(s1.get(STORAGE_KEYS.profile), null);
+  assert.equal(calls1.filter((m) => m === 'PUT').length, 0);
+  // (b) GET은 성공하고 PUT에서 멈춤
+  const s2 = memStorage();
+  const f2 = async (url, init) => (init.method === 'GET' ? jsonRes(...getWith(null)) : never());
+  assert.equal(await saveSurveyProfile(survey(), { storage: s2, fetch: f2, timeoutMs: 20 }), 'failed');
+  assert.equal(s2.get(STORAGE_KEYS.profile), null);
+});
+
+test('설문 저장: 응답 본문이 끝나지 않으면(GET·PUT 각각) 시간 안에 failed', async () => {
+  const stuck = (init) =>
+    new Response(new ReadableStream({ start(c) { init.signal?.addEventListener('abort', () => c.error(new Error('abort'))); } }), { status: 200 });
+  const within = (p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('끝나지 않음')), 500))]);
+  // GET 본문
+  const s1 = memStorage();
+  const f1 = fakeFetch(() => [200, {}]);
+  const g = async (url, init) => stuck(init);
+  assert.equal(await within(saveSurveyProfile(survey(), { storage: s1, fetch: g, timeoutMs: 20 })), 'failed');
+  assert.equal(s1.get(STORAGE_KEYS.profile), null);
+  void f1;
+  // PUT 본문
+  const s2 = memStorage();
+  const calls = [];
+  const p = async (url, init) => { calls.push(init.method); return init.method === 'GET' ? jsonRes(...getWith(null)) : stuck(init); };
+  assert.equal(await within(saveSurveyProfile(survey(), { storage: s2, fetch: p, timeoutMs: 20 })), 'failed');
+  assert.deepEqual(calls, ['GET', 'PUT']);
+  assert.equal(s2.get(STORAGE_KEYS.profile), null);
 });
 
 // ---------- 로그아웃·탈퇴 ----------
