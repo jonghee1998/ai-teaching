@@ -2,6 +2,7 @@
 // - 확인 취소면 아무 요청도 없음, 성공하면 브라우저 진도·퀴즈·startedAt·방문·import-pending 비움(프로필은 남김)
 // - 대기 중 쓰기는 reset 전에 버리고, reset이 409(account_mismatch)·401이면 대기 쓰기를 버리고 브라우저 기록은 남김
 // - MeProgressView·MeAiConfigView가 가짜 응답(초기화 뒤 빈 진도, AI 두 개)을 그대로 그림
+// - 제한 시간·모름: 두 칸 읽기와 reset이 멈추거나 200 본문 모양이 틀리면 실패(다시 시도 가능)로 끝나고 아무것도 지우지 않음
 // 실제 삭제·잠금·겹침은 tests/db/progress-reset.test.mjs(CI db 잡).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { STORAGE_KEYS, meProfileState } from '../lib/learner-store.ts';
 import { createProgressStore, meProgressState } from '../lib/progress-store.ts';
-import { confirmAndResetProgress } from '../lib/learner-actions.ts';
+import { confirmAndResetProgress, loadMeProfile } from '../lib/learner-actions.ts';
 import { MeProgressView, resetMessage } from '../components/MeProgressView.ts';
 import { MeAiConfigView, meAiRows, shouldRefreshAi } from '../components/MeAiConfigView.ts';
 import { createSettingsStore } from '../lib/learner-settings-store.ts';
@@ -47,9 +48,10 @@ function fakeFetch(route) {
   const calls = [];
   const fn = async (url, init) => {
     const body = init.body ? JSON.parse(init.body) : undefined;
-    calls.push({ url, method: init.method, body });
-    const out = await route(init.method, url, body);
+    calls.push({ url, method: init.method, body, signal: init.signal });
+    const out = await route(init.method, url, body, init);
     if (out === 'network') throw new TypeError('Failed to fetch');
+    if (out instanceof Response) return out;
     return jsonRes(out[0], out[1]);
   };
   fn.calls = calls;
@@ -413,7 +415,9 @@ test('내 AI 구성 칸: 상단 시트에서 저장하면 다시 읽음(shouldRe
 
 test('/me 화면 연결: 두 칸은 클라이언트 컴포넌트, 진도 칸이 확인 흐름(confirmAndResetProgress)을 씀, 탈퇴 API와 별개', () => {
   assert.match(src('components/MeAiConfig.tsx'), /^'use client';/);
-  assert.match(src('components/MeAiConfig.tsx'), /meProfileState\(\)/);
+  assert.match(src('components/MeAiConfig.tsx'), /loadMeProfile\(\)/);
+  assert.match(src('components/MeAiConfig.tsx'), /import \{ loadMeProfile \} from '\.\.\/lib\/learner-actions'/);
+  assert.doesNotMatch(src('components/MeAiConfig.tsx'), /meProfileState/);
   const mp = src('components/MeProgress.tsx');
   assert.match(mp, /confirmAndResetProgress\(\(\) => true, sharedProgressStore\(\), owner\)/);
   assert.match(mp, /read\(\);/);
@@ -422,4 +426,279 @@ test('/me 화면 연결: 두 칸은 클라이언트 컴포넌트, 진도 칸이 
   assert.match(route, /guardMutation\(req\)/);
   assert.match(route, /ticketMismatch\(/);
   assert.match(route, /confirm !== true/);
+});
+
+// ---------- 제한 시간·모름 ----------
+const within = (p, ms = 1000) => {
+  let timer;
+  const late = new Promise((_, rej) => (timer = setTimeout(() => rej(new Error('끝나지 않음')), ms)));
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+};
+const tick = () => new Promise((r) => setTimeout(r, 0));
+/** 응답이 오지 않는 요청(중단 신호를 받으면 실제 fetch처럼 거부) */
+const noResponse = (init) =>
+  new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('abort'))));
+/** 헤더(200)는 오고 본문이 끝나지 않는 응답(중단 신호를 받으면 본문 스트림 오류) */
+const stuckBody = (init) =>
+  new Response(
+    new ReadableStream({
+      start(c) {
+        init.signal?.addEventListener('abort', () => c.error(new Error('abort')));
+      },
+    }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
+const STUCK = [['응답이 안 옴', noResponse], ['본문이 끝나지 않음', stuckBody]];
+/** 글자 그대로의 200 본문(JSON이 아닌 글자·아주 큰 수를 넣을 때) */
+const raw200 = (text) => new Response(text, { status: 200, headers: { 'content-type': 'application/json' } });
+
+/**
+ * 로그인 상태 서버. reset은 steps를 차례로 쓰고(다 쓰면 정상: epoch + 1), 다른 응답은 지금 srv.epoch를 따라가요
+ * (epoch 0이면 1-1을 끝낸 진도, 그 뒤엔 빈 진도, 옛 epoch로 온 기록은 409).
+ */
+function resetServer(...steps) {
+  const srv = { epoch: 0 };
+  const f = fakeFetch((m, url, body, init) => {
+    if (url === '/api/auth/me') return meIn;
+    if (url === '/api/me/profile') return profileOf(srv.epoch);
+    if (url === '/api/me/progress' && m === 'GET')
+      return [200, { progress: srv.epoch === 0 ? { '1-1': { seenAt: T(1), doneAt: T(1, 1) } } : {}, progressEpoch: srv.epoch, startedAt: null }];
+    if (url === '/api/me/progress' && m === 'POST') {
+      if (body.epoch !== srv.epoch) return [409, { error: 'epoch_mismatch', progressEpoch: srv.epoch }];
+      return [200, { lessonId: body.lessonId, progress: { seenAt: T(2), doneAt: T(6) } }];
+    }
+    if (url === '/api/me/progress/reset') {
+      const step = steps.shift();
+      return step ? step(init) : [200, { progressEpoch: ++srv.epoch, startedAt: null }];
+    }
+    return [404, {}];
+  });
+  const resets = () => f.calls.filter((c) => c.url === '/api/me/progress/reset');
+  const records = () => f.calls.filter((c) => c.url === '/api/me/progress' && c.method === 'POST');
+  return { srv, f, resets, records };
+}
+const reset = (store) => confirmAndResetProgress(() => true, store, OWNER_A);
+
+test('진도 칸 읽기: 세 요청 중 어느 것이 멈춰도 error, 다시 불러오기가 있고 진도 숫자는 없음', async () => {
+  for (const [nth, target] of [[1, 'GET /api/me/profile'], [2, 'GET /api/me/progress'], [3, 'GET /api/me/profile']]) {
+    for (const [how, stuck] of STUCK) {
+      const label = `${nth}번째 ${target} ${how}`;
+      let n = 0;
+      const f = fakeFetch((m, url, body, init) => {
+        if (++n === nth) return stuck(init);
+        return url === '/api/me/profile' ? profileOf() : [200, { progress: { '1-1': { seenAt: T(1), doneAt: null } }, progressEpoch: 0, startedAt: null }];
+      });
+      const state = await within(meProgressState(f, 20));
+      assert.deepEqual(state, { status: 'error' }, label);
+      assert.equal(f.calls.length, nth, `${label}: 뒤 요청은 보내지 않음`);
+      assert.equal(`${f.calls.at(-1).method} ${f.calls.at(-1).url}`, target);
+      assert.equal(f.calls.at(-1).signal.aborted, true, `${label}: 멈춘 요청을 중단`);
+      const html = renderToStaticMarkup(
+        createElement(MeProgressView, { state, modules: MODULES, lessonIds: LESSON_IDS, onRetry() {}, reset: { phase: 'idle' } }),
+      );
+      assert.match(html, />다시 불러오기<\/button>/, label);
+      assert.doesNotMatch(html, /data-module-progress/, label);
+    }
+  }
+});
+
+test('진도 칸 읽기: 시간을 안 넘겨도 세 요청 모두 AbortSignal이 붙음', async () => {
+  const { f } = resetServer();
+  assert.equal((await within(meProgressState(f))).status, 'ready');
+  assert.equal(f.calls.length, 3);
+  for (const c of f.calls) assert.ok(c.signal instanceof AbortSignal, c.url);
+});
+
+test('내 AI 구성 읽기(loadMeProfile): 모름은 error(다시 불러오기), 401은 logged-out, 200은 ready와 그 profile', async () => {
+  for (const [label, out] of [
+    ...STUCK,
+    ['500', () => [500, { error: 'x' }]],
+    ['503', () => [503, { error: 'x' }]],
+    ['연결 실패', () => 'network'],
+    ['본문 {}', () => [200, {}]],
+    ['JSON 아님', () => raw200('<html></html>')],
+  ]) {
+    const f = fakeFetch((m, url, body, init) => out(init));
+    const state = await within(loadMeProfile({ fetch: f, timeoutMs: 20 }));
+    assert.deepEqual(state, { status: 'error' }, label);
+    assert.equal(f.calls.length, 1, label);
+    const html = renderToStaticMarkup(createElement(MeAiConfigView, { state, providers: PROVIDERS, onRetry() {} }));
+    assert.match(html, />다시 불러오기<\/button>/, label);
+    assert.doesNotMatch(html, /data-me-ai=/, label);
+  }
+  assert.deepEqual(await loadMeProfile({ fetch: fakeFetch(() => [401, { error: 'x' }]), timeoutMs: 20 }), { status: 'logged-out' });
+  const ok = fakeFetch(() => [200, { ...profileOf()[1], profile: PROFILE }]);
+  assert.deepEqual(await loadMeProfile({ fetch: ok, timeoutMs: 20 }), { status: 'ready', profile: PROFILE });
+  assert.deepEqual(ok.calls.map((c) => `${c.method} ${c.url}`), ['GET /api/me/profile']);
+});
+
+test('내 AI 구성 읽기(loadMeProfile): fetch를 안 넘기면 부르는 시점의 전역 fetch, 시간을 안 넘겨도 AbortSignal', async () => {
+  const passed = fakeFetch(() => profileOf());
+  assert.equal((await loadMeProfile({ fetch: passed })).status, 'ready');
+  assert.ok(passed.calls[0].signal instanceof AbortSignal);
+  const prev = globalThis.fetch;
+  const g = fakeFetch(() => [200, { ...profileOf()[1], profile: PROFILE }]);
+  globalThis.fetch = g; // 모듈을 읽은 뒤에 바꿔도 이 fetch를 써야 해요
+  try {
+    assert.deepEqual(await loadMeProfile(), { status: 'ready', profile: PROFILE });
+  } finally {
+    globalThis.fetch = prev;
+  }
+  assert.equal(g.calls.length, 1);
+  assert.ok(g.calls[0].signal instanceof AbortSignal);
+});
+
+test('다시 불러오기: 멈춘 읽기 뒤에 다시 부르면 새 요청으로 ready', async () => {
+  let broken = false;
+  const f = fakeFetch((m, url, body, init) => {
+    if (broken) return noResponse(init);
+    return url === '/api/me/profile' ? [200, { ...profileOf()[1], profile: PROFILE }] : [200, { progress: {}, progressEpoch: 0, startedAt: null }];
+  });
+  for (const [label, read] of [
+    ['진도', (ms) => meProgressState(f, ms)],
+    ['내 AI 구성', (ms) => loadMeProfile({ fetch: f, timeoutMs: ms })],
+  ]) {
+    broken = false;
+    assert.equal((await within(read())).status, 'ready', label);
+    broken = true;
+    assert.deepEqual(await within(read(20)), { status: 'error' }, `${label}: 앞에 읽은 값을 남기지 않음`);
+    broken = false;
+    assert.equal((await within(read())).status, 'ready', `${label}: 다시 읽음`);
+  }
+});
+
+test('초기화 실패: 응답 없음·끝나지 않는 본문·이상한 200 본문이면 failed, 브라우저 기록과 화면 값 그대로', async () => {
+  for (const [label, out] of [
+    ...STUCK,
+    ['{}', () => [200, {}]],
+    ["'1'", () => [200, { progressEpoch: '1' }]],
+    ['-1', () => [200, { progressEpoch: -1 }]],
+    ['1.5', () => [200, { progressEpoch: 1.5 }]],
+    ['null', () => [200, { progressEpoch: null }]],
+    ['아주 큰 수', () => raw200('{"progressEpoch":1e400}')],
+    ['배열', () => [200, []]],
+    ['JSON 아님', () => raw200('<html></html>')],
+  ]) {
+    const storage = browserData();
+    const before = new Map(storage.map);
+    const { f, resets } = resetServer(out);
+    const store = createProgressStore({ storage, fetch: f, timeoutMs: 20 });
+    const shown = await store.load();
+    assert.deepEqual(Object.keys(shown.progress), ['1-1']);
+    assert.equal(await within(reset(store)), 'failed', label);
+    for (let i = 0; i < 5; i++) await tick();
+    assert.equal(resets().length, 1, label);
+    assert.deepEqual(storage.map, before, `${label}: 브라우저 진도·퀴즈·startedAt·방문·import-pending·프로필 그대로`);
+    assert.equal(store.getSnapshot(), shown, `${label}: 화면 값 그대로`);
+    assert.deepEqual(store.getSnapshot().progress, { '1-1': { seenAt: T(1), doneAt: T(1, 1) } }, label);
+  }
+});
+
+test('초기화(경계): 새 epoch는 0부터 받고, 브라우저 기록을 비움', async () => {
+  for (const progressEpoch of [0, 1]) {
+    const storage = browserData();
+    const { f } = resetServer(() => [200, { progressEpoch, startedAt: null }]);
+    const store = createProgressStore({ storage, fetch: f });
+    await store.load();
+    assert.equal(await within(reset(store)), 'reset', String(progressEpoch));
+    for (const k of LEARNER_KEYS) assert.equal(storage.getItem(k), null, `${progressEpoch}: ${k} 지움`);
+    assert.deepEqual(storage.get(STORAGE_KEYS.profile), PROFILE);
+  }
+});
+
+test('초기화(알려진 한계): 이상한 epoch로 failed가 된 뒤 load()를 부르면 서버의 정상 epoch로 기록함', async () => {
+  const { srv, f, records } = resetServer(() => {
+    srv.epoch = 1; // 서버에서는 지워졌는데 응답 본문이 이상함
+    return [200, { progressEpoch: -1 }];
+  });
+  const store = createProgressStore({ storage: browserData(), fetch: f });
+  await store.load();
+  assert.equal(await within(reset(store)), 'failed');
+  const s = await within(store.load());
+  assert.equal(s.status, 'ready');
+  assert.deepEqual(s.progress, {}, '서버가 돌려준 새 epoch의 진도');
+  assert.equal(await within(store.markDone('1-2')), 'saved');
+  assert.deepEqual(records().map((c) => c.body.epoch), [1]);
+});
+
+test('초기화(되풀이): 시간 초과로 failed가 된 뒤 다시 누르면 같은 티켓으로 보내고 새 epoch로 이어짐', async () => {
+  const storage = browserData();
+  const { srv, f, resets, records } = resetServer((init) => {
+    srv.epoch = 1; // 서버에서는 이미 지워졌지만 응답이 오지 않음
+    return noResponse(init);
+  });
+  const store = createProgressStore({ storage, fetch: f, timeoutMs: 100 });
+  await store.load();
+  assert.equal(await within(reset(store)), 'failed');
+  for (const k of LEARNER_KEYS) assert.notEqual(storage.getItem(k), null, `${k}: 실패면 남김`);
+  assert.equal(await within(reset(store)), 'reset');
+  assert.deepEqual(resets().map((c) => c.body), [
+    { confirm: true, ticket: TICKET_A },
+    { confirm: true, ticket: TICKET_A },
+  ]);
+  assert.equal(srv.epoch, 2);
+  for (const k of LEARNER_KEYS) assert.equal(storage.getItem(k), null, `${k} 지움`);
+  assert.deepEqual(storage.get(STORAGE_KEYS.profile), PROFILE, '프로필은 그대로');
+  assert.equal(await within(store.markDone('1-2')), 'saved');
+  assert.deepEqual(records().map((c) => c.body.epoch), [2]);
+});
+
+test('초기화(순서): 시간 초과 뒤 늦게 온 200으로는 브라우저 기록을 지우지 않음', async () => {
+  const late = deferred();
+  const storage = browserData();
+  const before = new Map(storage.map);
+  // 중단 신호를 무시하고 나중에 정상 200을 돌려주는 서버
+  const { f } = resetServer(() => late.promise.then(() => [200, { progressEpoch: 1, startedAt: null }]));
+  const store = createProgressStore({ storage, fetch: f, timeoutMs: 20 });
+  const shown = await store.load();
+  assert.equal(await within(reset(store)), 'failed');
+  late.resolve();
+  for (let i = 0; i < 5; i++) await tick();
+  assert.deepEqual(storage.map, before);
+  assert.equal(store.getSnapshot(), shown);
+});
+
+test('초기화(겹침): 멈춘 reset 뒤에 줄 선 reset은 이어서 보내지고, 사이에 줄 선 완료 기록은 실패 뒤 보내짐', async () => {
+  const two = resetServer(noResponse);
+  const storage = browserData();
+  const store = createProgressStore({ storage, fetch: two.f, timeoutMs: 100 });
+  await store.load();
+  const first = reset(store);
+  await tick();
+  assert.equal(two.resets().length, 1, '첫 reset은 이미 보내짐');
+  const second = reset(store);
+  await tick();
+  assert.equal(two.resets().length, 1, '앞 reset이 끝날 때까지 두 번째는 보내지 않음');
+  assert.equal(await within(first), 'failed');
+  assert.equal(await within(second), 'reset');
+  assert.equal(two.resets().length, 2);
+  for (const k of LEARNER_KEYS) assert.equal(storage.getItem(k), null, `${k} 지움`);
+
+  const one = resetServer(noResponse);
+  const store2 = createProgressStore({ storage: browserData(), fetch: one.f, timeoutMs: 100 });
+  await store2.load();
+  const stuck = reset(store2);
+  await tick();
+  const done = store2.markDone('1-2');
+  await tick();
+  assert.equal(one.records().length, 0, 'reset이 끝날 때까지 기다림');
+  assert.equal(await within(stuck), 'failed');
+  assert.equal(await within(done), 'saved');
+  assert.deepEqual(one.records().map((c) => c.body.epoch), [0]);
+});
+
+test('초기화 실패 뒤 확인 칸: confirm으로 남아 실패 문구와 다시 누를 수 있는 버튼', () => {
+  assert.match(src('components/MeProgress.tsx'), /setPhase\(result === 'failed' \? 'confirm' : 'idle'\)/);
+  const html = renderToStaticMarkup(
+    createElement(MeProgressView, {
+      state: { status: 'ready', progress: { '1-1': { seenAt: T(1), doneAt: null } }, owner: OWNER_A },
+      modules: MODULES,
+      lessonIds: LESSON_IDS,
+      reset: { phase: 'confirm', message: resetMessage('failed') },
+    }),
+  );
+  assert.match(html, /data-reset-phase="confirm"/);
+  assert.ok(html.includes(ME_TEXT.resetFailed));
+  assert.match(html, new RegExp(`>${ME_TEXT.resetConfirm}</button>`));
+  assert.doesNotMatch(html, /disabled=""/);
 });

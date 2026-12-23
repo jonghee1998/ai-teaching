@@ -14,7 +14,7 @@
 //   읽은 값과 쓴 값을 합쳐요(seenAt 늦은 값, doneAt 먼저 값). epoch가 바뀌면(초기화) 읽은 값으로 바꿔요.
 // '모름'(연결 실패·5xx·시간 초과·본문이 끝나지 않음·JSON 아님·본문 모양 틀림)은 실패로 처리해요. 로그인 전·저장됨으로 치지 않아요.
 //   서버 쓰기는 200이어도 본문이 맞을 때만 'saved'예요(seen·done: 같은 lessonId와 그 시각, 퀴즈: ok:true).
-// 제한 시간: createProgressStore의 모든 요청에 withFetchTimeout(기본 FETCH_TIMEOUT_MS)이 붙어요. 넘으면 연결 실패와 같게
+// 제한 시간: createProgressStore와 meProgressState의 모든 요청에 withFetchTimeout(기본 FETCH_TIMEOUT_MS)이 붙어요. 넘으면 연결 실패와 같게
 //   다루고, 늦게 온 응답은 쓰지 않아요. 쓰기는 다시 보내도 서버에 중복되지 않아서 'failed' 뒤 다시 눌러도 돼요.
 //   제한 시간은 요청 하나 기준이다. 동작 하나는 로그인 확인(모름이면 load()를 두 번까지 부름)과 앞에 줄 선 쓰기를
 //   기다리느라 그 몇 배까지 걸릴 수 있다.
@@ -62,7 +62,7 @@ export const INITIAL_PROGRESS: ProgressSnapshot = Object.freeze({
 export type RecordResult = 'saved' | 'failed' | 'dropped';
 
 /**
- * 진도 처음부터 다시의 결과: 지움 / 로그인이 풀림(401) / 계정이 바뀜(409 account_mismatch) / 실패(연결·5xx — 다시 시도 가능).
+ * 진도 처음부터 다시의 결과: 지움 / 로그인이 풀림(401) / 계정이 바뀜(409 account_mismatch) / 실패(연결·5xx·시간 초과·새 epoch를 확인하지 못함 — 다시 시도 가능).
  * 'cancelled'는 확인 대화상자에서 취소(아무 요청도 보내지 않음).
  */
 export type ResetResult = 'reset' | 'cancelled' | 'logged-out' | 'account-changed' | 'failed';
@@ -166,19 +166,22 @@ function savedEntry(body: Obj, lessonId: string, key: 'seenAt' | 'doneAt'): Save
 }
 
 /**
- * 내 정보 진도 칸이 쓰는 상태: 200 → ready, 401 → logged-out, 그 밖(연결·5xx) → error(다시 불러오기 가능).
+ * 내 정보 진도 칸이 쓰는 상태: 200 → ready, 401 → logged-out, 그 밖(연결·5xx·시간 초과·본문 모양 틀림) → error(다시 불러오기 가능).
  * ready에는 이 진도의 주인(owner: loginId·sessionTicket)이 붙어요 — '진도 처음부터 다시'는 확인하는 순간 세션을
  * 새로 읽지 않고 이 owner의 티켓으로 보내요(다른 탭에서 계정이 바뀌었으면 서버가 409 account_mismatch로 막아요).
  * 진도 GET 앞뒤로 profile GET을 불러 두 주인이 같을 때만 ready예요(읽는 사이 계정이 바뀌면 error → 다시 불러오기).
+ * 세 요청 모두 제한 시간(timeoutMs, 요청 하나 기준)이 붙은 같은 fetch를 써요.
  */
 export async function meProgressState(
   fetchImpl: FetchLike = defaultFetch,
+  timeoutMs: number = FETCH_TIMEOUT_MS,
 ): Promise<{ status: 'ready'; progress: Progress; owner: SessionOwner } | { status: 'error' } | { status: 'logged-out' }> {
-  const before = await readSessionOwner(fetchImpl);
+  const timed = withFetchTimeout(fetchImpl, timeoutMs);
+  const before = await readSessionOwner(timed);
   if (before.kind !== 'ok') return { status: before.kind };
-  const r = await fetchServerProgress(fetchImpl);
+  const r = await fetchServerProgress(timed);
   if (r.kind !== 'ok') return { status: r.kind === 'logged-out' ? 'logged-out' : 'error' };
-  const after = await readSessionOwner(fetchImpl);
+  const after = await readSessionOwner(timed);
   if (after.kind !== 'ok') return { status: after.kind };
   if (!isSameOwner(before.owner, after.owner)) return { status: 'error' };
   return { status: 'ready', progress: r.progress, owner: before.owner };
@@ -383,8 +386,12 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
   /**
    * 진도 처음부터 다시(로그인 상태에서만). owner는 화면에 보인 진도의 주인(meProgressState의 owner)이에요.
    * ServerStore가 대기 중 쓰기를 먼저 버리고 owner의 티켓으로 POST /api/me/progress/reset을 보내요.
-   * 200이면 clearLearnerBrowserData()로 브라우저의 진도·퀴즈·startedAt·방문·import-pending을 지우고 새 epoch로 다시 읽어요.
-   * 실패하면 브라우저 기록은 그대로 둬요.
+   * 200이고 본문의 새 progressEpoch(0 이상의 정수)를 확인하면 clearLearnerBrowserData()로 브라우저의
+   * 진도·퀴즈·startedAt·방문·import-pending을 지우고 새 epoch로 다시 읽어요.
+   * 실패(시간 초과·새 epoch를 확인하지 못함 포함)하면 브라우저 기록과 화면 값은 그대로 둬요.
+   * 시간 초과면 서버에서는 이미 지워졌을 수 있지만 다시 눌러도 안전해요(다시 지우고 새 epoch를 받음).
+   * 알려진 한계: lib/learner-store.ts는 본문 progressEpoch가 number이면 메모리 세션 epoch를 먼저 바꾸므로, 이상한 숫자(-1·1.5)로
+   *   'failed'가 된 뒤 다음 load() 전까지의 쓰기는 서버에서 400이 될 수 있고, load()가 세션을 새로 읽어 풀어 줘요.
    */
   async function resetProgress(owner: SessionOwner): Promise<ResetResult> {
     let r: WriteOutcome;
@@ -401,6 +408,7 @@ export function createProgressStore(deps: ProgressStoreDeps = {}) {
       }
       return 'failed';
     }
+    if (!isEpoch(r.body.progressEpoch)) return 'failed'; // 200이어도 새 epoch를 모르면 지워졌다고 보지 않아요
     clearLearnerBrowserData(storage);
     generation++; // 초기화 전에 시작한 요청의 응답은 화면에 반영하지 않아요
     epoch = null;
