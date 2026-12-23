@@ -54,9 +54,9 @@ CI `screens` 잡의 스크린샷 업로드(`actions/upload-artifact@v4`)는 `.sc
 
 CI screens 잡(`npm run build && npm run screens`)의 `scripts/screens/run.mjs`는 서버를 띄우기 전에 `scripts/screens/scope.mjs`로 범위를 정하고, 첫 줄에 `[screens] 범위: full|scoped|none — <이유 또는 경로>`를 찍습니다. `npm ci`·Playwright 설치·`npm run build`는 범위와 상관없이 항상 돕니다.
 
-- **full(전체)**: base가 `main`인 최종 PR·채팅 PR, base를 모를 때, `SCREENS_FULL=1`, `scripts/screens/**`를 고친 PR, 바뀐 파일 중 하나라도 공용 파일(`lib/**`·`components/**`·`app/globals.css`·`app/layout.tsx`·API·`app/error.tsx`·`app/not-found.tsx` 등)일 때, git 비교가 실패할 때. 지금까지와 똑같이 전부 검사합니다.
+- **full(전체)**: base가 `main`인 최종 PR·채팅 PR, base를 모를 때, `SCREENS_FULL=1`, `scripts/screens/**`를 고친 PR, `docs/impact-map.json`을 고친 PR(화면 검사 건너뛰기 기준 `screensSkipPaths`가 들어 있어서), 바뀐 파일 중 하나라도 공용 파일(`lib/**`·`components/**`·`app/globals.css`·`app/layout.tsx`·API·`app/error.tsx`·`app/not-found.tsx` 등)일 때, git 비교가 실패할 때. 지금까지와 똑같이 전부 검사합니다.
 - **scoped(바뀐 화면만)**: 스텝 PR(base `orch/run-<N>`)에서 바뀐 파일이 모두 한 화면에 대응할 때(`app/page.tsx` → `/`, `app/<login·signup·start·about·glossary·progress·recover·privacy·terms>/**` → 그 화면, `app/learn/**` → 검사 목록의 레슨 화면, `content/lessons/<장>/<레슨>.json` → 그 레슨). 실제로는 레슨 JSON·한 페이지 파일 변경 정도입니다.
-- **none(찍을 화면 없음)**: `docs/**`·`tests/**`·`*.md`, 그리고 화면과 무관한 명령줄 스크립트 네 개(`scripts/admin-account.mjs`·`scripts/content-check.mjs`·`scripts/content-check-issue.mjs`·`scripts/lesson-v3-warnings.mjs`)만 바뀌었을 때. 서버를 띄우지 않고 `[screens] 찍을 화면 없음`을 찍고 통과(종료 코드 0)합니다. CI의 `screens-needed`도 `docs/impact-map.json` `screensSkipPaths`에 든 파일만 바뀌면 이 잡 단계를 건너뜁니다.
+- **none(찍을 화면 없음)**: `docs/**`(단 `docs/impact-map.json`은 예외로 full)·`tests/**`·`*.md`, 그리고 화면과 무관한 명령줄 스크립트 네 개(`scripts/admin-account.mjs`·`scripts/content-check.mjs`·`scripts/content-check-issue.mjs`·`scripts/lesson-v3-warnings.mjs`)만 바뀌었을 때. 서버를 띄우지 않고 `[screens] 찍을 화면 없음`을 찍고 통과(종료 코드 0)합니다. CI의 `screens-needed`도 `docs/impact-map.json` `screensSkipPaths`에 든 파일만 바뀌면 이 잡 단계를 건너뜁니다.
 - 위 네 스크립트는 다른 화면 파일과 함께 바뀌어도 full 이유가 되지 않습니다(scoped 판정에서 무시). 전체 경로가 정확히 같을 때만 무시하므로 `scripts/content-check-extra.mjs` 같은 비슷한 이름은 공용 파일입니다.
 - 규칙: 화면과 무관한 새 명령줄 스크립트를 `scripts/`에 만들면 두 곳(`scripts/screens/scope.mjs`의 `IGNORED_CLI_SCRIPTS`, `docs/impact-map.json`의 `screensSkipPaths`)에 같이 넣고, 화면 검사 코드·앱이 가져다 쓰는 스크립트는 넣지 마세요.
 

@@ -35,8 +35,8 @@
     {
       "id": "지원 AI",
       "when": [
-        "lib/ai-providers*.ts",
-        "content/providers/**"
+        "lib/providers.ts",
+        "content/providers.json"
       ],
       "must": [
         "docs/PROJECT_PLAN.md",
@@ -47,10 +47,10 @@
     {
       "id": "인증·환경변수",
       "when": [
-        ".env.example",
         "next.config.ts",
         "app/login/**",
-        "lib/auth*.ts"
+        "lib/auth/**",
+        "lib/server-session.ts"
       ],
       "must": [
         "docs/ORCH_MANUAL.md",
@@ -72,8 +72,8 @@
       "id": "DB·인증",
       "when": [
         "db/**",
-        "lib/auth*.ts",
-        "lib/session*.ts",
+        "lib/auth/**",
+        "lib/server-session.ts",
         "lib/db*.ts",
         "app/api/auth/**"
       ],
