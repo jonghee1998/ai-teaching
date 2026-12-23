@@ -89,6 +89,7 @@ import {
 } from './a11y.mjs';
 import { expectedShotCounts, resolveScope, scopeLine, selectChecks } from './scope.mjs';
 import { gzipSync } from 'node:zlib';
+import { shootPage } from './same-page.mjs';
 import { STATUS_TEXT } from '../../lib/status-text.ts';
 import { ENTRY_GATE_ATTR, ENTRY_PASS_KEY } from '../../lib/entry-gate.ts';
 
@@ -2369,15 +2370,15 @@ async function shootSafari(chromeBrowser, base) {
   const runs = [{ b: chromeBrowser, tag: '', widths: [390] }, { b: wk, tag: '-webkit', widths: [390, 360] }];
   try {
     for (const { b, tag, widths } of runs) for (const w of widths) {
-      const ctx = await b.newContext({ viewport: { width: w, height: 844 }, isMobile: true, hasTouch: true });
+      const ctx = await newPassContext(b, { viewport: { width: w, height: 844 }, isMobile: true, hasTouch: true });
       const page = await ctx.newPage();
       for (const p of pages) {
         const label = `사파리 사진${tag || ' (크롬)'} ${w} ${p.path}`;
-        try {
-          await page.goto(base + p.path, { waitUntil: 'networkidle' });
-          await noHorizontalScroll(page, { name: 'mobile', width: w, height: 844 }, label);
-          await page.screenshot({ path: join(OUT, `${p.slug}${tag}-${w}.png`), fullPage: true });
-        } catch (err) { fail(`${label}: 확인 실패 (${String(err?.message ?? err).split('\n')[0]})`); }
+        await shootPage({
+          page, url: base + p.path, path: p.path, label, fail,
+          measure: () => noHorizontalScroll(page, { name: 'mobile', width: w, height: 844 }, label),
+          screenshot: () => page.screenshot({ path: join(OUT, `${p.slug}${tag}-${w}.png`), fullPage: true }),
+        });
       }
       await ctx.close();
     }
