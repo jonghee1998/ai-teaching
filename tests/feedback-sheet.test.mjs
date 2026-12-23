@@ -20,12 +20,14 @@ import {
   initialFeedbackForm,
   pickContext,
   remainingChars,
+  sendOutcome,
   sheetKeyAction,
   submitFeedback,
 } from '../lib/feedback-sheet.ts';
 import { checkFeedback, FEEDBACK_MESSAGES } from '../lib/feedback.ts';
 import { resolveLearnerSettings } from '../lib/learner-settings.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
+import { postJsonTimed } from '../lib/post-json.ts';
 import { FeedbackSheetView } from '../components/FeedbackSheetView.ts';
 import { FeedbackButton, HeaderFeedback } from '../components/FeedbackButton.ts';
 
@@ -163,6 +165,70 @@ test('보내는 중에는 버튼 비활성·중복 전송 없음', async () => {
   // 보내는 중에는 입력도 안 바뀜
   sheet.dispatch({ type: 'body', body: '다른 글' });
   assert.equal(sheet.state.body, SAMPLE);
+});
+
+test('sendOutcome 판정표: ok·400·429', () => {
+  assert.deepEqual(sendOutcome(201, { ok: true }), { ok: true });
+  assert.deepEqual(sendOutcome(200, { ok: true }), { ok: true });
+  assert.deepEqual(sendOutcome(400, { error: '서버 문구(가짜)' }), { ok: false, reason: 'invalid', error: '서버 문구(가짜)' });
+  assert.deepEqual(sendOutcome(400, null), { ok: false, reason: 'invalid', error: t.errInvalid });
+  assert.deepEqual(sendOutcome(429, null), { ok: false, reason: 'limited', error: t.errLimited });
+});
+
+test('sendOutcome 판정표: 모름은 unknown, 4xx는 failed', () => {
+  const unknown = [
+    [201, null], [201, {}], [201, { ok: false }], [201, { ok: 'true' }], [200, null],
+    [204, null], [302, null], [500, null], [504, null], [0, null],
+  ];
+  for (const [status, body] of unknown) {
+    assert.deepEqual(sendOutcome(status, body), { ok: false, reason: 'unknown', error: t.errUnknown }, `${status} ${JSON.stringify(body)}`);
+  }
+  for (const status of [403, 413, 415]) {
+    assert.deepEqual(sendOutcome(status, null), { ok: false, reason: 'failed', error: t.errFailed }, String(status));
+  }
+});
+
+test('의견 시트: 응답이 없으면 errUnknown으로 풀리고 입력이 남아 다시 보내면 sent', async () => {
+  const sheet = makeSheet('idea');
+  sheet.dispatch({ type: 'body', body: SAMPLE });
+  const states = [];
+  const dispatch = (a) => {
+    sheet.dispatch(a);
+    states.push(sheet.state.status);
+  };
+  const hang = (url, payload) => postJsonTimed(url, payload, { fetch: () => new Promise(() => {}), timeoutMs: 20 });
+  const out = await submitFeedback(sheet.state, ATTACH, dispatch, hang);
+  assert.equal(out.ok, false);
+  assert.equal(out.reason, 'unknown');
+  assert.deepEqual(states, ['sending', 'error']);
+  assert.equal(sheet.state.error, t.errUnknown);
+  assert.equal(sheet.state.kind, 'idea');
+  assert.equal(sheet.state.body, SAMPLE);
+
+  const ok = (url, payload) =>
+    postJsonTimed(url, payload, { fetch: async () => new Response('{"ok":true}', { status: 201 }), timeoutMs: 500 });
+  const again = await submitFeedback(sheet.state, ATTACH, dispatch, ok);
+  assert.deepEqual(again, { ok: true });
+  assert.equal(sheet.state.status, 'sent');
+  assert.equal(sheet.state.error, '', '앞 회차의 오류 문구가 남지 않음');
+});
+
+test('의견 시트: 201인데 본문이 null이면 성공 화면이 아니다', async () => {
+  const sheet = makeSheet('idea');
+  sheet.dispatch({ type: 'body', body: SAMPLE });
+  const post = (url, payload) => postJsonTimed(url, payload, { fetch: async () => new Response('', { status: 201 }), timeoutMs: 500 });
+  const out = await submitFeedback(sheet.state, ATTACH, sheet.dispatch, post);
+  assert.equal(out.reason, 'unknown');
+  const html = render(sheet.state);
+  assert.doesNotMatch(html, /data-feedback-sent/);
+  assert.match(html, new RegExp(`data-feedback-send=""[^>]*>${t.retry}</button>`));
+  assert.match(html, new RegExp(`<textarea[^>]*>${SAMPLE}</textarea>`));
+});
+
+test('FeedbackSheet.tsx는 postJsonTimed를 쓰고 옛 postJson 사용이 없다', () => {
+  const code = src('components/FeedbackSheet.tsx');
+  assert.match(code, /postJsonTimed/);
+  assert.doesNotMatch(code, /\bpostJson\b/);
 });
 
 test('종류·내용 없이 보내면 서버에 보내지 않고 해요체 안내', async () => {
