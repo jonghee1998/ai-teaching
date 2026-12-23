@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { START, findMarkers, kstToday } from './content-check.mjs';
+import { START, findMarkers, kstToday, requireOptionValue } from './content-check.mjs';
 
 const DOC = 'docs/CONTENT_REVIEW.md';
 const isObj = (v) => v !== null && typeof v === 'object';
@@ -114,10 +114,10 @@ export function runMonthly({ exec, readFile, writeFile, now, bodyPath, limit = 2
 }
 
 function parseCli(argv) {
-  if (argv.length !== 2 || argv[0] !== '--body-file' || !argv[1]) {
+  if (argv.length !== 2 || argv[0] !== '--body-file') {
     throw new Error('사용법: node scripts/content-check-issue.mjs --body-file <경로> (--body-file이 필요해요)');
   }
-  return argv[1];
+  return requireOptionValue('--body-file', argv[1]);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

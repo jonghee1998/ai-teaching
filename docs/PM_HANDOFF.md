@@ -1,5 +1,6 @@
 # PM 인수인계
 
+_마지막 갱신: 2026-12-22 (run #321 Step 2: 월 1회 점검 스크립트 두 개(`content:check`, `content-check-issue`)가 옵션 값 누락·빈 값·다음 옵션 삼킴을 DB 조회·파일 쓰기·git/gh 호출 전에 실패로 끝내게 함)_
 _마지막 갱신: 2026-12-22 (run #317 Step 2: 월 1회 점검 Issue 판단이 표시·요약 모양이 하나로 정해지지 않으면 gh를 부르지 않고 실패하게 하고, 운영 문서·테스트를 맞춤)_
 _마지막 갱신: 2026-12-19 (run #309 Step 2: 월 1회 점검 초안 yml이 `scripts/content-check-issue.mjs`를 쓰도록 바꾸고, 확인 실패 시 Issue 없이 실패하는 기준을 문서·테스트에 반영)_
 _마지막 갱신: 2026-12-12 (run #296 Step 1: 월 1회 내용 점검 운영 기준을 PROJECT_PLAN·CONTENT_REVIEW·PM_HANDOFF에서 같게 — 결과는 요약 Issue, 수정은 계획·PR — 하고 `tests/content-check.test.mjs`로 고정)_
@@ -77,6 +78,7 @@ _마지막 갱신: 2026-12-04 (#58 Step 6: 내용 변경 표시)_
 - 2026-12-18: CI 화면 테스트 스크린샷이 매번 "No files were found"로 안 남음 → 원인: upload-artifact@v4가 숨김 폴더(`.screens/`)를 기본으로 뺌. 조치: ci.yml 업로드에 `include-hidden-files: true` (허브 엔진 2.104.1, 재발 방지: 허브 workflow-lint 테스트 + 설정 점검 6번).
 - 2026-12-19: 화면 테스트가 모바일 묶음에서 주요 화면(home·start·lesson-1-3)을 크롬 390·사파리(WebKit) 390·360으로도 찍음(`<slug>-390.png`, `<slug>-webkit-<폭>.png`, 기대 장수에는 안 넣음). 아이폰은 사파리 엔진이라 크롬만으로는 못 잡는 모양이 있음. ci.yml에 webkit 설치, 엔진 사진 확인(`screens-proof.mjs`, 엔진 기준 사파리 390·360·크롬 390이 없으면 실패), PR에서 사진을 잡 로그에 남김(`screens-log.mjs out`). 엔진 2.141.0.
 - 2026-12-23: 화면 검사 브라우저 설치를 엔진 공통 `pw-install.sh`로(엔진 2.170.0): 6분에 끊고, 끊긴 설치가 남긴 apt-get·dpkg를 최대 2분 기다린 뒤 정리해 한 번 더 깖. 단계 제한 16분, 화면 잡 25분. 엔진이 그 전 판이면 예전 명령(`npx playwright install --with-deps chromium webkit`). 계기: 허브 #847에서 첫 설치가 끊기면 두 번째가 잠금에 걸려 실패, 이 저장소는 시간 제한·다시 깔기가 없어 멈추면 잡 20분을 다 썼음. 재발 방지는 허브 `pw-install.test`.
+- 2026-12-23: 화면 검사 브라우저용 시스템 패키지(.deb)를 `~/.orch-apt`에 보관(엔진 2.178.0, `actions/cache` 러너 이미지별 열쇠 + 설치에 `PW_APT_CACHE`): 우분투 미러가 느려도(퀀트 #671 약 100KB/s, webkit용 140MB) 받기를 건너뜀, 못 꺼내도 설치는 그대로. 재발 방지: 허브 `pw-install.test`.
 - 2026-12-11: `orchestrator`·`pm-merge`가 `pull_request_target`으로 깰 때마다 startup_failure(2026-12-03부터). 원인: GitHub이 2026-12-02부터 공개 저장소에서 이 이벤트를 막음. 조치: 허브 엔진 2.23.4에 맞춰 호출 파일에서 뺌(반영은 push(main)로 바로, 반영 없이 닫은 최종 PR은 다음 순찰이 취소). 재발 방지: 허브 `check-projects` E2가 이 트리거를 쓰면 ❌.
 - 2026-12-04: 병렬 계획(#58·#60·#62) 중 수정·감사 작업이 cancelled → 원인: orch-usage 대기 칸 1개. 조치: 엔진 2.9.1 동기화(일반 수정은 대기열 밖), 감사 취소는 본문 수정으로 재요청.
 - 2026-12-04: 1모듈이 '합니다'체로 작성됨 → 원인: 해요체 규칙이 문서에 없었음(PRODUCT.md에만). 조치: CONTENT_GUIDE 말투 절 + 정리 계획 #30.
