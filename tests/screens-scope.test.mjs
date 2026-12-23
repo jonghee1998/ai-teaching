@@ -146,6 +146,13 @@ test('명령줄 스크립트만 바뀌면 none, scripts/screens는 full', () => 
   assert.equal(decideScope({ baseRef: 'orch/run-1', changedFiles: ['scripts/screens/run.mjs'] }).mode, 'full');
 });
 
+test('docs/impact-map.json이 바뀌면 문서 속에 섞여도 full (CI가 사진을 요구함)', () => {
+  const alone = decideScope({ baseRef: 'orch/run-1', changedFiles: ['docs/impact-map.json'] });
+  assert.equal(alone.mode, 'full', JSON.stringify(alone));
+  assert.equal(decideScope({ baseRef: 'orch/run-1', changedFiles: ['docs/x.md', 'docs/impact-map.json'] }).mode, 'full');
+  assert.equal(decideScope({ baseRef: 'orch/run-1', changedFiles: ['docs/architecture.json'] }).mode, 'none');
+});
+
 test("명령줄 스크립트 네 개와 app/start/page.tsx 함께: scoped ['/start']", () => {
   for (const files of [[...CLI, 'app/start/page.tsx'], ['app/start/page.tsx', ...[...CLI].reverse()]]) {
     const got = decideScope({ baseRef: 'orch/run-1', changedFiles: files });

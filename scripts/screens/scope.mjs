@@ -52,6 +52,11 @@ export function decideScope({ baseRef, changedFiles, forceFull = false, pages = 
     return { mode: 'full', reason: '검사 코드 변경: scripts/screens' };
   }
 
+  // 화면 검사를 돌릴지 정하는 설정(uiPaths·screensSkipPaths): CI가 이 파일 변경으로 검사를 돌리면 사진이 있어야 해요.
+  if (files.includes('docs/impact-map.json')) {
+    return { mode: 'full', reason: '검사 설정 변경: docs/impact-map.json' };
+  }
+
   const known = knownPaths(pages, extraPages);
   const paths = [];
   const lessons = [];
