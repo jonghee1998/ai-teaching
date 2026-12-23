@@ -1,5 +1,6 @@
 # PM 인수인계
 
+_마지막 갱신: 2026-12-23 (run #327 Step 1: 화면 검사의 사파리 사진(`shootSafari`)이 `newPassContext`로 게이트를 건너뛰고, 찍기 전에 `samePage`로 주소를 확인해 다른 화면이면 사진 없이 실패. `tests/screens-context.test.mjs`가 run.mjs의 `newContext` 직접 호출을 허용 목록으로 제한)_
 _마지막 갱신: 2026-12-22 (run #321 Step 2: 월 1회 점검 스크립트 두 개(`content:check`, `content-check-issue`)가 옵션 값 누락·빈 값·다음 옵션 삼킴을 DB 조회·파일 쓰기·git/gh 호출 전에 실패로 끝내게 함)_
 _마지막 갱신: 2026-12-22 (run #317 Step 2: 월 1회 점검 Issue 판단이 표시·요약 모양이 하나로 정해지지 않으면 gh를 부르지 않고 실패하게 하고, 운영 문서·테스트를 맞춤)_
 _마지막 갱신: 2026-12-19 (run #309 Step 2: 월 1회 점검 초안 yml이 `scripts/content-check-issue.mjs`를 쓰도록 바꾸고, 확인 실패 시 Issue 없이 실패하는 기준을 문서·테스트에 반영)_
