@@ -169,16 +169,21 @@ export type AdminHandledViewProps = {
   onMark?: () => void;
 };
 
-/** 처리 완료 API 응답 → 다음 상태. 200이면 처리 시각, 그 밖은 안내 문구. */
+/**
+ * 처리 완료 API 응답 → 다음 상태. 200이고 handledAt이 날짜로 읽히는 글자일 때만 완료(처리 시각)예요.
+ * 404는 찾을 수 없음, 그 밖의 4xx는 서버가 쓰기 전에 거절한 것이라 '표시하지 못했어요'(errFailed)라고 말해요.
+ * 나머지(응답 없음 0·5xx·본문이 비었거나 모양이 틀린 2xx)는 표시됐는지 알 수 없으니 errUnknown으로 안내해요.
+ */
 export function adminHandledResult(
   status: number,
   body: Record<string, unknown> | null,
 ): { kind: 'done'; handledAt: string } | { kind: 'err'; text: string } {
   const t = UI_TEXT.admin.feedback;
   const at = body?.handledAt;
-  if (status === 200 && typeof at === 'string' && at) return { kind: 'done', handledAt: at };
+  if (status === 200 && typeof at === 'string' && !Number.isNaN(Date.parse(at))) return { kind: 'done', handledAt: at };
   if (status === 404) return { kind: 'err', text: t.errNotFound };
-  return { kind: 'err', text: t.errFailed };
+  if (status >= 400 && status < 500) return { kind: 'err', text: t.errFailed };
+  return { kind: 'err', text: t.errUnknown };
 }
 
 export function AdminHandledView(p: AdminHandledViewProps): ReactElement {

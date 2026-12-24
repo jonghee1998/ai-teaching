@@ -11,7 +11,7 @@ import {
 } from '../lib/feedback-sheet';
 import type { FeedbackKind } from '../lib/feedback';
 import { trapFocusIndex } from '../lib/learner-settings';
-import { postJson } from '../lib/post-json';
+import { postJsonTimed } from '../lib/post-json';
 import { FeedbackSheetView } from './FeedbackSheetView';
 
 // 의견 보내기 시트(상태·포커스). 그림은 FeedbackSheetView, 계산은 lib/feedback-sheet.ts.
@@ -85,7 +85,7 @@ export function FeedbackSheet({
   }
 
   function submit() {
-    void submitFeedback(state, attachment, (a) => alive.current && dispatch(a), postJson);
+    void submitFeedback(state, attachment, (a) => alive.current && dispatch(a), (url, payload) => postJsonTimed(url, payload));
   }
 
   return (

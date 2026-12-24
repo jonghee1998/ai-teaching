@@ -231,6 +231,13 @@ test('가입자 상세: reset 칸을 진도 아래에 넣고, 페이지는 Admin
   assert.match(client, /\/api\/admin\/users\/\$\{encodeURIComponent\(userId\)\}\/reset-password/);
   assert.doesNotMatch(strip(client), /localStorage|sessionStorage|console\./, '평문 저장·로그 없음');
   assert.match(client, /setTemporaryPassword\(null\)/, '닫으면 평문을 버림');
+  // 제한 시간이 있는 보내기: 응답이 없어도 결과 모름 안내와 함께 확인 칸으로 돌아가 다시 누를 수 있어요.
+  const code = strip(client);
+  assert.match(code, /postJsonTimed\(`\/api\/admin\/users\/\$\{encodeURIComponent\(userId\)\}\/reset-password`, \{\}\)/);
+  assert.doesNotMatch(code, /\bpostJson\b/, '제한 시간 없는 옛 postJson을 쓰지 않음');
+  assert.equal((code.match(/postJsonTimed\(/g) ?? []).length, 1, '자동으로 다시 보내지 않음');
+  assert.match(code, /catch \{\s*next = adminResetResult\(0, null\);\s*\}/);
+  assert.match(code, /setMessage\(\{ kind: 'err', text: next\.text \}\);\s*setPhase\('confirm'\);/, '실패·모름이면 확인 칸으로');
 });
 
 test('문구: 비밀번호 초기화 문구는 해요체', () => {
