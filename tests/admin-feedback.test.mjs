@@ -21,6 +21,7 @@ import {
   sortLessonIds,
 } from '../lib/admin-feedback-calc.ts';
 import { AdminFeedbackView, AdminHandledView, AdminView, adminHandledResult } from '../components/AdminView.ts';
+import { postJsonTimed } from '../lib/post-json.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
 import * as handledRoute from '../app/api/admin/feedback/[id]/handled/route.ts';
 
@@ -168,9 +169,47 @@ test('adminHandledResult: 200 + handledAt만 완료, 404·그 밖은 안내', ()
     kind: 'done',
     handledAt: '2026-12-04T01:00:00.000Z',
   });
-  assert.deepEqual(adminHandledResult(200, {}), { kind: 'err', text: t.errFailed });
+  assert.deepEqual(adminHandledResult(200, {}), { kind: 'err', text: t.errUnknown });
   assert.deepEqual(adminHandledResult(404, { error: 'x' }), { kind: 'err', text: t.errNotFound });
-  for (const s of [0, 400, 403, 415, 500]) assert.deepEqual(adminHandledResult(s, null), { kind: 'err', text: t.errFailed });
+  for (const s of [400, 403, 415]) assert.deepEqual(adminHandledResult(s, null), { kind: 'err', text: t.errFailed });
+  for (const s of [0, 500]) assert.deepEqual(adminHandledResult(s, null), { kind: 'err', text: t.errUnknown });
+});
+
+test('adminHandledResult 판정표: 결과를 모르면 errUnknown, 4xx는 errFailed, 404는 errNotFound', () => {
+  assert.equal(
+    t.errUnknown,
+    '처리 완료로 표시됐는지 확인하지 못했어요. 한 번 더 눌러 주세요. 이미 표시됐다면 처음 시각이 그대로 남아요.',
+  );
+  const at = '2026-12-04T01:00:00.000Z';
+  const cases = [
+    // 모름: 응답 없음·서버 오류·2xx인데 본문이 비었거나 모양이 틀림
+    [0, null, t.errUnknown],
+    [500, null, t.errUnknown],
+    [504, null, t.errUnknown],
+    [200, null, t.errUnknown],
+    [200, {}, t.errUnknown],
+    [200, { handledAt: '' }, t.errUnknown],
+    [200, { handledAt: '   ' }, t.errUnknown],
+    [200, { handledAt: '날짜 아님' }, t.errUnknown],
+    [200, { handledAt: 5 }, t.errUnknown],
+    [200, { handledAt: null }, t.errUnknown],
+    [204, null, t.errUnknown],
+    // 시각이 있어도 200이 아니면 완료가 아님
+    [201, { handledAt: at }, t.errUnknown],
+    [500, { handledAt: at }, t.errUnknown],
+    // 경계: 400~499만 '표시하지 못했어요'
+    [399, null, t.errUnknown],
+    [400, null, t.errFailed],
+    [403, null, t.errFailed],
+    [415, null, t.errFailed],
+    [429, null, t.errFailed],
+    [499, null, t.errFailed],
+    [404, null, t.errNotFound],
+  ];
+  for (const [status, body, text] of cases) {
+    assert.deepEqual(adminHandledResult(status, body), { kind: 'err', text }, `${status} ${JSON.stringify(body)}`);
+  }
+  assert.deepEqual(adminHandledResult(200, { handledAt: at }), { kind: 'done', handledAt: at });
 });
 
 // ---------- 화면 ----------
@@ -292,6 +331,35 @@ test('처리 칸: 보내는 중·완료·오류 그림', () => {
   assert.match(err, /role="alert">/);
 });
 
+test('처리 완료: 응답이 없으면 errUnknown 안내와 함께 버튼이 풀리고, 다시 누르면 처음 시각으로 완료', async () => {
+  // 컴포넌트(AdminFeedbackHandled)의 try/catch와 같은 순서: 끝나지 않는 fetch → reject → adminHandledResult(0, null)
+  await assert.rejects(
+    postJsonTimed('/api/admin/feedback/7/handled', {}, { fetch: () => new Promise(() => {}), timeoutMs: 20 }),
+    /timeout/,
+  );
+  const lost = adminHandledResult(0, null);
+  assert.equal(lost.kind, 'err');
+  const html = renderToStaticMarkup(createElement(AdminHandledView, { handledAt: null, busy: false, message: lost }));
+  assert.ok(html.includes(`role="alert">${t.errUnknown}</span>`), html);
+  assert.match(html, /<button type="button" class="btn outline">처리 완료<\/button>/);
+  assert.doesNotMatch(html, /disabled/);
+  assert.match(html, /data-handled="false"/, '완료로 보이지 않음');
+
+  // 앞 요청이 이미 저장됐다면 서버는 처음 시각을 돌려줘요.
+  const first = '2026-12-04T01:00:00.000Z';
+  const res = await postJsonTimed('/api/admin/feedback/7/handled', {}, {
+    fetch: async () => Response.json({ id: '7', handledAt: first }),
+    timeoutMs: 500,
+  });
+  const next = adminHandledResult(res.status, res.body);
+  assert.deepEqual(next, { kind: 'done', handledAt: first });
+  const done = renderToStaticMarkup(
+    createElement(AdminHandledView, { handledAt: next.handledAt, message: { kind: 'ok', text: t.marked } }),
+  );
+  assert.ok(done.includes(t.handledAt('2026.12.04 10:00')));
+  assert.doesNotMatch(done, /<button|role="alert"/);
+});
+
 test('빈 상태: 기본 조건이면 처음 안내, 조건을 바꿨으면 조건 안내. 순위가 없으면 순위 빈 안내', () => {
   const plain = render(data({ items: [], total: 0, filter: { ...DEFAULT_FEEDBACK_FILTER }, ranking: [], lessons: [] }));
   assert.ok(plain.includes(t.empty));
@@ -333,5 +401,9 @@ test('피드백 페이지: searchParams를 parseFeedbackFilter로 읽어 로더�
   assert.match(src, /renderHandled=\{\(item\) => <AdminFeedbackHandled id=\{item\.id\} \/>\}/);
   const client = read('components/AdminFeedbackHandled.tsx');
   assert.match(client, /^'use client';/);
-  assert.match(client, /postJson\(`\/api\/admin\/feedback\/\$\{encodeURIComponent\(id\)\}\/handled`, \{\}\)/);
+  assert.match(client, /postJsonTimed\(`\/api\/admin\/feedback\/\$\{encodeURIComponent\(id\)\}\/handled`, \{\}\)/);
+  const code = strip(client);
+  assert.doesNotMatch(code, /\bpostJson\b/, '제한 시간 없는 옛 postJson을 쓰지 않음');
+  assert.equal((code.match(/postJsonTimed\(/g) ?? []).length, 1, '자동으로 다시 보내지 않음');
+  assert.match(code, /catch \{\s*next = adminHandledResult\(0, null\);\s*\}\s*setBusy\(false\);/, '응답이 없어도 버튼이 풀림');
 });
