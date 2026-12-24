@@ -1,5 +1,6 @@
 # PM 인수인계
 
+_마지막 갱신: 2026-12-24 (run #347 Step 1·2: 의견 보내기 시트와 관리 화면 '처리 완료'·'비밀번호 초기화' 버튼이 제한 시간 있는 `postJsonTimed`(`lib/post-json.ts`, 요청 하나에 10초)로 보내고, 모름(시간 초과·5xx·본문 모양 틀림)은 성공으로도 실패로도 단정하지 않고 `errUnknown`으로 안내해 다시 누를 수 있음 — 자동 재전송 없음, 의견은 같은 글이 두 번 저장될 수 있음(허용), 처리 완료는 처음 시각 유지. 계정 화면은 아래 '다음 할 일' 맨 끝 항목)_
 _마지막 갱신: 2026-12-23 (run #337 Step 2: 내 정보(/me) 진도 칸(`meProgressState`)과 내 AI 구성 칸(`loadMeProfile`) 읽기에 제한 시간(요청 하나에 10초)을 넣어 응답이 없으면 '다시 불러오기'를 보이고, '진도 처음부터 다시'는 200 본문의 새 epoch(0 이상의 정수)를 확인한 뒤에만 브라우저 기록을 지움 — 아니면 실패로 두고 다시 누를 수 있음)_
 _마지막 갱신: 2026-12-23 (run #337 Step 1: 진도·퀴즈 저장소(`lib/progress-store.ts`)의 모든 요청에 제한 시간(`withFetchTimeout`, 요청 하나에 10초)을 넣고, 모름(시간 초과·본문 모양 틀림 등)을 로그인 전·저장됨으로 치지 않음 — seen·done은 200 본문의 lessonId·시각, 퀴즈는 ok:true일 때만 'saved')_
 _마지막 갱신: 2026-12-23 (run #330 Step 2: '내 AI' 시트는 설정을 못 읽으면 편집 칸 대신 실패 문구와 '다시 불러오기'를 보이고, 첫 설문은 저장이 실패하면 이동하지 않고 문구와 '저장하지 않고 시작해요' 링크를 보임. 화면 검사에 두 실패 흐름 추가)_
@@ -128,3 +129,4 @@ _마지막 갱신: 2026-12-04 (#58 Step 6: 내용 변경 표시)_
 4. 5단계: 사용자 Vercel Import + Neon 연결, ADMIN_LOGIN_IDS — [docs/DEPLOY.md](DEPLOY.md) 절차대로 — 0.의 5와 같은 일.
 - PM: .github/workflows/ci.yml screens-part를 크기×몫 네 개로 나누기(사파리 사진 확인 screens-proof는 mobile·pages에서만, 스크린샷 묶음 이름에 몫 넣기) — 검사 코드는 `SCREENS_PART`(`pages`·`lessons`)를 이미 알아요(`docs/ORCH_MANUAL.md` '몫').
 - **이관 묶음 400 멈춤(run #330 Step 2에서 발견)**: 이관 묶음 하나가 400(지운 레슨 ID·없어진 요금제 등)이면 lib/learner-store.ts runImport가 retry-later로 멈춰 그 묶음과 뒤 묶음이 계속 안 옮겨짐 — 이관 코드라 별도 실행(auto_merge false)으로 고칠 후보.
+- **로그인·가입·복구·내 정보 화면의 응답 없음·이상한 응답**: LoginForm·SignupForm·RecoverForm·MeActions·AccountSection은 아직 제한 시간 없는 postJson·sendJson을 쓰고 본문을 확인하지 않고 200·201을 성공으로 침(가입·복구는 응답에 복구 코드가 없어도 안내 없이 이동 — lib/account-flow.ts onSuccess, 로그아웃·탈퇴는 status 200만 보고 브라우저 기록을 지움). 시간 초과로 끊으면 한 번만 보이는 복구 코드를 잃을 수 있어 문구·순서를 정해야 하고 인증 쪽이라 별도 실행(auto_merge false)으로 고칠 후보.
