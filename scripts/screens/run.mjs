@@ -82,10 +82,12 @@ import {
   FOCUS_TABS,
   collectA11y,
   contrastFailures,
+  contrastRatio,
   focusState,
   focusVisible,
   headingProblems,
   kb,
+  parseColor,
 } from './a11y.mjs';
 import { applyPart, expectedShotCounts, isPartEmpty, partFor, resolveScope, scopeLine, selectChecks, shootsSafari } from './scope.mjs';
 import { gzipSync } from 'node:zlib';
@@ -419,6 +421,24 @@ async function checkStart(page, label) {
   const ais = await page.locator('input[name="ai"]').count();
   check(levels === 5 && unsure === 1, `${label}: 수준 선택지 4개 + '잘 모르겠어요' (${levels}개, 모르겠어요 ${unsure})`);
   check(ais === 4, `${label}: AI 선택지 4개 (${ais}개)`);
+  // 그림 요소 대비(WCAG 1.4.11, 3:1). 못 읽은 색과 반투명 색(실제 보이는 색을 모름)은 null로 두고 실패로 쳐요.
+  const marks = await page.locator('.choice input:not(:checked) + .mark').evaluateAll((els) =>
+    els.map((e) => {
+      const s = getComputedStyle(e);
+      return { border: s.borderTopColor, background: s.backgroundColor };
+    }),
+  );
+  const ratios = marks.map((m) => {
+    const border = parseColor(m.border);
+    const background = parseColor(m.background);
+    return border?.a === 1 && background?.a === 1 ? contrastRatio(border, background) : null;
+  });
+  const unread = ratios.filter((r) => r === null).length;
+  const known = ratios.filter((r) => r !== null);
+  check(
+    ratios.length === 5 && unread === 0 && known.every((r) => r >= 3),
+    `${label}: 고르지 않은 동그라미 테두리 대비 3:1 이상 (${ratios.length}개, 가장 낮은 대비 ${known.length ? `${Math.min(...known)}:1` : '없음'}${unread ? `, 색을 못 읽음 ${unread}개` : ''})`,
+  );
 }
 
 const PENDING = '확인 중';
