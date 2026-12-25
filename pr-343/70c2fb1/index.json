@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "repo": "jonghee1998/ai-teaching",
+  "pr": 343,
+  "sha": "70c2fb1e2e92b28910593d2dd246a7b63c778688",
+  "dir": "pr-343/70c2fb1",
+  "runId": "51407975956",
+  "publishedAt": "2026-12-23T18:35:23.955Z",
+  "files": [],
+  "skipped": [],
+  "shots": [
+    {
+      "name": "desktop-admin-feedback-list.png",
+      "pixels": "4d3e4dbb7cdca39e18c9f3b63e6b480e56ed26ebbc4383d6efbe3b2cf606aa87"
+    },
+    {
+      "name": "desktop-admin-feedback.png",
+      "pixels": "c79c5cc9aabacdbc124cab9bf9d63da3e5e69106bd64c7b59d3409de31470267"
+    },
+    {
+      "name": "desktop-admin-user-detail.png",
+      "pixels": "cf364041f815f3b263e6edfdcf68a5ba65f377dde5af91f5eec5d1a35d924586"
+    },
+    {
+      "name": "desktop-admin-user-reset-confirm.png",
+      "pixels": "66c98dea6273384a961fb27010654ba1b461b14e5ef6e8ceed3d5088628b8c12"
+    },
+    {
+      "name": "desktop-admin-user-reset-done.png",
+      "pixels": "ba3e907c88d580b1abc06c9c36fe8557f50e9cf3db6d1c7647226ca0eace89b3"
+    },
+    {
+      "name": "desktop-admin-users-list.png",
+      "pixels": "d7bd5072825c7da7cd33bc4db1a59689c8c50a52e31b53169d3be3c1ca947882"
+    },
+    {
+      "name": "desktop-admin-users.png",
+      "pixels": "aabc0dc997fe7bb3d0fe4b33ec12b26d3d2f6a7bbe22f2910cb866aaffff0042"
+    },
+    {
+      "name": "mobile-admin-feedback-list.png",
+      "pixels": "5212a8cb5eb182cdcfe8996c8d4a02410c3f2a86fe861f53f7966fc39dcb05fd"
+    },
+    {
+      "name": "mobile-admin-feedback.png",
+      "pixels": "e14d990144d883ae73418ef10f5c99cb04471a20a651d805331c711a8a79541e"
+    },
+    {
+      "name": "mobile-admin-user-detail.png",
+      "pixels": "df28b2131ca4dcfa735a77ee1347c897e1cc2f5f9c31f6a2f8f5945518d4bc4a"
+    },
+    {
+      "name": "mobile-admin-user-reset-confirm.png",
+      "pixels": "ba0d365bd01d6d1372d83b65b47f702bcd73ab278ba8c7e7e73f3aa0204f9d48"
+    },
+    {
+      "name": "mobile-admin-user-reset-done.png",
+      "pixels": "f1768990d6bc698ca69a3cf7c3dda09c1a18e520bc7e6a8e8929a8bf985a2f45"
+    },
+    {
+      "name": "mobile-admin-users-list.png",
+      "pixels": "77f1eed09c28be35615f258f20f42a78c7e75140abdb6f76fa792c21e530d34d"
+    },
+    {
+      "name": "mobile-admin-users.png",
+      "pixels": "d27144b2ed471a657ac96d733faffcbc7a8c3d0249cdd0cebc6f52d6282cda69"
+    }
+  ],
+  "covers": []
+}

@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "repo": "jonghee1998/ai-teaching",
+  "pr": 315,
+  "sha": "21260a68a94aadb73ec590baae8bae46e56ec7f2",
+  "dir": "pr-315/21260a6",
+  "runId": "51116152100",
+  "publishedAt": "2026-12-22T17:02:49.809Z",
+  "files": [
+    {
+      "name": "home-webkit-390.png",
+      "path": "pr-315/21260a6/home-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "home",
+      "bytes": 36115
+    },
+    {
+      "name": "lesson-1-3-webkit-390.png",
+      "path": "pr-315/21260a6/lesson-1-3-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "lesson-1-3",
+      "bytes": 36115
+    },
+    {
+      "name": "start-webkit-390.png",
+      "path": "pr-315/21260a6/start-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "start",
+      "bytes": 36115
+    },
+    {
+      "name": "home-webkit-360.png",
+      "path": "pr-315/21260a6/home-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "home",
+      "bytes": 35796
+    },
+    {
+      "name": "lesson-1-3-webkit-360.png",
+      "path": "pr-315/21260a6/lesson-1-3-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "lesson-1-3",
+      "bytes": 35796
+    },
+    {
+      "name": "start-webkit-360.png",
+      "path": "pr-315/21260a6/start-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "start",
+      "bytes": 35796
+    },
+    {
+      "name": "home-390.png",
+      "path": "pr-315/21260a6/home-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "home",
+      "bytes": 26723
+    },
+    {
+      "name": "lesson-1-3-390.png",
+      "path": "pr-315/21260a6/lesson-1-3-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "lesson-1-3",
+      "bytes": 26723
+    },
+    {
+      "name": "start-390.png",
+      "path": "pr-315/21260a6/start-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "start",
+      "bytes": 26723
+    }
+  ],
+  "skipped": []
+}

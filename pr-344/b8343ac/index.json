@@ -1,0 +1,504 @@
+{
+  "schema": 1,
+  "repo": "jonghee1998/ai-teaching",
+  "pr": 344,
+  "sha": "b8343ac8c1211a62b038cdfdf95bdf84fec4b212",
+  "dir": "pr-344/b8343ac",
+  "runId": "51410683655",
+  "publishedAt": "2026-12-23T18:52:33.666Z",
+  "files": [
+    {
+      "name": "home-webkit-390.png",
+      "path": "pr-344/b8343ac/home-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "home",
+      "bytes": 330589
+    },
+    {
+      "name": "lesson-1-3-webkit-390.png",
+      "path": "pr-344/b8343ac/lesson-1-3-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "lesson-1-3",
+      "bytes": 339989
+    },
+    {
+      "name": "start-webkit-390.png",
+      "path": "pr-344/b8343ac/start-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "start",
+      "bytes": 96647
+    },
+    {
+      "name": "home-webkit-360.png",
+      "path": "pr-344/b8343ac/home-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "home",
+      "bytes": 331942
+    },
+    {
+      "name": "lesson-1-3-webkit-360.png",
+      "path": "pr-344/b8343ac/lesson-1-3-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "lesson-1-3",
+      "bytes": 337990
+    },
+    {
+      "name": "start-webkit-360.png",
+      "path": "pr-344/b8343ac/start-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "start",
+      "bytes": 96423
+    },
+    {
+      "name": "home-390.png",
+      "path": "pr-344/b8343ac/home-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "home",
+      "bytes": 243028
+    },
+    {
+      "name": "lesson-1-3-390.png",
+      "path": "pr-344/b8343ac/lesson-1-3-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "lesson-1-3",
+      "bytes": 231180
+    },
+    {
+      "name": "start-390.png",
+      "path": "pr-344/b8343ac/start-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "start",
+      "bytes": 71134
+    }
+  ],
+  "skipped": [],
+  "shots": [
+    {
+      "name": "desktop-about.png",
+      "pixels": "27921cb1873f6ccf3dedcb2d7e215dd8ee623c26e57e74de801b184789eaacb9"
+    },
+    {
+      "name": "desktop-admin-feedback-list.png",
+      "pixels": "4d3e4dbb7cdca39e18c9f3b63e6b480e56ed26ebbc4383d6efbe3b2cf606aa87"
+    },
+    {
+      "name": "desktop-admin-feedback.png",
+      "pixels": "c79c5cc9aabacdbc124cab9bf9d63da3e5e69106bd64c7b59d3409de31470267"
+    },
+    {
+      "name": "desktop-admin-user-detail.png",
+      "pixels": "cf364041f815f3b263e6edfdcf68a5ba65f377dde5af91f5eec5d1a35d924586"
+    },
+    {
+      "name": "desktop-admin-user-reset-confirm.png",
+      "pixels": "66c98dea6273384a961fb27010654ba1b461b14e5ef6e8ceed3d5088628b8c12"
+    },
+    {
+      "name": "desktop-admin-user-reset-done.png",
+      "pixels": "ba3e907c88d580b1abc06c9c36fe8557f50e9cf3db6d1c7647226ca0eace89b3"
+    },
+    {
+      "name": "desktop-admin-users-list.png",
+      "pixels": "d7bd5072825c7da7cd33bc4db1a59689c8c50a52e31b53169d3be3c1ca947882"
+    },
+    {
+      "name": "desktop-admin-users.png",
+      "pixels": "aabc0dc997fe7bb3d0fe4b33ec12b26d3d2f6a7bbe22f2910cb866aaffff0042"
+    },
+    {
+      "name": "desktop-diagram-detail.png",
+      "pixels": "4383cdda74ae4e607fd2eef7f897bd3150c5b869d2be836e7fc673f639cfaf76"
+    },
+    {
+      "name": "desktop-error.png",
+      "pixels": "160100b4634e7a7c8ec1ef61a3ff6ec3905e17442f26259f71f8c1833d69e16a"
+    },
+    {
+      "name": "desktop-feedback-header.png",
+      "pixels": "3c222dab6dc88aaf1bd5eed6be97f1670e0ae1ef48ffe3180fd5502d1d6daa97"
+    },
+    {
+      "name": "desktop-feedback-lesson.png",
+      "pixels": "0f94163432609f3675af6a70f7ab00f88df28968338d753b1b1a4822ee797992"
+    },
+    {
+      "name": "desktop-glossary.png",
+      "pixels": "a994dbad26c58065c2eb3059f917b7a5f980eccc8f96c204284dfa7714e6da6a"
+    },
+    {
+      "name": "desktop-home-account.png",
+      "pixels": "ed150343f128faf0c53f7f1cf00ae09ef03c68de5a25c79366614e2c20d6d289"
+    },
+    {
+      "name": "desktop-home-blocked.png",
+      "pixels": "c5c74dcc669bb02df0218d1c5293413e2bd018459f4ca29d1df0f0c8aaffaa08"
+    },
+    {
+      "name": "desktop-home-fresh.png",
+      "pixels": "bc3faf95ff7a2027e156bae3d34dba4ecc9768cadbe2eddccf058cf219cf42ce"
+    },
+    {
+      "name": "desktop-home-local.png",
+      "pixels": "391f89dfc9433b1b0548bfa0136fd1bb060c266269cbb25e0c54cb6c8650feec"
+    },
+    {
+      "name": "desktop-home-new.png",
+      "pixels": "c5c74dcc669bb02df0218d1c5293413e2bd018459f4ca29d1df0f0c8aaffaa08"
+    },
+    {
+      "name": "desktop-home.png",
+      "pixels": "4e7046f4f6264dbbf25c9201f4ee71dfaf381dafce130d1f14ad7c64b63cd835"
+    },
+    {
+      "name": "desktop-lesson-1-3-two-ai.png",
+      "pixels": "fbbd2ebc25081bc88bfc11812dfb69d234f31794b6feb3d37f4701a4e49c5296"
+    },
+    {
+      "name": "desktop-lesson-1-3.png",
+      "pixels": "6d6af4a3d1bc88361dcd3cc830b9a5212bcb0b8083588f4d367f0b70b0cecb36"
+    },
+    {
+      "name": "desktop-lesson-3-1.png",
+      "pixels": "2a1e367eaec26d446eefd2a34e7c3f0d50d76ea5e61cc6a1013663b99f762cc7"
+    },
+    {
+      "name": "desktop-lesson-5-3.png",
+      "pixels": "bda9c0f8bcba704978fb71fd5d298e1752846aede8a3b7dcda7b11e920aafd43"
+    },
+    {
+      "name": "desktop-lesson-5-7.png",
+      "pixels": "e6a21e0c16b15fe7004758cb533eb660d386c005eb4890d6aa8d187d00f38f2f"
+    },
+    {
+      "name": "desktop-lesson-5-8.png",
+      "pixels": "39ef276e1752d43370f818849a5dd803e608bd610baa31ffe5b93c220baffc11"
+    },
+    {
+      "name": "desktop-lesson-8-1.png",
+      "pixels": "db32edb8455c8629d2194ca4678567f609e5179c12ed781f7b72c1bac3a1f075"
+    },
+    {
+      "name": "desktop-lesson-v3-guide.png",
+      "pixels": "200a97bb7dc921d3f1fd738fe61a23681bf633486ca0c4ba83bc183a7d41d257"
+    },
+    {
+      "name": "desktop-login.png",
+      "pixels": "9c5c1e60f884c232d135548610ba99ab5177097545df5f7b030e21c1cffa6391"
+    },
+    {
+      "name": "desktop-not-found.png",
+      "pixels": "bbf4c280fa7684c077fa724932c19f62d917d22d55b38646be5c2fae89e02c59"
+    },
+    {
+      "name": "desktop-progress.png",
+      "pixels": "6d3c55069f5c72da89155f33bd853900c6e4d1c2e6c32b9afb303acb5a84e167"
+    },
+    {
+      "name": "desktop-sheet.png",
+      "pixels": "1eb67c2004c76132be4b88f211a8860f626db84f652d666928fc76e10880d78a"
+    },
+    {
+      "name": "desktop-signup.png",
+      "pixels": "1cbba270ce62c41040738a8867af305fc272b287714757216ebac6999a6c3867"
+    },
+    {
+      "name": "desktop-start-diagnosis.png",
+      "pixels": "fadc6834eacd8aa73edc5c672472db47b83ec73e85ad0e6595b41d681b56328d"
+    },
+    {
+      "name": "desktop-start.png",
+      "pixels": "579400742d2b45cd56adba8b44b669a9b677c13ff6721e8e44af4e43c575e584"
+    },
+    {
+      "name": "desktop-updates-news.png",
+      "pixels": "ea2aa3a5d90bce70fa9a8d2d3e5447d3ad02cc81b9152a51d610d6b9502123f5"
+    },
+    {
+      "name": "desktop-updates-review.png",
+      "pixels": "ae7b76cb878091df639c0f018cd7d20474bacaaf46aca5da6df36e2ebdfb95a0"
+    },
+    {
+      "name": "header-desktop-admin.png",
+      "pixels": "645c80815a1345473ab7c0dfb3b57a42de5ba6e676be6c428f24d286de51ac5b"
+    },
+    {
+      "name": "header-desktop-guest.png",
+      "pixels": "cf8eef4008d5c79d084a959a11a006dce19840f65a798e4fcc6568d4a312e268"
+    },
+    {
+      "name": "header-desktop-two-ais.png",
+      "pixels": "c7fab1569c6f8e62407255815034d2e61f147dbe67cb86a9bacd5028d817e43c"
+    },
+    {
+      "name": "header-desktop-user.png",
+      "pixels": "951f71a3b3dd69c53bc7546fc06b0cf627b3da2ce0cfef078c7129340adb9036"
+    },
+    {
+      "name": "header-mobile-admin.png",
+      "pixels": "30ff9865759a9af841e737fa84e8b519dc8a01571c58e3bb83faa2f0b2ce1ff6"
+    },
+    {
+      "name": "header-mobile-guest.png",
+      "pixels": "33f590fba32f1ad2375592bb83834e8a996fd4e6370dcac5e37292dd70f7a034"
+    },
+    {
+      "name": "header-mobile-two-ais.png",
+      "pixels": "33f590fba32f1ad2375592bb83834e8a996fd4e6370dcac5e37292dd70f7a034"
+    },
+    {
+      "name": "header-mobile-user.png",
+      "pixels": "1cbc7c5a2f25771ba8a96c233a2befc6ae93bb50049cd592cbd77b15e63568f7"
+    },
+    {
+      "name": "home-390.png",
+      "pixels": "9d181bbcd1ec1a01fd0ed25e5b681287185746720ee3c768c85f4b79670c6e77"
+    },
+    {
+      "name": "home-webkit-360.png",
+      "pixels": "e37dcc070d8394dba781c8d44c2f4878ce9ac9c45c9621c7704a05dd2dae0711"
+    },
+    {
+      "name": "home-webkit-390.png",
+      "pixels": "6320cfbe477fb1dce240502bb10c6db999a050d3098b5416e499c79d5733ec4b"
+    },
+    {
+      "name": "lesson-1-3-390.png",
+      "pixels": "127f8c37ca0af8a98eb771dfc13409963d9d29271846900d98854b01f1b7fdb6"
+    },
+    {
+      "name": "lesson-1-3-webkit-360.png",
+      "pixels": "64d95edc9dc2bfd35f89f8f40c3fbcae526696c496c127bcd138e8f6caf380cf"
+    },
+    {
+      "name": "lesson-1-3-webkit-390.png",
+      "pixels": "929e79e1dbd21f197ff32023451413151ac33a0398a5336d159bd53c787d3a93"
+    },
+    {
+      "name": "mobile-about.png",
+      "pixels": "5bf9f01718d2175cf386325952195b993f58b6d33ec8d74e984640496da7a416"
+    },
+    {
+      "name": "mobile-admin-feedback-list.png",
+      "pixels": "5212a8cb5eb182cdcfe8996c8d4a02410c3f2a86fe861f53f7966fc39dcb05fd"
+    },
+    {
+      "name": "mobile-admin-feedback.png",
+      "pixels": "e14d990144d883ae73418ef10f5c99cb04471a20a651d805331c711a8a79541e"
+    },
+    {
+      "name": "mobile-admin-user-detail.png",
+      "pixels": "df28b2131ca4dcfa735a77ee1347c897e1cc2f5f9c31f6a2f8f5945518d4bc4a"
+    },
+    {
+      "name": "mobile-admin-user-reset-confirm.png",
+      "pixels": "ba0d365bd01d6d1372d83b65b47f702bcd73ab278ba8c7e7e73f3aa0204f9d48"
+    },
+    {
+      "name": "mobile-admin-user-reset-done.png",
+      "pixels": "f1768990d6bc698ca69a3cf7c3dda09c1a18e520bc7e6a8e8929a8bf985a2f45"
+    },
+    {
+      "name": "mobile-admin-users-list.png",
+      "pixels": "77f1eed09c28be35615f258f20f42a78c7e75140abdb6f76fa792c21e530d34d"
+    },
+    {
+      "name": "mobile-admin-users.png",
+      "pixels": "d27144b2ed471a657ac96d733faffcbc7a8c3d0249cdd0cebc6f52d6282cda69"
+    },
+    {
+      "name": "mobile-diagram-detail.png",
+      "pixels": "9881c086a6a16fb886a906205e70a54fdefe49a53b59e80b6209a3fd298b94fe"
+    },
+    {
+      "name": "mobile-error.png",
+      "pixels": "e4d19ae9a0615a9e0ee590fbe10b0c8ddec713f34620fb5450330adecb4df556"
+    },
+    {
+      "name": "mobile-feedback-header.png",
+      "pixels": "2cfcaa5fe56b71d4870d305155b48a0cb65e492ce73d87d2441ab52ce83eb04a"
+    },
+    {
+      "name": "mobile-feedback-lesson.png",
+      "pixels": "3c51dbda3dac8d7e8bbd96e88c82e8aa1266ccc86f0d5669fb31acbb63c8fd8a"
+    },
+    {
+      "name": "mobile-feedback-tabs.png",
+      "pixels": "e3b22741e22440fb44490ee3a74b486fdea5e5b907f5ec9c1a14e779af6a0a90"
+    },
+    {
+      "name": "mobile-glossary.png",
+      "pixels": "06a5338815932c504f287a50c16ac53dd8efeb10008c513d7e007952c4fda6bc"
+    },
+    {
+      "name": "mobile-home-account.png",
+      "pixels": "e047d236336600095f6765cd3b13d6d3fae6b90cf31c6d392358dddc3dcfc76e"
+    },
+    {
+      "name": "mobile-home-blocked.png",
+      "pixels": "9d181bbcd1ec1a01fd0ed25e5b681287185746720ee3c768c85f4b79670c6e77"
+    },
+    {
+      "name": "mobile-home-fresh.png",
+      "pixels": "d94ed07335849b4dfa23ebcbeba662e15ed9a23b1c8d6014e7266484b27b3272"
+    },
+    {
+      "name": "mobile-home-local.png",
+      "pixels": "68fce72f7f0c1a3098aad55592b626a58f0e9b7652088318e3ec6b54891d79b5"
+    },
+    {
+      "name": "mobile-home-new.png",
+      "pixels": "9d181bbcd1ec1a01fd0ed25e5b681287185746720ee3c768c85f4b79670c6e77"
+    },
+    {
+      "name": "mobile-home.png",
+      "pixels": "f73d63d844d0f7757e5f566427a6da420f39259510a5392b57b7028c85367e15"
+    },
+    {
+      "name": "mobile-lesson-1-3-two-ai.png",
+      "pixels": "2cebea159fdab355d7f2085c250964613494c1d4c0e6537c440371413e307f0f"
+    },
+    {
+      "name": "mobile-lesson-1-3.png",
+      "pixels": "127f8c37ca0af8a98eb771dfc13409963d9d29271846900d98854b01f1b7fdb6"
+    },
+    {
+      "name": "mobile-lesson-3-1.png",
+      "pixels": "6178d12b2bcffbc0bbf267629cde78f2b4855489b9dc7cf3abb3838cd1156012"
+    },
+    {
+      "name": "mobile-lesson-5-3.png",
+      "pixels": "c54591d656f4f12af33e1cc668cdbe76035cb4f7d3ca1aef0e63598ac62406bc"
+    },
+    {
+      "name": "mobile-lesson-5-7.png",
+      "pixels": "e549e9f8cdba654d61db6c9fbc409215e2b194537d4b5c2ecfc1145b93ade6dd"
+    },
+    {
+      "name": "mobile-lesson-5-8.png",
+      "pixels": "e0b57da3dc5123555cd1b342cfd8d23bd2829be202772e38fd402e35c6579f93"
+    },
+    {
+      "name": "mobile-lesson-8-1.png",
+      "pixels": "14615ddee7179764d3921e24c05fcb6210df32700cc538a72c27cd239056c217"
+    },
+    {
+      "name": "mobile-lesson-v3-guide.png",
+      "pixels": "9c8c49eb67396a1addd5c015a00a25740c4c349b395f011ed6be2c806169dcfe"
+    },
+    {
+      "name": "mobile-login.png",
+      "pixels": "d5ebe44db592c3bf3963b4dd004a1f3a1e9609fdb6b36bae2417e7108b0285cb"
+    },
+    {
+      "name": "mobile-not-found.png",
+      "pixels": "d031bf7436043dd7b5364979646cf1544c350ba49959a0be54bef3669357e40a"
+    },
+    {
+      "name": "mobile-progress.png",
+      "pixels": "fb0f671ef3a7cf35fcfb12b4e23830dfe188b7a9675ffed852745f9abf6bf322"
+    },
+    {
+      "name": "mobile-sheet.png",
+      "pixels": "53df8b2809ae571cae79e467bd20a2bb7fc0a6a119f05cbacdacb2914599997d"
+    },
+    {
+      "name": "mobile-signup.png",
+      "pixels": "bf5f2a56837462e28046cfe85f78fd30f92c332c355b5e444237a99fad141bd6"
+    },
+    {
+      "name": "mobile-start-diagnosis.png",
+      "pixels": "9af65c405f4f5f9a262a6bd7bedf8d71606a50281ef884bd411b0b6753ebd556"
+    },
+    {
+      "name": "mobile-start.png",
+      "pixels": "26dce5d2fc563a1ef35b7bf75c83a5eb00ec66b17f6920dc75a0deae234069ff"
+    },
+    {
+      "name": "mobile-updates-news.png",
+      "pixels": "addd50ee514a5fb3adee36f2f063ed5ca4a93b1de1343ec4d998bfbb7d4d38cb"
+    },
+    {
+      "name": "mobile-updates-review.png",
+      "pixels": "513b4577c3e67167abcd126936ac2d132113e673f10485987e0066b25b6c007a"
+    },
+    {
+      "name": "start-390.png",
+      "pixels": "26dce5d2fc563a1ef35b7bf75c83a5eb00ec66b17f6920dc75a0deae234069ff"
+    },
+    {
+      "name": "start-webkit-360.png",
+      "pixels": "0e0fdf65d34ea20b2767cddb142b3071ec2ff90528b14124de9bf139f4e39421"
+    },
+    {
+      "name": "start-webkit-390.png",
+      "pixels": "7ae9ce67340e9fe1f1e792684598a3ac43ebd0372c96f9872d18fe6d602e8e1d"
+    }
+  ],
+  "covers": [
+    "app/page.tsx",
+    "app/start/DiagnosisPanel.tsx",
+    "app/start/StartSurvey.tsx",
+    "app/start/page.tsx",
+    "components/AccountLink.tsx",
+    "components/AccountLinkView.ts",
+    "components/AiPill.ts",
+    "components/AiSheet.tsx",
+    "components/AiSheetHost.tsx",
+    "components/BottomTabs.tsx",
+    "components/FeedbackButton.ts",
+    "components/FeedbackHost.tsx",
+    "components/FeedbackSheet.tsx",
+    "components/FeedbackSheetView.ts",
+    "components/HomeLessons.tsx",
+    "components/HomeLessonsView.ts",
+    "components/HomeNews.tsx",
+    "components/HomeProgress.tsx",
+    "components/Icon.tsx",
+    "components/ModuleIntroView.ts",
+    "components/MyAiControl.tsx",
+    "components/PageFrame.tsx",
+    "components/PlanDesc.ts",
+    "components/SiteHeader.tsx",
+    "components/UpdatesView.ts",
+    "components/useLearnerSettings.ts",
+    "components/useProgress.ts",
+    "lib/account-flow.ts",
+    "lib/ai-sheet.ts",
+    "lib/curriculum.ts",
+    "lib/diagnosis.ts",
+    "lib/diagram-icons.ts",
+    "lib/entry-gate.ts",
+    "lib/feedback-sheet.ts",
+    "lib/feedback.ts",
+    "lib/focus-return.ts",
+    "lib/home.ts",
+    "lib/learner-actions.ts",
+    "lib/learner-settings-store.ts",
+    "lib/learner-settings.ts",
+    "lib/learner-store.ts",
+    "lib/learner-validate.ts",
+    "lib/learning-progress.ts",
+    "lib/lesson-files.ts",
+    "lib/lesson-page.ts",
+    "lib/lesson-updates.ts",
+    "lib/lesson-view.ts",
+    "lib/post-json.ts",
+    "lib/progress-store.ts",
+    "lib/providers.ts",
+    "lib/safe-next.ts",
+    "lib/site.ts",
+    "lib/survey.ts",
+    "lib/terminal.ts",
+    "lib/ui-text.ts",
+    "lib/unverified.ts"
+  ]
+}

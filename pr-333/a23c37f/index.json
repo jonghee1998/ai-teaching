@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "repo": "jonghee1998/ai-teaching",
+  "pr": 333,
+  "sha": "a23c37f9cc220054e7643e50e973a8f9d6032e44",
+  "dir": "pr-333/a23c37f",
+  "runId": "51275906895",
+  "publishedAt": "2026-12-23T07:31:32.825Z",
+  "files": [
+    {
+      "name": "home-webkit-390.png",
+      "path": "pr-333/a23c37f/home-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "home",
+      "bytes": 330589
+    },
+    {
+      "name": "lesson-1-3-webkit-390.png",
+      "path": "pr-333/a23c37f/lesson-1-3-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "lesson-1-3",
+      "bytes": 339989
+    },
+    {
+      "name": "start-webkit-390.png",
+      "path": "pr-333/a23c37f/start-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "start",
+      "bytes": 96647
+    },
+    {
+      "name": "home-webkit-360.png",
+      "path": "pr-333/a23c37f/home-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "home",
+      "bytes": 331942
+    },
+    {
+      "name": "lesson-1-3-webkit-360.png",
+      "path": "pr-333/a23c37f/lesson-1-3-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "lesson-1-3",
+      "bytes": 337990
+    },
+    {
+      "name": "start-webkit-360.png",
+      "path": "pr-333/a23c37f/start-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "start",
+      "bytes": 96423
+    },
+    {
+      "name": "home-390.png",
+      "path": "pr-333/a23c37f/home-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "home",
+      "bytes": 243028
+    },
+    {
+      "name": "lesson-1-3-390.png",
+      "path": "pr-333/a23c37f/lesson-1-3-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "lesson-1-3",
+      "bytes": 231180
+    },
+    {
+      "name": "start-390.png",
+      "path": "pr-333/a23c37f/start-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "start",
+      "bytes": 71134
+    }
+  ],
+  "skipped": []
+}
