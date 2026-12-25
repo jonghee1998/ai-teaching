@@ -149,6 +149,44 @@ test('글자 색 대비: sub는 쓰이는 바탕마다 4.5:1 이상, faint는 �
   for (const sel of textUses) assert.match(sel, /:disabled|\[aria-disabled='true'\]/, sel);
 });
 
+test('그림 요소 대비: 고르기 전 선택지 동그라미(.choice .mark) 테두리는 흰 바탕과 3:1 이상', () => {
+  // 규칙이 하나가 아니거나 색을 못 읽으면 던져요(모르는 값을 통과시키지 않게).
+  const markBorder = (css) => {
+    const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].trim() === '.choice .mark');
+    assert.equal(rules.length, 1, '.choice .mark 규칙은 1개');
+    const decls = rules[0][2].split(';').map((d) => d.trim());
+    assert.deepEqual(decls.filter((d) => d.startsWith('background')), ['background: var(--sheet)']);
+    assert.match(css, /--sheet:\s*#fff;/);
+    const borders = decls.filter((d) => /^border(?!-radius)/.test(d));
+    assert.equal(borders.length, 1, '테두리 선언은 1개');
+    const color = borders[0].match(/^border: [\d.]+px solid (?:var\(--([\w-]+)\)|(#[0-9a-f]{6}))$/);
+    assert.ok(color, `읽을 수 없는 테두리: ${borders[0]}`);
+    const value = color[2] ?? token(css, color[1]);
+    assert.ok(value, `6자리 값을 찾을 수 없는 토큰: --${color[1]}`);
+    return hex(value);
+  };
+  const white = hex('#ffffff');
+  const css = read('app/globals.css');
+  assert.ok(contrastRatio(markBorder(css), white) >= 3);
+  // 예전 색은 이 기준에 걸려요.
+  assert.ok(contrastRatio(hex('#c3c9d3'), white) < 3);
+
+  const sample = (border, background = 'var(--sheet)') => `:root { --sheet: #fff; --sub: #5f6b7f; } .choice .mark { border: ${border}; background: ${background}; }`;
+  assert.deepEqual(markBorder(sample('1.5px solid var(--sub)')), hex('#5f6b7f'));
+  assert.deepEqual(markBorder(sample('1.5px solid #c3c9d3')), hex('#c3c9d3'));
+  for (const [name, bad] of [
+    ['규칙 없음', ':root { --sheet: #fff; }'],
+    ['규칙 2개', sample('1px solid #5f6b7f') + '.choice .mark { border: 1px solid #c3c9d3; }'],
+    ['없는 토큰', sample('1px solid var(--none)')],
+    ['다른 색 표기', sample('1px solid rgb(0, 0, 0)')],
+    ['테두리 없음', sample('none')],
+    ['뒤에서 색을 덮음', sample('1px solid #5f6b7f; border-color: #c3c9d3')],
+    ['다른 바탕', sample('1px solid #5f6b7f', 'var(--sub)')],
+  ]) {
+    assert.throws(() => markBorder(bad), assert.AssertionError, name);
+  }
+});
+
 test('목차·모듈 목록 링크는 미리 받지 않아요(첫 화면 요청 수)', () => {
   const home = read('app/page.tsx');
   assert.equal((home.match(/href=\{`\/learn\/\$\{lesson\}`\} prefetch=\{false\}/g) ?? []).length, 1);
