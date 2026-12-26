@@ -129,6 +129,12 @@ async function newPassContext(browser, opts) {
   return context;
 }
 
+/** 사진은 모두 여기서 찍어요: 마우스가 올라간 표시와 움직이는 도중을 빼요. */
+async function shoot(page, opts) {
+  await page.mouse.move(0, 0);
+  await page.screenshot({ animations: 'disabled', ...opts });
+}
+
 function readLesson(id) {
   const [mod] = id.split('-');
   return JSON.parse(readFileSync(join(ROOT, 'content/lessons', mod, `${id}.json`), 'utf8'));
@@ -690,7 +696,7 @@ async function checkStartDiagnosis(context, base, size, shots) {
     check(await page.locator('input[name="dx-level"][value="intermediate"]').isChecked(), `${label}: 추천 수준이 미리 골라져 있음`);
     await noHorizontalScroll(page, size, label);
     const file = join(OUT, `${size.name}-start-diagnosis.png`);
-    await page.screenshot({ animations: 'disabled', path: file, fullPage: true });
+    await shoot(page, { path: file, fullPage: true });
     shots.push(file);
     await page.locator('label:has(input[name="dx-level"][value="advanced"])').click();
     await page.locator('.dx-actions button.btn').click();
@@ -1100,7 +1106,7 @@ async function checkSheetFlow(context, base, size, sheetShots) {
     check(sheetPlacement(box, vp, size.name), `${label}: ${size.name === 'desktop' ? '오른쪽' : '아래'} 시트 자리 (${JSON.stringify(box)})`);
     await footInViewport(dialog, vp, label);
     const file = join(OUT, shotName(size.name, f.slug));
-    await page.screenshot({ animations: 'disabled', path: file });
+    await shoot(page, { path: file });
     sheetShots.push(file);
 
     // Tab 가두기: 제목에서 Shift+Tab → 마지막(취소), 거기서 Tab → 처음(닫기)
@@ -1324,7 +1330,7 @@ async function checkHomeFlows(browser, base, size, homeShots) {
       check(homeMatches(got, want), `${label}: ${what} (화면 ${JSON.stringify(got)})`);
       await noHorizontalScroll(page, size, label);
       const file = join(OUT, shotName(size.name, flow.slug));
-      await page.screenshot({ animations: 'disabled', path: file, fullPage: true });
+      await shoot(page, { path: file, fullPage: true });
       homeShots.push(file);
       if (!flow.account) {
         const apiMe = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /\/api\/me\//.test(e.name)).length);
@@ -1397,7 +1403,7 @@ async function checkUpdateFlows(browser, base, size, updateShots) {
       check(!text.includes('TODO'), `${label}: 화면 글자에 TODO 없음`);
       await noHorizontalScroll(page, size, label);
       const file = join(OUT, shotName(size.name, flow.slug));
-      await page.screenshot({ animations: 'disabled', path: file, fullPage: true });
+      await shoot(page, { path: file, fullPage: true });
       updateShots.push(file);
       check(errors.length === 0, `${label}: 콘솔 오류 없음${errors.length ? ` (${errors.slice(0, 3).join(' | ')})` : ''}`);
     } catch (err) {
@@ -1501,7 +1507,7 @@ async function checkFeedbackEntries(browser, base, size, shots) {
       }
       await page.waitForTimeout(300); // 여는 움직임(0.2초)이 끝난 뒤 찍어요
       const file = join(OUT, shotName(size.name, s.slug));
-      await page.screenshot({ animations: 'disabled', path: file });
+      await shoot(page, { path: file });
       shots.push(file);
       await page.keyboard.press('Escape');
     } catch (err) {
@@ -1631,7 +1637,7 @@ async function checkDiagramDetail(browser, base, size, shots) {
       await page.waitForTimeout(200);
       await noHorizontalScroll(page, size, `${label}(캡처)`);
       const file = join(OUT, shotName(size.name, s.slug));
-      await page.screenshot({ animations: 'disabled', path: file });
+      await shoot(page, { path: file });
       shots.push(file);
     }
   } catch (err) {
@@ -1757,7 +1763,7 @@ async function checkInlineFeedback(browser, size, bases, shots) {
           await checkInlineOn(page, size, label, group === 'error' ? null : expectedFeedbackEntry(size.name, p));
           if (p.shot) {
             const file = join(OUT, shotName(size.name, p.shot));
-            await page.screenshot({ animations: 'disabled', path: file, fullPage: true });
+            await shoot(page, { path: file, fullPage: true });
             shots.push(file);
           }
         } catch (err) {
@@ -1886,7 +1892,7 @@ async function checkHeaderStates(browser, base, size, shots) {
         await noHorizontalScroll(page, size, label);
         if (i === 0) {
           const file = join(OUT, headerShotName(size.name, state.slug));
-          await page.screenshot({ animations: 'disabled', path: file });
+          await shoot(page, { path: file });
           shots.push(file);
         }
       }
@@ -2147,7 +2153,7 @@ function selectedLessons() {
   return ids === null ? allLessons() : allLessons().filter((l) => ids.includes(l.id));
 }
 
-// 모든 레슨(content/lessons에서 읽음, scoped면 고른 레슨만) x 수준 x AI 쿼리를 열어 실습 블록(수·제목·via·안내)과 TODO 없음을 검사해요. 스크린샷은 찍지 않아요.
+// 모든 레슨(content/lessons에서 읽음, scoped면 고른 레슨만) x 수준 x AI 쿼리를 열어 실습 블록(수·제목·via·안내)과 TODO 없음을 검사해요. 사진은 폰 크기로 레슨마다 한 벌만 찍어요.
 // 레슨마다 페이지를 하나씩 차례로 여는 게 화면 검사 시간의 대부분이라(2026-12 CI: 크기마다 약 370초), 레슨을 갈래(lessonWorkers)로 나눠 동시에 열어요.
 // 갈래마다 따로 컨텍스트를 열고 원래 컨텍스트의 쿠키·저장값(storageState)을 복사해 시작 상태를 같게 해요. 레슨 하나는 한 갈래가 처음부터 끝까지 차례로 봐요.
 async function checkAllLessons(browser, context, base, size) {
@@ -2244,8 +2250,32 @@ async function checkLessonBlocks(page, base, sizeName, lesson, counts) {
         });
         const text = await page.evaluate(() => document.body.innerText);
         if (text.includes('TODO')) report(`${label}: 화면 글자에 TODO가 있어요`);
+        if (sizeName === 'mobile' && lv === LEVEL_KEYS[0] && q === queries[0]) await shootLesson(page, lesson);
       }
     }
+  }
+}
+
+/** 레슨을 소제목마다, 실습은 AI마다 잘라 찍어요. 그래서 바뀐 곳만 전후 사진으로 나와요. */
+async function shootLesson(page, lesson) {
+  const shot = async (name, from, to) => {
+    const clip = await page.evaluate(([a, b]) => {
+      const root = document.querySelector('main article');
+      const list = [...root.querySelectorAll('section')].filter((x) => !x.parentElement.closest('section'));
+      const y = (i) => (i < 0 ? root.getBoundingClientRect().top : list[i] ? list[i].getBoundingClientRect().top : root.getBoundingClientRect().bottom) + window.scrollY;
+      return { x: 0, y: y(a), width: document.documentElement.clientWidth, height: y(b) - y(a) };
+    }, [from, to]);
+    if (clip.height > 0) await shoot(page, { path: join(OUT, `mobile-lesson-${lesson.id}-${name}.png`), fullPage: true, clip });
+  };
+  const [count, practice] = await page.evaluate(() => {
+    const list = [...document.querySelectorAll('main article section')].filter((x) => !x.parentElement.closest('section'));
+    return [list.length, list.findIndex((x) => x.matches('.practice'))];
+  });
+  for (let i = -1; i < count; i++) await shot(`part${i + 2}`, i, i + 1);
+  const tabs = page.locator('section.practice .pr-pick label');
+  for (let i = 1; i < (await tabs.count()); i++) {
+    await tabs.nth(i).click();
+    await shot(`part${practice + 2}-ai${i + 1}`, practice, practice + 1);
   }
 }
 
@@ -2362,7 +2392,7 @@ async function main() {
           await levelShows(page, levelSignals(readLesson('1-3')).beginner);
         }
         const file = join(OUT, shotName(size.name, p.slug));
-        await page.screenshot({ animations: 'disabled', path: file, fullPage: true });
+        await shoot(page, { path: file, fullPage: true });
         saved.push(file);
         if (p.lesson === '1-3') await checkLesson13(page, base, label, size.name);
         if (p.slug === 'glossary') await checkGlossary(page, label, size.name);
@@ -2514,7 +2544,7 @@ async function shootSafari(chromeBrowser, base) {
         await shootPage({
           page, url: base + p.path, path: p.path, label, fail,
           measure: () => noHorizontalScroll(page, { name: 'mobile', width: w, height: 844 }, label),
-          screenshot: () => page.screenshot({ animations: 'disabled', path: join(OUT, `${p.slug}${tag}-${w}.png`), fullPage: true }),
+          screenshot: () => shoot(page, { path: join(OUT, `${p.slug}${tag}-${w}.png`), fullPage: true }),
         });
       }
       await ctx.close();

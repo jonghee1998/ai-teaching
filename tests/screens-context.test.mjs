@@ -57,7 +57,7 @@ test('shootSafari는 게이트를 건너뛰는 newPassContext로 열어요', () 
 test('shootSafari는 한 화면 찍기를 shootPage(주소 확인 포함)에 맡겨요', () => {
   const body = bodyOf(SRC, 'shootSafari');
   assert.match(body, /shootPage\(/);
-  assert.equal((body.match(/\.screenshot\(/g) ?? []).length, 1, '사진은 shootPage의 screenshot 콜백으로만 찍어요');
+  assert.equal((body.match(/\bshoot\(/g) ?? []).length, 1, '사진은 shootPage의 screenshot 콜백으로만 찍어요');
 });
 
 test('run.mjs의 newContext 직접 호출은 허용 목록 안에만 있어요', () => {
