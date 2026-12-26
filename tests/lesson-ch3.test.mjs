@@ -12,7 +12,7 @@ import { LessonV3View } from '../app/learn/[lesson]/LessonV3View.ts';
 import { LEVELS, isLessonV3, validateLesson } from '../lib/curriculum.ts';
 import { glossaryIds } from '../lib/glossary.ts';
 import { lessonStyleProblems, v3BodyWarnings, v3StructureProblems } from '../lib/lesson-style.ts';
-import { v3MetaLine, v3ReadingMinutes, v3Sections } from '../lib/lesson-view.ts';
+import { practiceView, v3MetaLine, v3ReadingMinutes, v3Sections } from '../lib/lesson-view.ts';
 import { UI_TEXT } from '../lib/ui-text.ts';
 import { loadIconNames } from './helpers/icons.mjs';
 import { assertDiagramDetail, updatesBeforeDetail } from './helpers/diagram-detail.mjs';
@@ -160,7 +160,6 @@ test('3-4: 메모리·프로젝트의 AI별 이름·위치는 차이 블록에, 
   assert.deepEqual(Object.keys(byAi).sort(), ['chatgpt', 'claude', 'gemini']);
   for (const [ai, b] of Object.entries(byAi)) {
     assert.ok(typeof b.note === 'string' && b.note.trim().length > 0, ai);
-    assert.equal(b.paidOnly, true, `${ai}: 무료 제공이 확실하지 않아 무료 대안을 보여 줘요`);
     assert.equal(b.steps, undefined, `${ai}: 공통 단계를 AI마다 복사하지 않아요`);
   }
   assert.ok(freeAlt.includes('메모장'), '기능이 없을 때 규칙 메모를 붙이는 무료 대안');
@@ -172,6 +171,24 @@ test('3-4: 메모리·프로젝트의 AI별 이름·위치는 차이 블록에, 
   );
   assert.doesNotMatch(JSON.stringify(l.sections), /ChatGPT|Claude|Gemini|TODO/);
 });
+
+// 공식 안내로 확인한 3-4 AI별 안내(2026-12-26): 무료에서 되는 ChatGPT·Claude는 유료 표시가 없고, 확인하지 못한 Gemini만 무료 대안을 보여 줘요.
+for (const [ai, paidOnly, words, gone] of [
+  ['chatgpt', undefined, ['프로젝트는 무료 요금제에서도 돼요.'], /무료 요금제에서 되는지/],
+  ['claude', undefined, ['Projects', 'New Project', 'Set project instructions', '다섯 개까지', 'Settings의 Your Claude'], /TODO/],
+  ['gemini', true, ['노트북(Notebooks)', 'New notebook', 'Notebook settings', '예전의 Gem은 개인 계정에서 없어졌어요.'], /Gem을 하나 만들어/],
+])
+  test(`3-4 ${ai}: 공식 안내의 메뉴 이름과 유료 표시, 무료 요금제에서 무료 대안이 보이는지`, () => {
+    const { practice } = lessonOf('3-4');
+    const b = practice.byAi[ai];
+    assert.equal(b.paidOnly, paidOnly);
+    for (const w of words) assert.ok(b.note.includes(w), w);
+    assert.doesNotMatch(b.note, gone);
+    const [item] = practiceView(practice, { ais: [{ ai, plan: 'free' }] }, JSON.parse(read('content/providers.json')));
+    assert.equal(item.ai, ai);
+    assert.equal(item.canDo, paidOnly !== true);
+    assert.equal(item.freeAlt, paidOnly ? practice.freeAlt : undefined);
+  });
 
 test('3-5: 많이 쓰는 습관과 아끼는 습관은 두 칸 비교, 한도에 걸렸을 때는 번호 단계', () => {
   const l = lessonOf('3-5');
@@ -220,7 +237,10 @@ test('3장 updates: 형식 3 개편 major는 그대로, 3-3~3-5 added도 그대�
       assert.deepEqual([tidy[0].date, tidy[0].level], ['2026-12-07', 'minor'], l.id);
       assert.ok(tidy[0].note.includes('기본 요청') && tidy[0].note.includes('진도는 그대로예요'), l.id);
     }
-    const last = updatesBeforeDetail(l).filter((u) => !tidy.includes(u)).at(-1);
+    // 3-4는 AI별 메뉴 이름을 공식 안내로 고친 minor(2026-12-26)가 맨 뒤에 더 있어요.
+    const menu = l.updates.filter((u) => u.date === '2026-12-26');
+    assert.deepEqual(menu.map((u) => [u.level, u.note]), l.id === '3-4' ? [['minor', 'AI별 프로젝트 메뉴 이름과 무료 요금제에서 되는지를 공식 안내로 확인해 고쳤어요.']] : [], l.id);
+    const last = updatesBeforeDetail(l).filter((u) => !tidy.includes(u) && !menu.includes(u)).at(-1);
     assert.deepEqual([last.date, last.level], ['2026-12-06', 'minor'], l.id);
     assert.ok(last.note.includes('배우는 내용은 그대로예요'), l.id);
   }

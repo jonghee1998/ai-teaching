@@ -286,8 +286,9 @@ test('실제 콘텐츠: 1-1에 minor·major, added는 git 기록상 마지막에
   assert.ok(l11.filter((u) => u.level === 'major').every((u) => u.summary.length >= 1));
   // 3-3·3-4·3-5: 추가(2026-12-04 added) 뒤 3장 형식 3 개편(2026-12-05 major). 3-1·3-2는 개편 major만 있어요.
   // 마지막 minor(2026-12-06): 바로 써먹는 장이라 짧게 정리(배우는 내용은 그대로라 다시 보기 권장 없음).
+  // 3-4는 AI별 메뉴 이름을 공식 안내로 고친 minor(2026-12-26)가 더 있어요.
   for (const id of ['3-3', '3-4', '3-5'])
-    assert.deepEqual(read(id).updates.map((u) => [u.date, u.level]), [['2026-12-04', 'added'], ['2026-12-05', 'major'], ['2026-12-06', 'minor']]);
+    assert.deepEqual(read(id).updates.map((u) => [u.date, u.level]), [['2026-12-04', 'added'], ['2026-12-05', 'major'], ['2026-12-06', 'minor'], ...(id === '3-4' ? [['2026-12-26', 'minor']] : [])]);
   // 3-1은 버튼 이름을 바꾼 내용 정리 minor(2026-12-07)와 도식 칸 설명 minor(2026-12-07)가 더 있어요.
   for (const id of ['3-1', '3-2'])
     assert.deepEqual(read(id).updates.map((u) => [u.date, u.level]), [['2026-12-05', 'major'], ['2026-12-06', 'minor'], ...(id === '3-1' ? [DETAIL, DETAIL] : [])]);
