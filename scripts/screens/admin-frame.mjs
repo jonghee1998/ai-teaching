@@ -279,7 +279,7 @@ async function main() {
           check(fb.preWrap === 'pre-wrap' && fb.bodyText.includes('\n'), `${label}: 본문 줄바꿈 유지`);
           check((await page.locator('[data-handled="false"] button').count()) === 2, `${label}: 미처리 2개에 처리 완료 버튼`);
         }
-        await page.screenshot({ path: join(OUT, `${size.name}-admin-${view.key}.png`), fullPage: true });
+        await page.screenshot({ animations: 'disabled', path: join(OUT, `${size.name}-admin-${view.key}.png`), fullPage: true });
         check(errors.length === 0, `${label}: 콘솔 오류 없음${errors.length ? ` (${errors[0]})` : ''}`);
         await context.close();
       }

@@ -15,9 +15,6 @@ AI 서비스의 버튼 위치·기능 이름·요금제는 자주 바뀌어요. 
 4. **updates 등급 기록** — 고친 레슨마다 `updates`에 `{ date, level, note }`를 더해요. 등급은 사소(`minor`, 표시만)·추가(`added`, 홈 '새 소식')·중요(`major`, 끝낸 레슨에 '다시 보기 권장' — `summary` 필수). 규칙은 [LESSON_FORMAT.md](LESSON_FORMAT.md) 'updates 표시 규칙'. 바뀐 게 없으면 기록하지 않아요.
 5. 다시 `npm run content:check`를 돌려 결과를 이 파일에 남기고 함께 커밋해요.
 
-**재생성 규칙** — 보고서 출력에 영향을 주는 변경(레슨의 updates·TODO(확인 필요) 변경, 레슨 추가·삭제, 레슨 제목 변경, content/providers.json·content/glossary.json의 TODO 변경)을 한 PR은 같은 PR에서 content:check를 다시 돌려 보고서를 맞춘다. 명령은 `npm run content:check -- --no-db --today <보고서 머리말의 생성 날짜 또는 그날>`이에요.
-이유: `tests/content-check.test.mjs`의 보고서 비교 테스트가 레슨 수·ID·제목·마지막 updates·TODO 자리(앞뒤 글까지)를 줄 단위로 비교해요(`scripts/content-check.mjs`의 `buildReport()` 출력 기준, 피드백 수·피드백 칸은 DB에 따라 달라 빼요). 그래서 보고서를 안 맞추면 `npm test`가 실패해요.
-
 ## 정기 실행 메모 (PM 몫)
 
 - 지금은 사람(PM)이 매달 직접 실행해요. **정기 실행 워크플로(예: 매달 1일 `npm run content:check` → 결과는 요약 Issue)는 PM이 `.github/workflows/`에 추가**해요. 구현 AI는 `.github/`를 고치지 않아요.

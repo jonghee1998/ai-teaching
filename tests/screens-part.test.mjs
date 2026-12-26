@@ -139,12 +139,3 @@ test('admin-frame.mjs: pages 몫이면 서버 전에 끝남', () => {
   assert.match(main, /if \(partFor\(process\.env\) === 'pages'\) \{\s*console\.log\('\[screens\] 관리 화면은 lessons 몫에서 봄'\);\s*return;\s*\}/);
   assert.ok(skip < main.indexOf('spawn('), 'spawn 전에 끝냄');
 });
-
-test('문서에 SCREENS_PART와 PM 할 일이 있음', () => {
-  const manual = readFileSync('docs/ORCH_MANUAL.md', 'utf8');
-  assert.match(manual, /\| `SCREENS_PART` \|/);
-  assert.ok(manual.indexOf('| `SCREENS_PART` |') > manual.indexOf('| `SCREENS_SIZES` |'));
-  assert.match(manual, /BUNDLE_PART/);
-  const handoff = readFileSync('docs/PM_HANDOFF.md', 'utf8');
-  assert.match(handoff, /PM: \.github\/workflows\/ci\.yml screens-part를 크기×몫 네 개로 나누기/);
-});

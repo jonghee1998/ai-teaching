@@ -69,7 +69,6 @@ scoped일 때 묶음별 동작(`scope.mjs selectChecks` — 표에 없는 새 �
 - 켜진 묶음도 PAGES도 접근성 경로도 없는 몫(예: `/start`만 바뀐 스텝 PR의 `lessons` 몫)은 서버를 띄우지 않고 `[screens] 이 몫에 볼 화면 없음`을 찍고 통과합니다. `[screens] 몫: <이름>` 줄은 범위 줄 다음에 찍힙니다.
 - `--quality`(`npm run screens:quality`)는 몫과 상관없이 지금처럼 돕니다. 예전 고정 장수(legacy) 비교는 몫이 없을 때만 합니다.
 - **새 묶음(`BUNDLE_KEYS`)을 만들면 `scope.mjs`의 `BUNDLE_PART`에 몫을 적습니다**(테스트가 열쇠 모음이 같은지 봅니다). 표에 없으면 `pages` 몫에서 켭니다.
-- CI `screens-part`를 크기×몫 네 개로 나누는 일은 `.github/` 변경이라 PM이 따로 합니다(`docs/PM_HANDOFF.md` '다음 할 일'). 그 전에는 CI 시간이 바뀌지 않습니다.
 
 '레슨 전체 실습 블록 순회'(레슨 × 수준 × AI 쿼리, 크기마다 472곳)는 레슨을 여러 갈래로 나눠 동시에 엽니다(`scripts/screens/checks.mjs lessonWorkers`: 기본 CPU 수, 최대 4). 검사 수·기준은 같고, 갈래마다 원래 컨텍스트의 쿠키·저장값을 복사해 같은 상태에서 시작합니다. `SCREENS_WORKERS=1`이면 예전처럼 한 줄로 돕니다. 2026-12-11 전에는 이 순회가 크기마다 약 370초(CI 화면 검사 17분 중 12분)였습니다. 테스트 `tests/screens-workers.test.mjs`가 레슨을 빼거나 쿼리를 줄이면 실패합니다.
 
