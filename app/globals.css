@@ -713,7 +713,7 @@ button.feedback {
   height: 18px;
   margin-top: 4px;
   border-radius: 50%;
-  border: 1.5px solid #c3c9d3;
+  border: 1.5px solid var(--sub);
   background: var(--sheet);
 }
 .choice .txt {
