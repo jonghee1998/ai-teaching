@@ -2271,9 +2271,11 @@ async function shootLesson(page, lesson) {
     const list = [...document.querySelectorAll('main article section')].filter((x) => !x.parentElement.closest('section'));
     return [list.length, list.findIndex((x) => x.matches('.practice'))];
   });
-  for (let i = -1; i < count; i++) await shot(`part${i + 2}`, i, i + 1);
   const tabs = page.locator('section.practice .pr-pick label');
-  for (let i = 1; i < (await tabs.count()); i++) {
+  const ais = await tabs.count();
+  if (ais > 0) await tabs.first().click();   // 고른 AI는 다음 레슨까지 저장되니 늘 첫 AI부터
+  for (let i = -1; i < count; i++) await shot(`part${i + 2}`, i, i + 1);
+  for (let i = 1; i < ais; i++) {
     await tabs.nth(i).click();
     await shot(`part${practice + 2}-ai${i + 1}`, practice, practice + 1);
   }
