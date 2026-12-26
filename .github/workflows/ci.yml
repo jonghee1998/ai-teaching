@@ -41,6 +41,8 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         run: node "$ORCH/secrets.mjs" "$BASE"
+      # 구조 그림(docs/figure-source.json)에 코드의 규칙이 빠짐없이 설명됐는지, docs/figure.json이 지금 코드와 같은지
+      - run: node "$ORCH/explain.mjs"
 
   # 화면 검사: 크기(데스크톱·모바일)와 몫(화면·레슨) 네 자리에서 함께 돈다. 비밀값이 필요 없다.
   screens-part:
