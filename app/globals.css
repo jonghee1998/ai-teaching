@@ -2192,7 +2192,7 @@ button.feedback {
   min-height: 84px;
   resize: vertical;
   padding: 10px 12px;
-  border: 1px solid #d5dae2;
+  border: 1px solid var(--sub);
   border-radius: var(--r-box);
   background: var(--sheet);
   font: 400 15.5px/1.55 var(--bf);
@@ -3039,7 +3039,7 @@ button.feedback {
   line-height: 1.5;
   color: var(--ink);
   padding: 10px 12px;
-  border: 1px solid #d5dae2;
+  border: 1px solid var(--sub);
   border-radius: var(--r-box);
   background: var(--sheet);
 }
@@ -3534,7 +3534,7 @@ button.feedback {
   line-height: 1.5;
   color: var(--ink);
   padding: 12px 14px;
-  border: 1px solid #d5dae2;
+  border: 1px solid var(--sub);
   border-radius: var(--r-box);
   background: var(--sheet);
 }
@@ -4661,7 +4661,7 @@ button.feedback {
   font: 400 15px/1.6 var(--bf);
   color: var(--text);
   background: var(--sheet);
-  border: 1px solid #d5dae2;
+  border: 1px solid var(--sub);
   border-radius: var(--r-box);
   padding: 10px 12px;
 }
