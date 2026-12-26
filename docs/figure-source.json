@@ -1124,7 +1124,8 @@
         "name": "검사하는 것",
         "list": [
          "배우는 것 2~{V3_LEARN_MAX}개, 소제목은 수준마다 {V3_SECTIONS_MAX}개까지",
-         "본문 문단은 {V3_BODY_PARAGRAPH_MAX_CHARS}자, {V3_BODY_PARAGRAPH_MAX_SENTENCES}문장까지\n글만 이어지는 문단은 {V3_MAX_CONSECUTIVE_PARAGRAPHS}개까지",
+         "본문 문단은 {V3_BODY_PARAGRAPH_MAX_CHARS}자, {V3_BODY_PARAGRAPH_MAX_SENTENCES}문장까지\n본문 밖의 글(왜 배우는지, 자주 하는 실수)은 문단당 {V3_PARAGRAPH_MAX_SENTENCES}문장까지",
+         "글만 이어지는 문단은 {V3_MAX_CONSECUTIVE_PARAGRAPHS}개까지\n목록, 표, 그림처럼 문단이 아닌 것이 레슨마다 {V3_MIN_NON_PARAGRAPH}개 이상",
          "확인 문제 0~3개\n'모두 정답' 같은 보기 금지",
          "느낌표 금지, 권유하는 물음은 한 번까지, 정해진 말투",
          "중요한 내용이 바뀌면 바뀐 점 요약 3줄까지",
@@ -1219,8 +1220,6 @@
    "content",
    "한 번까지"
   ],
-  "lib/lesson-style.ts:V3_PARAGRAPH_MAX_SENTENCES": "옛 레슨 형식의 규칙. 59개 모두 새 형식",
-  "lib/lesson-style.ts:V3_MIN_NON_PARAGRAPH": "옛 레슨 형식의 규칙. 59개 모두 새 형식",
   "lib/lesson-updates.ts:KST_OFFSET_MS": "시각 계산용 상수",
   "lib/me-account.ts:PW_MAX=128": [
    "signup",
