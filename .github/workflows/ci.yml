@@ -35,11 +35,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: jonghee1998/ai-orchestrator/.github/actions/orch-engine@engine-stable
+      - uses: jonghee1998/ai-orchestrator/engine@engine-live
+        with: { run: tools }
       - name: Scan added lines
         env:
-          PII_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-        run: node "$RUNNER_TEMP/orch/pii-scan.mjs" "$PII_BASE"
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: node "$ORCH/secrets.mjs" "$BASE"
 
   # 화면 검사: 크기(데스크톱·모바일)와 몫(화면·레슨) 네 자리에서 함께 돈다. 비밀값이 필요 없다.
   screens-part:
@@ -54,7 +55,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: jonghee1998/ai-orchestrator/.github/actions/orch-engine@engine-stable
+      - uses: jonghee1998/ai-orchestrator/engine@engine-live
+        with: { run: tools }
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -78,7 +80,7 @@ jobs:
         env:
           PW_APT_CACHE: ~/.orch-apt
         run: |
-          bash "$RUNNER_TEMP/orch/pw-install.sh" chromium webkit & pw=$!
+          bash "$ORCH/browser.sh" chromium webkit & pw=$!
           npm run build
           wait $pw
       - run: npm run screens
@@ -88,7 +90,7 @@ jobs:
           SCREENS_PART: ${{ matrix.part }}
       # 사파리(WebKit) 390·360과 크롬 390 사진이 없으면 실패한다. 엔진이 이 사진을 main의 사진과 견줘 다른 것만 보여 준다.
       - if: matrix.size == 'mobile' && matrix.part == 'pages'
-        run: node "$RUNNER_TEMP/orch/screens-proof.mjs" .screens
+        run: node "$ORCH/shots.mjs" .screens
       - name: Keep screenshots
         if: always()
         uses: actions/upload-artifact@v4
