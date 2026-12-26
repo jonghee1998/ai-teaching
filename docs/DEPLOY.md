@@ -18,13 +18,13 @@
 
 ## Vercel 프로젝트와 Git 연결
 
-- Vercel에서 이 저장소를 Import로 연결하면, 기본으로 main 브랜치 푸시는 Production 배포, 다른 브랜치·PR은 Preview 배포가 돼요([Vercel Git 문서](https://vercel.com/docs/git)).
+- Vercel에서 이 저장소를 Import로 연결하면, 기본으로 main 브랜치 푸시는 Production 배포, 다른 브랜치·PR은 Preview 배포가 돼요([Vercel Git 문서](https://vercel.com/docs/git)). 지금은 `vercel.json`에서 main만 자동 배포해요. Preview가 필요하면 그 브랜치의 `vercel.json`에서 그 브랜치 이름을 `true`로 켜요.
 - 그래서 연결한 순간부터 main은 Production에 나가요. 공개 승인 전 안전장치는 이렇게 둬요.
   - **Production에는 `DATABASE_URL`·`ADMIN_LOGIN_IDS`를 넣지 않아요.**
   - 그러면 `lib/save-availability.ts`의 `isSaveAvailable`이 false라 /login·/signup·/recover·/me는 '준비 중' 안내를 보여요.
   - 레슨·홈·용어·진도(브라우저 저장)는 그대로 써요.
   - `ADMIN_LOGIN_IDS`가 없으니 관리자는 아무도 아니에요(/admin은 404).
-- 자동 배포를 끄는 설정(Ignored Build Step 등)의 정확한 메뉴: TODO(확인 필요) — [Vercel Git 문서](https://vercel.com/docs/git)에서 확인해요.
+- 자동 배포를 끄고 켜는 곳은 `vercel.json`의 `git.deploymentEnabled`예요([Vercel 문서](https://vercel.com/docs/project-configuration/git-configuration)).
 
 ## 환경변수
 
