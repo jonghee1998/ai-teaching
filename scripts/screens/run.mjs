@@ -2265,7 +2265,7 @@ async function shootLesson(page, lesson) {
       const y = (i) => (i < 0 ? root.getBoundingClientRect().top : list[i] ? list[i].getBoundingClientRect().top : root.getBoundingClientRect().bottom) + window.scrollY;
       return { x: 0, y: y(a), width: document.documentElement.clientWidth, height: y(b) - y(a) };
     }, [from, to]);
-    if (clip.height > 0) await shoot(page, { path: join(OUT, `mobile-lesson-${lesson.id}-${name}.png`), fullPage: true, clip });
+    if (clip.height > 0) await shoot(page, { path: join(OUT, `mobile-lesson-${lesson.id}-${name}.png`), fullPage: true, clip, style: '.mast, .tabs { visibility: hidden; }' });
   };
   const [count, practice] = await page.evaluate(() => {
     const list = [...document.querySelectorAll('main article section')].filter((x) => !x.parentElement.closest('section'));
