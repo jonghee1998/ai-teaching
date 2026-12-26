@@ -197,7 +197,8 @@ test('10장 updates(2026-12-06): 10-1~10-4는 실전 가이드 major + summary(�
     assert.equal(first.length, 1, `${l.id}: 2026-12-05 기록 유지`);
     assert.equal(first[0].date, '2026-12-05', l.id);
     assert.ok(l.updates.some((u) => u.date === '2026-12-06' && u.level === 'minor'), `${l.id}: 2026-12-06 minor 기록 유지`);
-    const last = updatesBeforeDetail(l).at(-1);
+    // 2026-12-06까지의 기록만 봐요(그 뒤에 더한 minor 줄은 상관없어요)
+    const last = updatesBeforeDetail(l).filter((u) => u.date <= '2026-12-06').at(-1);
     assert.deepEqual([last.date, last.level], ['2026-12-06', 'major'], l.id);
     assert.match(last.note, /10장 실전 가이드 개편\(진도 유지\)/, l.id);
     assert.ok(last.summary.length >= 1 && last.summary.length <= 3, l.id);
