@@ -190,3 +190,9 @@ test('⑬ PM_HANDOFF 0.에 옛 psql 명령이 없고 1.은 가짜 데이터 전�
   assert.ok(first.includes('가짜 데이터'));
   assert.ok(!first.includes('별도 Neon 브랜치에'));
 });
+
+test('⑭ vercel.json은 main만 자동 배포해요', () => {
+  const { git } = JSON.parse(readFileSync('vercel.json', 'utf8'));
+  // '*'는 빗금이 든 이름(orch/run-1)에 안 맞아서 '**'를 써요.
+  assert.deepEqual(git.deploymentEnabled, { main: true, '**': false });
+});
