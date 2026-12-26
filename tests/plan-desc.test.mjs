@@ -63,6 +63,33 @@ test('ChatGPT Go는 확인된 사실로 설명해요(무료보다 더 많이, �
   assert.deepEqual(go, { text: '무료보다 더 많이 쓸 수 있는 싼 유료 요금제예요. 고급 기능은 Plus부터예요.', unverified: goDesc.includes(T) });
 });
 
+// 공식 요금 안내에서 확인한 이름·설명(확인 중 표시 없이 보여요)
+for (const [ai, want] of Object.entries({
+  chatgpt: {
+    go: ['Go', '무료보다 더 많이 쓸 수 있는 싼 유료 요금제예요. 고급 기능은 Plus부터예요.'],
+    pro: ['Pro', '개인용 가운데 가장 위 요금제예요. 가장 많이 쓸 때 골라요.'],
+    work: ['회사·학교 요금제(Business·Enterprise·Edu)', '회사나 학교에서 받아 쓰는 요금제예요.'],
+  },
+  claude: {
+    pro: ['Pro', '매일 하는 일에 쓰는 유료 요금제예요.'],
+    max: ['Max', '하루 내내 일에 쓸 때 고르는 유료 요금제예요.'],
+    work: ['회사·학교 요금제(Team·Enterprise·Education)', '회사나 학교에서 받아 쓰는 요금제예요.'],
+  },
+  gemini: {
+    'ai-pro': ['Google AI Pro', '무료보다 4배 많이 쓸 수 있는 유료 요금제예요.'],
+    'ai-ultra': ['Google AI Ultra', 'Google AI Pro보다 5배나 20배 많이 쓸 수 있는 유료 요금제예요.'],
+  },
+})) {
+  test(`${ai}: 확인한 요금제 이름과 설명이 확인 중 표시 없이 나와요`, () => {
+    for (const [id, [label, text]] of Object.entries(want)) {
+      const plan = allPlans.find((p) => p.ai === ai && p.id === id);
+      assert.deepEqual(displayUnverified(plan.label), { text: label, unverified: false }, id);
+      assert.deepEqual(planDescription(PROVIDERS, ai, id), { text, unverified: false }, id);
+    }
+    assert.equal(aiHasUnverifiedPlan(PROVIDERS, ai), false);
+  });
+}
+
 test('validateProviders: desc가 없거나 비면 오류', () => {
   const clone = () => JSON.parse(JSON.stringify(PROVIDERS));
   const missing = clone();
