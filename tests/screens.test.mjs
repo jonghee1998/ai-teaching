@@ -119,7 +119,7 @@ test('run.mjs: 새 블록 픽스처(lesson-v3-guide)를 두 크기에서 8-1 본
   const swap = src.indexOf('if (p.v3Guide) await swapInV3Guide(page, label);');
   const scroll = src.indexOf('await noHorizontalScroll(page, size, label);', swap);
   const guide = src.indexOf('if (p.v3Guide) await checkLessonV3Guide(page, label, size);');
-  const shot = src.indexOf('await page.screenshot({ path: file, fullPage: true });', guide);
+  const shot = src.indexOf("await page.screenshot({ animations: 'disabled', path: file, fullPage: true });", guide);
   assert.ok(swap > 0 && scroll > swap && guide > scroll && shot > guide, `${swap} ${scroll} ${guide} ${shot}`);
   for (const part of ["'.v3-pc', '.v3-wt', '.v3-cl', '.v3-secret'", '#mistakes-title', '#quiz-title', 'borderLeftWidth', "size.width < 768 ? 1 : 2", "lv3.style.display = 'none'"])
     assert.ok(src.includes(part), part);
@@ -131,7 +131,7 @@ test('run.mjs: 레슨 본문 v3(8-1)를 두 크기에서 열어 메타 줄·이�
   assert.match(src, /if \(p\.v3Layout\) await checkLessonV3Layout\(page, label, size\);/);
   assert.match(src, /if \(p\.v3Layout\) await checkLessonV3Toc\(page, label\);/);
   // 목차 이동 검사는 스크린샷 뒤(찍는 화면은 맨 위 그대로)
-  assert.ok(src.indexOf('await checkLessonV3Toc(page, label)') > src.indexOf("await page.screenshot({ path: file, fullPage: true });\n        saved.push(file);"));
+  assert.ok(src.indexOf('await checkLessonV3Toc(page, label)') > src.indexOf("await page.screenshot({ animations: 'disabled', path: file, fullPage: true });\n        saved.push(file);"));
   for (const part of ["'.eyeline'", "classList.contains('v3-meta')", '이 레슨에서 알게 되는 것', '왜 중요한가요', "'.lv3 .v3-toc a'", 'header.mast', 'keep-all', "mobile ? 17 : 17.5", "mobile ? 16 : 17"])
     assert.ok(src.includes(part), part);
 });

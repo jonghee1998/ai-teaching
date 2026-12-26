@@ -22,7 +22,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
 
   # 공개 저장소 개인정보 검사: 추가된 줄만 본다. 값은 로그에 다시 찍지 않는다.
   pii:
@@ -42,9 +41,7 @@ jobs:
           PII_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         run: node "$RUNNER_TEMP/orch/pii-scan.mjs" "$PII_BASE"
 
-  # 결과 화면 테스트: scripts/screens/run.mjs 가 생기면 자동으로 돈다(없으면 건너뜀).
-  # 비밀값이 필요 없다.
-  # 2026-12-19: 데스크톱·모바일을 따로 잡으로 동시에 돌린다(한 잡 약 6분 → 크기마다 약 3분). 필수 검사 이름 'screens'는 아래 모으는 잡.
+  # 화면 검사: 크기(데스크톱·모바일)와 몫(화면·레슨) 네 자리에서 함께 돈다. 비밀값이 필요 없다.
   screens-part:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -52,74 +49,57 @@ jobs:
       fail-fast: false
       matrix:
         size: [desktop, mobile]
+        part: [pages, lessons]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 0   # 엔진 2.18.0(S2): 바뀐 파일로 화면 테스트가 필요한지 판단
       - uses: jonghee1998/ai-orchestrator/.github/actions/orch-engine@engine-stable
-      # 화면과 무관한 파일만 바뀐 PR은 단계만 건너뛴다(잡은 성공으로 남아 필수 검사 'screens'가 통과). 기준: docs/impact-map.json screensSkipPaths
-      - name: 화면 테스트가 필요한지
-        id: need
-        env:
-          BASE: origin/${{ github.base_ref || 'main' }}
-        run: |
-          if [ ! -f scripts/screens/run.mjs ]; then echo "화면 테스트 없음 — 건너뜀"; echo "run=false" >> "$GITHUB_OUTPUT"; exit 0; fi
-          node "$RUNNER_TEMP/orch/screens-needed.mjs" "$BASE"
       - uses: actions/setup-node@v4
-        if: steps.need.outputs.run != 'false'
         with:
           node-version: 22
           cache: npm
-      - if: steps.need.outputs.run != 'false'
-        run: npm ci
-      - name: Playwright 브라우저 캐시
-        if: steps.need.outputs.run != 'false'
-        uses: actions/cache@v4
+      - run: npm ci
+      - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-wk-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
-      # 엔진 2.178.0: 브라우저용 시스템 패키지(.deb)도 보관(우분투 미러가 느리면 webkit용 140MB를 못 받아 실패 — 퀀트 #671). 못 꺼내도 설치는 그대로.
-      - name: 시스템 패키지 보관함 열쇠
-        id: aptkey
-        if: steps.need.outputs.run != 'false'
+      # 브라우저용 시스템 패키지도 보관한다(우분투 미러가 느리면 webkit용을 못 받아 실패한다).
+      - id: aptkey
         run: echo "key=orch-apt-${ImageOS:-x}-${ImageVersion:-x}-$(uname -m)" >> "$GITHUB_OUTPUT"
-      - name: 시스템 패키지 보관함
-        if: steps.need.outputs.run != 'false'
-        continue-on-error: true
+      - continue-on-error: true
         uses: actions/cache@v4
         with:
           path: ~/.orch-apt
           key: ${{ steps.aptkey.outputs.key }}-wk-${{ hashFiles('package-lock.json') }}
           restore-keys: ${{ steps.aptkey.outputs.key }}-
-      # 엔진 2.170.0: 설치는 엔진 공통 pw-install.sh(6분에 끊고, 남은 apt-get·dpkg 정리 뒤 한 번 더). 엔진이 그 전 판이면 예전 명령.
-      - name: Playwright 브라우저 설치
-        if: steps.need.outputs.run != 'false'
+      - name: 브라우저 깔기와 빌드를 함께
         timeout-minutes: 16
         env:
           PW_APT_CACHE: ~/.orch-apt
-        run: if [ -f "$RUNNER_TEMP/orch/pw-install.sh" ]; then bash "$RUNNER_TEMP/orch/pw-install.sh" chromium webkit; else npx playwright install --with-deps chromium webkit; fi
-      - if: steps.need.outputs.run != 'false'
-        run: npm run build
-      - if: steps.need.outputs.run != 'false'
-        run: npm run screens
+        run: |
+          bash "$RUNNER_TEMP/orch/pw-install.sh" chromium webkit & pw=$!
+          npm run build
+          wait $pw
+      - run: npm run screens
         env:
           SCREENS_DIR: .screens
           SCREENS_SIZES: ${{ matrix.size }}
+          SCREENS_PART: ${{ matrix.part }}
       # 사파리(WebKit) 390·360과 크롬 390 사진이 없으면 실패한다. 엔진이 이 사진을 main의 사진과 견줘 다른 것만 보여 준다.
-      - if: steps.need.outputs.run != 'false' && matrix.size == 'mobile'   # 사파리 사진은 모바일 묶음에서 찍어요
+      - if: matrix.size == 'mobile' && matrix.part == 'pages'
         run: node "$RUNNER_TEMP/orch/screens-proof.mjs" .screens
       - name: Keep screenshots
-        if: always() && steps.need.outputs.run != 'false'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screens-${{ matrix.size }}
+          name: screens-${{ matrix.size }}-${{ matrix.part }}
           path: .screens/
-          include-hidden-files: true   # .screens는 숨김 폴더라 이 줄 없으면 upload-artifact v4가 빼고 올린다(허브 엔진 2.104.1)
+          include-hidden-files: true
           retention-days: 14
           if-no-files-found: ignore
 
-  # 필수 검사 'screens': 크기마다 나눈 화면 검사가 모두 통과(또는 화면과 무관해 건너뜀)해야 통과.
+  # 필수 검사 'screens': 나눈 화면 검사가 모두 통과해야 통과.
   screens:
     runs-on: ubuntu-latest
     needs: [screens-part]
