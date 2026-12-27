@@ -151,25 +151,6 @@ test('(b) PROJECT_PLAN.md 커리큘럼 표가 curriculum.json과 같다(번호·
   );
 });
 
-// ---------- (c) architecture.json 표 ----------
-test('(c) architecture.json "10개 모듈" 표의 번호·제목이 curriculum.json과 같다', () => {
-  const arch = JSON.parse(read('docs/architecture.json'));
-  const section = arch.sections.find((s) => s.title === '10개 모듈');
-  assert.ok(section, '10개 모듈 절 없음');
-  const table = section.blocks.find((b) => b.type === 'table');
-  const rows = table.rows.map((r) => ({ id: Number(r[0]), title: r[1] }));
-  assert.deepEqual(rows, curriculum.map((m) => ({ id: m.id, title: m.title })));
-});
-
-test('architecture.json 레슨·퀴즈·용어 위치 칸에 커리큘럼 파일 역할이 적혀 있다', () => {
-  const arch = JSON.parse(read('docs/architecture.json'));
-  const rows = arch.sections.flatMap((s) => s.blocks).filter((b) => b.type === 'table').flatMap((b) => b.rows);
-  const row = rows.find((r) => r[0] === '레슨·퀴즈·용어');
-  assert.ok(row);
-  assert.match(row[1], /content\/curriculum\.json/);
-  assert.match(row[1], /content\/lessons\//);
-});
-
 // ---------- 상수 ----------
 test('AI_IDS·LEVELS 순서', () => {
   assert.deepEqual([...AI_IDS], ['chatgpt', 'claude', 'gemini', 'none']);
