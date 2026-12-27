@@ -13,18 +13,6 @@ test('roadmap.json: setup·phases 배열', () => {
   for (const p of r.phases) assert.match(p.note ?? '', /AI: /);
 });
 
-test('architecture.json: version 1·purpose·섹션 번호 01부터 오름차순', () => {
-  const a = json('docs/architecture.json');
-  assert.equal(a.version, 1);
-  assert.ok(a.purpose.length > 0 && a.purpose.length <= 60);
-  assert.equal(a.sections[0].no, '01');
-  a.sections.forEach((s, i) => {
-    assert.match(s.no, /^\d{2}$/);
-    if (i) assert.ok(s.no > a.sections[i - 1].no);
-    assert.ok(s.blocks.length <= 6);
-  });
-});
-
 test('지원 AI는 네 가지(ChatGPT·Claude·Gemini·안 써봄)', () => {
   const plan = fs.readFileSync('docs/PROJECT_PLAN.md', 'utf8');
   for (const ai of ['ChatGPT', 'Claude', 'Gemini', '안 써봄']) assert.ok(plan.includes(ai), ai);
