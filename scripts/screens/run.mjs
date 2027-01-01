@@ -230,16 +230,27 @@ async function stopServerAndWait(child, timeoutMs = 10000) {
   const done = () => child.exitCode !== null || child.signalCode !== null;
   if (done()) return true;
   const exited = new Promise((r) => child.once('exit', () => r(true)));
-  const timeout = (ms) => new Promise((r) => setTimeout(() => r(false), ms));
+  // 서버가 먼저 꺼지면 시계도 같이 치워요(남겨 두면 프로그램이 그만큼 더 살아 있어요).
+  const raceWithTimeout = async (ms) => {
+    let timer;
+    const timeout = new Promise((r) => {
+      timer = setTimeout(() => r(false), ms);
+    });
+    try {
+      return await Promise.race([exited, timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   stopServer(child);
-  if (await Promise.race([exited, timeout(timeoutMs)])) return true;
+  if (await raceWithTimeout(timeoutMs)) return true;
   try {
     if (process.platform !== 'win32') process.kill(-child.pid, 'SIGKILL');
     else child.kill('SIGKILL');
   } catch {
     /* 이미 끝남 */
   }
-  return Promise.race([exited, timeout(3000)]);
+  return raceWithTimeout(3000);
 }
 
 async function waitReady(base, child, timeoutMs = 60000, path = '/') {
