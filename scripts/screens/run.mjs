@@ -2208,7 +2208,21 @@ async function checkLessonBlocks(page, base, sizeName, lesson, counts) {
       for (const q of queries) {
         counts.total++;
         const label = `${sizeName} ${lesson.id} ${lv} ai=${q}`;
-        await page.goto(base + levelPath(lesson.id, lv, q), { waitUntil: 'networkidle' });
+        // 사진을 찍는 주소만 networkidle까지 기다려요(덜 그려진 사진 방지). 나머지는 /api/auth/me 답이 오면 바로 확인해요.
+        const shoots = sizeName === 'mobile' && lv === LEVEL_KEYS[0] && q === queries[0];
+        if (shoots) {
+          await page.goto(base + levelPath(lesson.id, lv, q), { waitUntil: 'networkidle' });
+        } else {
+          const me = page.waitForResponse((r) => new URL(r.url()).pathname === ME_PATH, { timeout: WAIT_MS });
+          me.catch(() => {});
+          await page.goto(base + levelPath(lesson.id, lv, q), { waitUntil: 'domcontentloaded' });
+          try {
+            await me;
+          } catch {
+            report(`${label}: ${ME_PATH} 응답을 ${WAIT_MS / 1000}초 안에 못 받았어요`);
+            continue;
+          }
+        }
         if (!(await levelShows(page, ledes[lv]))) {
           report(`${label}: 수준 본문(explain[0] 또는 형식 3 소제목)이 안 보여요`);
           continue;
@@ -2261,7 +2275,7 @@ async function checkLessonBlocks(page, base, sizeName, lesson, counts) {
         });
         const text = await page.evaluate(() => document.body.innerText);
         if (text.includes('TODO')) report(`${label}: 화면 글자에 TODO가 있어요`);
-        if (sizeName === 'mobile' && lv === LEVEL_KEYS[0] && q === queries[0]) await shootLesson(page, lesson);
+        if (shoots) await shootLesson(page, lesson);
       }
     }
   }
