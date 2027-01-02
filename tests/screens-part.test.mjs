@@ -39,6 +39,17 @@ test('BUNDLE_PART 열쇠는 BUNDLE_KEYS와 같고 값은 두 몫뿐', () => {
   assert.deepEqual(Object.keys(BUNDLE_PART).filter((k) => BUNDLE_PART[k] === 'lessons').sort(), ['allLessons', 'errorFixture', 'inlineFeedback', 'saveUnavailable']);
 });
 
+test('레슨 순회: 사진 안 찍는 주소는 me 답을 기다리고, 찍는 주소만 networkidle', () => {
+  const src = readFileSync('scripts/screens/run.mjs', 'utf8');
+  const fn = src.slice(src.indexOf('async function checkLessonBlocks'), src.indexOf('async function shootLesson'));
+  assert.match(fn, /const shoots = sizeName === 'mobile' && lv === LEVEL_KEYS\[0\] && q === queries\[0\];/);
+  assert.match(fn, /if \(shoots\) \{\s*await page\.goto\(.*\{ waitUntil: 'networkidle' \}\);\s*\} else \{/);
+  assert.match(fn, /waitUntil: 'domcontentloaded'/);
+  assert.match(fn, /timeout: WAIT_MS/);
+  assert.match(fn, /응답을 \$\{WAIT_MS \/ 1000\}초 안에 못 받았어요`\);\s*continue;/);
+  assert.match(fn, /if \(shoots\) await shootLesson/);
+});
+
 test('두 몫을 합치면 원래 선택과 같음(빠짐·겹침 없음)', () => {
   for (const [name, scope] of Object.entries(scopes)) {
     const sel = selectChecks(scope);
